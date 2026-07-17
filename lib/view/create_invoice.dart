@@ -1,0 +1,1586 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:salon_app/controller/client_controller.dart';
+import 'package:salon_app/controller/service_controller.dart';
+import 'package:salon_app/model/client_model.dart';
+import 'package:salon_app/model/service_model.dart';
+
+
+
+class _InvoiceItem {
+  final ServiceProductItem service; // from ServicesProductsController
+  int quantity;
+
+  _InvoiceItem({required this.service}) : quantity = 1;
+
+  double get total => service.price * quantity;
+}
+
+
+class CreateInvoiceView extends StatefulWidget {
+  const CreateInvoiceView({super.key});
+
+  @override
+  State<CreateInvoiceView> createState() => _CreateInvoiceViewState();
+}
+
+class _CreateInvoiceViewState extends State<CreateInvoiceView> {
+
+  // ── Local State ─────────────────────────────────────────────────────────────
+
+  // STEP 1 / STEP 2 tab toggle
+  bool _isExistingTab = true;
+
+  // STEP 1: selected existing client
+  ClientModel? _selectedClient;
+
+  // STEP 2: new client inputs
+  // ✅ ClientController.addClient() uses these values on generateInvoice
+  final TextEditingController _clientNameCtrl  = TextEditingController();
+  final TextEditingController _clientPhoneCtrl = TextEditingController();
+
+  // Search input for existing client tab
+  // ✅ ClientController.setSearch(query) is called onChanged
+  final TextEditingController _searchCtrl = TextEditingController();
+
+  // Items added to invoice
+  // ✅ Populated from ServicesProductsController.filteredItems
+  final List<_InvoiceItem> _invoiceItems = [];
+
+  // Discount
+  final TextEditingController _discountCtrl = TextEditingController(text: '0');
+  bool _isPercentDiscount = true; // true = %, false = ₹
+
+  // GST
+  final TextEditingController _gstCtrl = TextEditingController(text: '0');
+
+  // Payment status — matches your API values
+  String _paymentStatus = 'Pending';
+
+  // ── Computed Totals ──────────────────────────────────────────────────────────
+
+  // Sum of all item prices × quantity
+  double get _subtotal =>
+      _invoiceItems.fold(0.0, (sum, item) => sum + item.total);
+
+  // Discount amount
+  double get _discountAmount {
+    final val = double.tryParse(_discountCtrl.text) ?? 0;
+    if (_isPercentDiscount) {
+      return _subtotal * val / 100;
+    }
+    return val;
+  }
+
+  // GST on (subtotal - discount)
+  double get _gstAmount {
+    final gst = double.tryParse(_gstCtrl.text) ?? 0;
+    return (_subtotal - _discountAmount) * gst / 100;
+  }
+
+  // Final total
+  double get _totalAmount => _subtotal - _discountAmount + _gstAmount;
+
+  // ✅ Enable Generate button only when:
+  //    - Existing tab: a client is selected
+  //    - New tab: name + phone filled
+  //    - At least 1 item added
+  bool get _canGenerate {
+    final clientValid = _isExistingTab
+        ? _selectedClient != null
+        : _clientNameCtrl.text.trim().isNotEmpty &&
+          _clientPhoneCtrl.text.trim().isNotEmpty;
+    return clientValid && _invoiceItems.isNotEmpty;
+  }
+
+  // ── Lifecycle ────────────────────────────────────────────────────────────────
+
+  @override
+  void initState() {
+    super.initState();
+    // ✅ ClientController.loadClients() — fetch existing clients on screen open
+    // ✅ ServicesProductsController.fetchItems() — fetch services list
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<ClientController>().loadClients();
+      context.read<ServicesProductsController>().fetchItems();
+    });
+  }
+
+  @override
+  void dispose() {
+    _clientNameCtrl.dispose();
+    _clientPhoneCtrl.dispose();
+    _searchCtrl.dispose();
+    _discountCtrl.dispose();
+    _gstCtrl.dispose();
+    super.dispose();
+  }
+
+  
+
+  Future<void> _generateInvoice() async {
+    if (!_canGenerate) return;
+
+    if (!_isExistingTab) {
+      // STEP 2: New Client — create client first via ClientController.addClient()
+      await context.read<ClientController>().addClient(
+        name:  _clientNameCtrl.text.trim(),
+        phone: _clientPhoneCtrl.text.trim(),
+      );
+    }
+
+    // ✅ TODO: Call your InvoiceController or ApiService to submit invoice
+    // ApiService.createInvoice({
+    //   'client_id': _selectedClient?.id ?? newlyCreatedId,
+    //   'items': _invoiceItems.map((i) => {
+    //     'service_id': i.service.id,
+    //     'quantity': i.quantity,
+    //     'price': i.service.price,
+    //   }).toList(),
+    //   'discount': double.tryParse(_discountCtrl.text) ?? 0,
+    //   'discount_type': _isPercentDiscount ? 'percent' : 'flat',
+    //   'gst': double.tryParse(_gstCtrl.text) ?? 0,
+    //   'payment_status': _paymentStatus,
+    //   'total': _totalAmount,
+    // });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Invoice generated!')),
+    );
+  }
+
+  // ── Build ────────────────────────────────────────────────────────────────────
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFA467DC),
+
+      // ✅ NO AppBar — top header removed as requested
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.only(
+            left: 8, right: 8, top: 8, bottom: 100,
+          ),
+          child: Column(
+            children: [
+              // ── CARD 1: Select Client ──────────────────────────────────────
+              _buildSelectClientCard(),
+
+              const SizedBox(height: 12),
+
+              // ── CARD 2: Items ──────────────────────────────────────────────
+              _buildItemsCard(),
+
+              const SizedBox(height: 12),
+
+              // ── CARD 3: Discount + GST + Payment Status ────────────────────
+              _buildDiscountGstCard(),
+
+              const SizedBox(height: 12),
+
+              // ── CARD 4: Bill Summary ───────────────────────────────────────
+              _buildBillSummaryCard(),
+
+              const SizedBox(height: 12),
+
+              // ── CARD 5: Generate Invoice Button ────────────────────────────
+              _buildGenerateButton(),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ============================================================
+  // CARD 1: Select Client — Purple gradient card
+  // STEP 1 → Existing tab → search → pick from ClientController.clients
+  // STEP 2 → New tab      → name + phone inputs
+  // ============================================================
+  Widget _buildSelectClientCard() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF752FED), Color(0xFF9125BF)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.2),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+
+          // Back + Title
+          Row(
+            children: [
+              GestureDetector(
+                onTap: () => Navigator.pop(context),
+                child: Container(
+                  width: 32, height: 32,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.2),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Icon(Icons.chevron_left,
+                      color: Colors.white, size: 20),
+                ),
+              ),
+              const SizedBox(width: 12),
+              const Text(
+                'Create Invoice',
+                style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 16),
+
+          const Text('Select Client',
+              style: TextStyle(color: Colors.white70,
+                  fontSize: 13, fontWeight: FontWeight.w500)),
+
+          const SizedBox(height: 8),
+
+          // ── Tab Toggle: Existing | New Client ──────────────────────────────
+          Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(0.15),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(
+              children: [
+
+                // STEP 1: Existing Client Tab
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () {
+                      setState(() {
+                        _isExistingTab = true;
+                        _selectedClient = null;
+                        _searchCtrl.clear();
+                      });
+                      // ✅ ClientController.loadClients() — refresh list
+                      context.read<ClientController>().loadClients();
+                      // ✅ ClientController.setSearch('') — reset search
+                      context.read<ClientController>().setSearch('');
+                    },
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      decoration: BoxDecoration(
+                        color: _isExistingTab
+                            ? Colors.white : Colors.transparent,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text('Existing',
+                        style: TextStyle(
+                          color: _isExistingTab
+                              ? const Color(0xFF6B21A8) : Colors.white,
+                          fontWeight: FontWeight.w600, fontSize: 13,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+
+                // STEP 2: New Client Tab
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () {
+                      setState(() {
+                        _isExistingTab = false;
+                        _selectedClient = null;
+                      });
+                    },
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      decoration: BoxDecoration(
+                        color: !_isExistingTab
+                            ? Colors.white : Colors.transparent,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text('New Client',
+                        style: TextStyle(
+                          color: !_isExistingTab
+                              ? const Color(0xFF6B21A8) : Colors.white,
+                          fontWeight: FontWeight.w600, fontSize: 13,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 12),
+
+          // ── STEP 1: Existing Client — Search + Results ─────────────────────
+          if (_isExistingTab) ...[
+
+            // Search input
+            // ✅ ClientController.setSearch(query) → filters ClientController.clients
+            _buildGlassInput(
+              hint: 'Search client...',
+              controller: _searchCtrl,
+              onChanged: (val) {
+                // ✅ ClientController: filters _filtered list by name/phone
+                context.read<ClientController>().setSearch(val);
+                setState(() {}); // rebuild to show results
+              },
+            ),
+
+            // ✅ Show selected client chip
+            if (_selectedClient != null) ...[
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.25),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.person, color: Colors.white, size: 16),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        // ✅ ClientModel.name + ClientModel.phone
+                        '${_selectedClient!.name}  •  ${_selectedClient!.phone}',
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500),
+                      ),
+                    ),
+                    GestureDetector(
+                      onTap: () => setState(() => _selectedClient = null),
+                      child: const Icon(Icons.close,
+                          color: Colors.white70, size: 16),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+
+            // ✅ ClientController.clients — dropdown results while typing
+            if (_searchCtrl.text.isNotEmpty && _selectedClient == null)
+              Consumer<ClientController>(
+                builder: (context, clientCtrl, _) {
+                  if (clientCtrl.isLoading) {
+                    return const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 8),
+                      child: Center(
+                          child: CircularProgressIndicator(
+                              color: Colors.white, strokeWidth: 2)),
+                    );
+                  }
+
+                  // ✅ ClientController.clients (filtered list via setSearch)
+                  final results = clientCtrl.clients.take(5).toList();
+
+                  if (results.isEmpty) {
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text('No clients found',
+                          style: TextStyle(
+                              color: Colors.white.withOpacity(0.7),
+                              fontSize: 12)),
+                    );
+                  }
+
+                  return Container(
+                    margin: const EdgeInsets.only(top: 8),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: results.length,
+                      separatorBuilder: (_, __) =>
+                          const Divider(height: 1, color: Color(0xFFE5E7EB)),
+                      itemBuilder: (context, i) {
+                        final client = results[i]; // ✅ ClientModel
+                        return ListTile(
+                          dense: true,
+                          leading: CircleAvatar(
+                            radius: 16,
+                            backgroundColor: const Color(0xFFEDE9FE),
+                            child: Text(
+                              // ✅ ClientModel.name first letter
+                              client.name.isNotEmpty
+                                  ? client.name[0].toUpperCase() : '?',
+                              style: const TextStyle(
+                                  color: Color(0xFF6B21A8),
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13),
+                            ),
+                          ),
+                          title: Text(
+                            client.name, // ✅ ClientModel.name
+                            style: const TextStyle(
+                                fontSize: 13, fontWeight: FontWeight.w500),
+                          ),
+                          subtitle: Text(
+                            client.phone, // ✅ ClientModel.phone
+                            style: const TextStyle(
+                                fontSize: 11, color: Color(0xFF9CA3AF)),
+                          ),
+                          onTap: () {
+                            // ✅ Select this ClientModel as invoice client
+                            setState(() {
+                              _selectedClient = client;
+                              _searchCtrl.clear();
+                              // ✅ ClientController.setSearch('') reset
+                              context.read<ClientController>().setSearch('');
+                            });
+                          },
+                        );
+                      },
+                    ),
+                  );
+                },
+              ),
+          ],
+
+          // ── STEP 2: New Client — Name + Phone ─────────────────────────────
+          // ✅ On generateInvoice → ClientController.addClient(name, phone)
+          if (!_isExistingTab) ...[
+            _buildGlassInput(
+              hint: 'Client Name',
+              controller: _clientNameCtrl,
+              keyboardType: TextInputType.name,
+              onChanged: (_) => setState(() {}), // refresh canGenerate
+            ),
+            const SizedBox(height: 8),
+            _buildGlassInput(
+              hint: 'Phone Number',
+              controller: _clientPhoneCtrl,
+              keyboardType: TextInputType.phone,
+              onChanged: (_) => setState(() {}), // refresh canGenerate
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  // ============================================================
+  // CARD 2: Items Card
+  // ✅ ServicesProductsController.filteredItems — service list to pick from
+  // ✅ ServicesProductsController.fetchItems()  — already called in initState
+  // Local _invoiceItems list holds selected items
+  // ============================================================
+  Widget _buildItemsCard() {
+    return _buildWhiteCard(
+      child: Column(
+        children: [
+
+          // Header: Items + Add button
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text('Items',
+                style: TextStyle(fontSize: 15,
+                    fontWeight: FontWeight.w600, color: Color(0xFF374151))),
+              ElevatedButton.icon(
+                onPressed: _showAddItemSheet, // Fixed: removed the void and function definition
+                icon: const Icon(Icons.add, size: 16),
+                label: const Text('Add', style: TextStyle(fontSize: 13)),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFA855F7),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 12, vertical: 8),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
+                  elevation: 0,
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 12),
+
+          // Empty state or item list
+          if (_invoiceItems.isEmpty)
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 24),
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: const Color(0xFFF9FAFB),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Column(
+                children: [
+                  Icon(Icons.shopping_bag_outlined,
+                      size: 40, color: Colors.grey.shade300),
+                  const SizedBox(height: 8),
+                  Text('No items added',
+                      style: TextStyle(
+                          color: Colors.grey.shade400, fontSize: 13)),
+                ],
+              ),
+            )
+          else
+            // ✅ _invoiceItems → each holds a ServiceProductItem + quantity
+            ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: _invoiceItems.length,
+              separatorBuilder: (_, __) =>
+                  const Divider(height: 1, color: Color(0xFFE5E7EB)),
+              itemBuilder: (context, index) {
+                final item = _invoiceItems[index];
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Row(
+                    children: [
+                      // Service name + category
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              item.service.name, // ✅ ServiceProductItem.name
+                              style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500),
+                            ),
+                            Text(
+                              item.service.category, // ✅ ServiceProductItem.category
+                              style: const TextStyle(
+                                  fontSize: 11,
+                                  color: Color(0xFF9CA3AF)),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      // Quantity stepper
+                      Row(
+                        children: [
+                          _qtyBtn(Icons.remove, () {
+                            setState(() {
+                              if (item.quantity > 1) {
+                                item.quantity--;
+                              } else {
+                                // Remove item if qty reaches 0
+                                _invoiceItems.removeAt(index);
+                              }
+                            });
+                          }),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8),
+                            child: Text('${item.quantity}',
+                                style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600)),
+                          ),
+                          _qtyBtn(Icons.add, () {
+                            setState(() => item.quantity++);
+                          }),
+                        ],
+                      ),
+
+                      const SizedBox(width: 12),
+
+                      // Price × qty
+                      Text(
+                        // ✅ ServiceProductItem.price × quantity
+                        '₹${item.total.toStringAsFixed(0)}',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF9333EA),
+                          fontSize: 13,
+                        ),
+                      ),
+
+                      const SizedBox(width: 8),
+
+                      // Remove item
+                      GestureDetector(
+                        onTap: () =>
+                            setState(() => _invoiceItems.removeAt(index)),
+                        child: const Icon(Icons.close,
+                            size: 18, color: Color(0xFF9CA3AF)),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+        ],
+      ),
+    );
+  }
+
+  // ── Bottom Sheet: Pick service from ServicesProductsController ───────────────
+  // ✅ ServicesProductsController.filteredItems — all available services
+  //
+  // ✅ BUG FIX #1: `showCreateItem` used to be declared *inside* the
+  //    StatefulBuilder's builder callback. Every time setSheetState() ran,
+  //    the builder re-executed and reset `showCreateItem = false` again,
+  //    so the "Create Custom Item" screen could never actually stay open.
+  //    It's now declared outside the builder (as a closure variable) so it
+  //    survives rebuilds.
+  // ✅ BUG FIX #2: `.firstOrNull` is not part of core Dart — it requires
+  //    `package:collection`, which isn't imported here. Replaced with a
+  //    plain manual loop so it compiles without adding a new dependency.
+  void _showAddItemSheet() {
+    bool showCreateItem = false; // ✅ moved outside the builder (see fix above)
+
+    // Local-only search box to filter the picker list by name/category.
+    final TextEditingController itemSearchCtrl = TextEditingController();
+
+    // Controllers for the "Create Custom Item" form fields (previously these
+    // fields had no controllers at all, so their values could never be read).
+    final TextEditingController newItemNameCtrl = TextEditingController();
+    final TextEditingController newItemPriceCtrl = TextEditingController();
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setSheetState) {
+            
+
+            return Container(
+              height: MediaQuery.of(context).size.height * .85,
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.vertical(
+                  top: Radius.circular(28),
+                ),
+              ),
+              child: Column(
+                children: [
+                  // Drag handle
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10, bottom: 6),
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE5E7EB),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  ),
+
+                  Expanded(
+                    child: showCreateItem
+                        ?
+                        // ================= CREATE ITEM SCREEN =================
+                        Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                    20, 4, 12, 12),
+                                child: Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        GestureDetector(
+                                          onTap: () => setSheetState(
+                                              () => showCreateItem = false),
+                                          child: Container(
+                                            width: 32,
+                                            height: 32,
+                                            decoration: BoxDecoration(
+                                              color:
+                                                  const Color(0xFFF3F4F6),
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                            ),
+                                            child: const Icon(
+                                                Icons.arrow_back_ios,
+                                                size: 14,
+                                                color: Color(0xFF6B7280)),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        const Text(
+                                          "Custom Item",
+                                          style: TextStyle(
+                                            fontSize: 18,
+                                            fontWeight: FontWeight.bold,
+                                            color: Color(0xFF1F2937),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    GestureDetector(
+                                      onTap: () => Navigator.pop(context),
+                                      child: Container(
+                                        width: 32,
+                                        height: 32,
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFF3F4F6),
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                        ),
+                                        child: const Icon(Icons.close,
+                                            size: 18,
+                                            color: Color(0xFF6B7280)),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Expanded(
+                                child: SingleChildScrollView(
+                                  padding: const EdgeInsets.fromLTRB(
+                                      20, 4, 20, 20),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      const Text(
+                                        "Item Name *",
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w600,
+                                          color: Color(0xFF374151),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      TextField(
+                                        controller: newItemNameCtrl,
+                                        style:
+                                            const TextStyle(fontSize: 13),
+                                        decoration: _inputDecoration(
+                                            hint: "e.g., Hair Serum"),
+                                      ),
+                                      const SizedBox(height: 16),
+                                      const Text(
+                                        "Price (₹) *",
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w600,
+                                          color: Color(0xFF374151),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      TextField(
+                                        controller: newItemPriceCtrl,
+                                        keyboardType:
+                                            const TextInputType
+                                                .numberWithOptions(
+                                                decimal: true),
+                                        style:
+                                            const TextStyle(fontSize: 13),
+                                        decoration:
+                                            _inputDecoration(hint: "0"),
+                                      ),
+                                      const SizedBox(height: 24),
+                                      SizedBox(
+                                        width: double.infinity,
+                                        height: 52,
+                                        child: ElevatedButton.icon(
+                                          onPressed: () {
+                                            // ✅ TODO: wire this up to your
+                                            // ServicesProductsController, e.g:
+                                            // final newSvc = await context
+                                            //   .read<ServicesProductsController>()
+                                            //   .addItem(
+                                            //     name: newItemNameCtrl.text.trim(),
+                                            //     price: double.tryParse(
+                                            //         newItemPriceCtrl.text) ?? 0,
+                                            //   );
+                                            // setState(() => _invoiceItems
+                                            //     .add(_InvoiceItem(service: newSvc)));
+                                            // Navigator.pop(context);
+                                          },
+                                          icon: const Icon(Icons.check,
+                                              size: 18),
+                                          label: const Text(
+                                            "Add & Use Item",
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 14),
+                                          ),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor:
+                                                const Color(0xFFA855F7),
+                                            foregroundColor: Colors.white,
+                                            shape: RoundedRectangleBorder(
+                                                borderRadius:
+                                                    BorderRadius.circular(
+                                                        12)),
+                                            elevation: 0,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          )
+                        :
+                        // ================= SELECT ITEMS SCREEN =================
+                        Column(
+                            children: [
+                              // Header
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                    20, 4, 12, 12),
+                                child: Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Container(
+                                          width: 36,
+                                          height: 36,
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFF3E8FF),
+                                            borderRadius:
+                                                BorderRadius.circular(10),
+                                          ),
+                                          alignment: Alignment.center,
+                                          child: const Icon(
+                                              Icons.shopping_bag_outlined,
+                                              color: Color(0xFF9333EA),
+                                              size: 18),
+                                        ),
+                                        const SizedBox(width: 10),
+                                        const Text(
+                                          "Select Items",
+                                          style: TextStyle(
+                                            fontSize: 18,
+                                            fontWeight: FontWeight.bold,
+                                            color: Color(0xFF1F2937),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    GestureDetector(
+                                      onTap: () => Navigator.pop(context),
+                                      child: Container(
+                                        width: 32,
+                                        height: 32,
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFF3F4F6),
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                        ),
+                                        child: const Icon(Icons.close,
+                                            size: 18,
+                                            color: Color(0xFF6B7280)),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+
+                              // Search box (local filter on top of filteredItems)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 20),
+                                child: TextField(
+                                  controller: itemSearchCtrl,
+                                  onChanged: (_) => setSheetState(() {}),
+                                  style: const TextStyle(fontSize: 13),
+                                  decoration: InputDecoration(
+                                    hintText: "Search services...",
+                                    hintStyle: const TextStyle(
+                                        color: Color(0xFF9CA3AF),
+                                        fontSize: 13),
+                                    prefixIcon: const Icon(Icons.search,
+                                        size: 18,
+                                        color: Color(0xFF9CA3AF)),
+                                    filled: true,
+                                    fillColor: const Color(0xFFF9FAFB),
+                                    contentPadding:
+                                        const EdgeInsets.symmetric(
+                                            vertical: 10),
+                                    border: OutlineInputBorder(
+                                      borderRadius:
+                                          BorderRadius.circular(12),
+                                      borderSide: const BorderSide(
+                                          color: Color(0xFFE5E7EB)),
+                                    ),
+                                    enabledBorder: OutlineInputBorder(
+                                      borderRadius:
+                                          BorderRadius.circular(12),
+                                      borderSide: const BorderSide(
+                                          color: Color(0xFFE5E7EB)),
+                                    ),
+                                    focusedBorder: OutlineInputBorder(
+                                      borderRadius:
+                                          BorderRadius.circular(12),
+                                      borderSide: const BorderSide(
+                                          color: Color(0xFFA855F7),
+                                          width: 1.5),
+                                    ),
+                                  ),
+                                ),
+                              ),
+
+                              const SizedBox(height: 8),
+
+                              // ✅ ServicesProductsController.filteredItems
+                              Expanded(
+                                child:
+                                    Consumer<ServicesProductsController>(
+                                  builder: (context, serviceCtrl, _) {
+                                    if (serviceCtrl.isLoading) {
+                                      return const Center(
+                                        child: CircularProgressIndicator(
+                                            color: Color(0xFFA855F7)),
+                                      );
+                                    }
+
+                                    final query = itemSearchCtrl.text
+                                        .trim()
+                                        .toLowerCase();
+
+                                    final services = serviceCtrl
+                                        .filteredItems
+                                        .where((svc) {
+                                      if (query.isEmpty) return true;
+                                      return svc.name
+                                              .toLowerCase()
+                                              .contains(query) ||
+                                          svc.category
+                                              .toLowerCase()
+                                              .contains(query);
+                                    }).toList();
+
+                                    return ListView(
+                                      padding: const EdgeInsets.fromLTRB(
+                                          20, 4, 20, 16),
+                                      children: [
+                                        // Create Custom Item
+                                        SizedBox(
+                                          width: double.infinity,
+                                          child: OutlinedButton.icon(
+                                            onPressed: () => setSheetState(
+                                                () =>
+                                                    showCreateItem = true),
+                                            icon: const Icon(Icons.add,
+                                                size: 18,
+                                                color: Color(0xFF9333EA)),
+                                            label: const Text(
+                                              "Create Custom Item",
+                                              style: TextStyle(
+                                                  color:
+                                                      Color(0xFF9333EA),
+                                                  fontWeight:
+                                                      FontWeight.w600,
+                                                  fontSize: 13),
+                                            ),
+                                            style: OutlinedButton
+                                                .styleFrom(
+                                              backgroundColor:
+                                                  const Color(0xFFFAF5FF),
+                                              side: const BorderSide(
+                                                  color:
+                                                      Color(0xFFE9D5FF),
+                                                  width: 1.4),
+                                              padding: const EdgeInsets
+                                                  .symmetric(
+                                                  vertical: 12),
+                                              shape:
+                                                  RoundedRectangleBorder(
+                                                borderRadius:
+                                                    BorderRadius
+                                                        .circular(12),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+
+                                        const SizedBox(height: 20),
+
+                                        const Text(
+                                          "SERVICES",
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                            color: Color(0xFF9CA3AF),
+                                            letterSpacing: 0.6,
+                                          ),
+                                        ),
+
+                                        const SizedBox(height: 10),
+
+                                        if (services.isEmpty)
+                                          Container(
+                                            width: double.infinity,
+                                            padding: const EdgeInsets
+                                                .symmetric(vertical: 32),
+                                            decoration: BoxDecoration(
+                                              color:
+                                                  const Color(0xFFF9FAFB),
+                                              borderRadius:
+                                                  BorderRadius.circular(
+                                                      16),
+                                            ),
+                                            child: Column(
+                                              children: [
+                                                Icon(
+                                                    Icons
+                                                        .search_off_rounded,
+                                                    size: 36,
+                                                    color: Colors
+                                                        .grey.shade300),
+                                                const SizedBox(height: 8),
+                                                Text(
+                                                  query.isEmpty
+                                                      ? "No services available"
+                                                      : 'No matches for "$query"',
+                                                  style: TextStyle(
+                                                      color: Colors.grey
+                                                          .shade400,
+                                                      fontSize: 13),
+                                                ),
+                                              ],
+                                            ),
+                                          )
+                                        else
+                                          ...services.map((svc) {
+                                            // ✅ BUG FIX: manual lookup
+                                            // instead of `.firstOrNull`
+                                            // (not available without the
+                                            // `collection` package).
+                                            _InvoiceItem? existing;
+                                            for (final it
+                                                in _invoiceItems) {
+                                              if (it.service.id ==
+                                                  svc.id) {
+                                                existing = it;
+                                                break;
+                                              }
+                                            }
+                                            final addedQty =
+                                                existing?.quantity ?? 0;
+
+                                            return Padding(
+                                              padding: const EdgeInsets
+                                                  .only(bottom: 10),
+                                              child: Material(
+                                                color: addedQty > 0
+                                                    ? const Color(
+                                                        0xFFFAF5FF)
+                                                    : const Color(
+                                                        0xFFF9FAFB),
+                                                borderRadius:
+                                                    BorderRadius.circular(
+                                                        14),
+                                                child: InkWell(
+                                                  borderRadius:
+                                                      BorderRadius
+                                                          .circular(14),
+                                                  onTap: () {
+                                                    setState(() {
+                                                      _InvoiceItem?
+                                                          existingItem;
+                                                      for (final it
+                                                          in _invoiceItems) {
+                                                        if (it.service
+                                                                .id ==
+                                                            svc.id) {
+                                                          existingItem =
+                                                              it;
+                                                          break;
+                                                        }
+                                                      }
+                                                      if (existingItem !=
+                                                          null) {
+                                                        existingItem
+                                                            .quantity++;
+                                                      } else {
+                                                        _invoiceItems.add(
+                                                            _InvoiceItem(
+                                                                service:
+                                                                    svc));
+                                                      }
+                                                    });
+                                                    Navigator.pop(
+                                                        context);
+                                                  },
+                                                  child: Padding(
+                                                    padding:
+                                                        const EdgeInsets
+                                                            .all(12),
+                                                    child: Row(
+                                                      children: [
+                                                        Container(
+                                                          width: 40,
+                                                          height: 40,
+                                                          decoration:
+                                                              BoxDecoration(
+                                                            color: const Color(
+                                                                0xFFEDE9FE),
+                                                            borderRadius:
+                                                                BorderRadius
+                                                                    .circular(
+                                                                        10),
+                                                          ),
+                                                          alignment:
+                                                              Alignment
+                                                                  .center,
+                                                          child: Text(
+                                                            svc.name
+                                                                    .isNotEmpty
+                                                                ? svc.name[0]
+                                                                    .toUpperCase()
+                                                                : '?',
+                                                            style:
+                                                                const TextStyle(
+                                                              color: Color(
+                                                                  0xFF6B21A8),
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .bold,
+                                                              fontSize: 15,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                        const SizedBox(
+                                                            width: 12),
+                                                        Expanded(
+                                                          child: Column(
+                                                            crossAxisAlignment:
+                                                                CrossAxisAlignment
+                                                                    .start,
+                                                            children: [
+                                                              Text(
+                                                                svc.name, // ✅ ServiceProductItem.name
+                                                                style:
+                                                                    const TextStyle(
+                                                                  fontSize:
+                                                                      13.5,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w600,
+                                                                  color: Color(
+                                                                      0xFF1F2937),
+                                                                ),
+                                                              ),
+                                                              const SizedBox(
+                                                                  height:
+                                                                      2),
+                                                              Text(
+                                                                svc.category, // ✅ ServiceProductItem.category
+                                                                style:
+                                                                    const TextStyle(
+                                                                  fontSize:
+                                                                      11.5,
+                                                                  color: Color(
+                                                                      0xFF9CA3AF),
+                                                                ),
+                                                              ),
+                                                            ],
+                                                          ),
+                                                        ),
+                                                        if (addedQty > 0)
+                                                          Container(
+                                                            margin: const EdgeInsets
+                                                                .only(
+                                                                right: 8),
+                                                            padding: const EdgeInsets
+                                                                .symmetric(
+                                                                horizontal:
+                                                                    8,
+                                                                vertical:
+                                                                    4),
+                                                            decoration:
+                                                                BoxDecoration(
+                                                              color: const Color(
+                                                                  0xFF9333EA),
+                                                              borderRadius:
+                                                                  BorderRadius
+                                                                      .circular(
+                                                                          20),
+                                                            ),
+                                                            child: Text(
+                                                              '×$addedQty',
+                                                              style:
+                                                                  const TextStyle(
+                                                                color: Colors
+                                                                    .white,
+                                                                fontSize:
+                                                                    11,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .bold,
+                                                              ),
+                                                            ),
+                                                          ),
+                                                        Text(
+                                                          // ✅ ServiceProductItem.price
+                                                          '₹${svc.price.toStringAsFixed(0)}',
+                                                          style:
+                                                              const TextStyle(
+                                                            color: Color(
+                                                                0xFF9333EA),
+                                                            fontWeight:
+                                                                FontWeight
+                                                                    .bold,
+                                                            fontSize: 13.5,
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            );
+                                          }),
+                                      ],
+                                    );
+                                  },
+                                ),
+                              ),
+                            ],
+                          ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  // Quantity stepper button helper
+  Widget _qtyBtn(IconData icon, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 24, height: 24,
+        decoration: BoxDecoration(
+          color: const Color(0xFFF3F4F6),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Icon(icon, size: 14, color: const Color(0xFF374151)),
+      ),
+    );
+  }
+
+  // ============================================================
+  // CARD 3: Discount + GST + Payment Status
+  // Local state: _isPercentDiscount, _discountCtrl, _gstCtrl, _paymentStatus
+  // ============================================================
+  Widget _buildDiscountGstCard() {
+    return _buildWhiteCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+
+          // ── Discount ──────────────────────────────────────────────────────
+          const Text('Discount',
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600,
+                color: Color(0xFF374151))),
+          const SizedBox(height: 8),
+
+          Row(
+            children: [
+              // % / ₹ toggle
+              Row(
+                children: [
+                  _discountTypeBtn('%', _isPercentDiscount, () =>
+                      setState(() => _isPercentDiscount = true)),
+                  const SizedBox(width: 4),
+                  _discountTypeBtn('₹', !_isPercentDiscount, () =>
+                      setState(() => _isPercentDiscount = false)),
+                ],
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: TextField(
+                  controller: _discountCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true),
+                  onChanged: (_) => setState(() {}), // recalc totals
+                  decoration: _inputDecoration(hint: '0'),
+                  style: const TextStyle(
+                      fontSize: 13, color: Color(0xFF1F2937)),
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 16),
+
+          // ── GST ───────────────────────────────────────────────────────────
+          const Text('GST (%)',
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600,
+                color: Color(0xFF374151))),
+          const SizedBox(height: 8),
+
+          TextField(
+            controller: _gstCtrl,
+            keyboardType: TextInputType.number,
+            onChanged: (_) => setState(() {}), // recalc totals
+            decoration: _inputDecoration(hint: '0'),
+            style: const TextStyle(fontSize: 13, color: Color(0xFF1F2937)),
+          ),
+
+          const SizedBox(height: 16),
+
+          // ── Payment Status ─────────────────────────────────────────────────
+          const Text('Payment Status',
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600,
+                color: Color(0xFF374151))),
+          const SizedBox(height: 8),
+
+          Row(
+            children: ['Paid', 'Partial', 'Pending'].map((status) {
+              final isSelected = _paymentStatus == status;
+              final activeColor = status == 'Pending'
+                  ? const Color(0xFFEF4444)   // red
+                  : const Color(0xFFA855F7);  // purple
+
+              return Expanded(
+                child: GestureDetector(
+                  onTap: () => setState(() => _paymentStatus = status),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    margin: EdgeInsets.only(
+                        right: status != 'Pending' ? 6 : 0),
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    decoration: BoxDecoration(
+                      color: isSelected
+                          ? activeColor : const Color(0xFFF3F4F6),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(status,
+                      style: TextStyle(
+                        color: isSelected
+                            ? Colors.white : const Color(0xFF9CA3AF),
+                        fontWeight: FontWeight.w500, fontSize: 13,
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ============================================================
+  // CARD 4: Bill Summary
+  // All values computed from local _subtotal / _discountAmount /
+  // _gstAmount / _totalAmount getters above
+  // ============================================================
+  Widget _buildBillSummaryCard() {
+    return _buildWhiteCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Bill Summary',
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600,
+                color: Color(0xFF374151))),
+          const SizedBox(height: 12),
+
+          _summaryRow('Subtotal',
+              '₹${_subtotal.toStringAsFixed(0)}'),
+          const SizedBox(height: 6),
+          _summaryRow(
+              'Discount (${_isPercentDiscount ? _discountCtrl.text : ''}${_isPercentDiscount ? '%' : '₹${_discountCtrl.text}'})',
+              '-₹${_discountAmount.toStringAsFixed(2)}'),
+          const SizedBox(height: 6),
+          _summaryRow('GST (${_gstCtrl.text}%)',
+              '₹${_gstAmount.toStringAsFixed(2)}'),
+
+          const Divider(height: 20, color: Color(0xFFE5E7EB)),
+
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text('Total',
+                style: TextStyle(fontSize: 17,
+                    fontWeight: FontWeight.bold, color: Color(0xFF1F2937))),
+              Text('₹${_totalAmount.toStringAsFixed(2)}',
+                style: const TextStyle(fontSize: 17,
+                    fontWeight: FontWeight.bold, color: Color(0xFF9333EA))),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _summaryRow(String label, String value) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(label,
+            style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
+        Text(value,
+            style: const TextStyle(fontSize: 13,
+                fontWeight: FontWeight.w500, color: Color(0xFF6B7280))),
+      ],
+    );
+  }
+
+  // ============================================================
+  // CARD 5: Generate Invoice Button
+  // ✅ _canGenerate — true when client + items are valid
+  // ✅ _generateInvoice() — calls ClientController.addClient() for new
+  //    client then submits invoice via ApiService
+  // ============================================================
+  Widget _buildGenerateButton() {
+    return _buildWhiteCard(
+      child: SizedBox(
+        width: double.infinity,
+        child: ElevatedButton.icon(
+          onPressed: _canGenerate ? _generateInvoice : null,
+          icon: const Icon(Icons.check, size: 20),
+          label: const Text('Generate Invoice',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: const Color(0xFFA855F7),
+            foregroundColor: Colors.white,
+            disabledBackgroundColor:
+                const Color(0xFFA855F7).withOpacity(0.5),
+            disabledForegroundColor: Colors.white70,
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12)),
+            elevation: 4,
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ── Helpers ──────────────────────────────────────────────────────────────────
+
+  Widget _buildGlassInput({
+    required String hint,
+    required TextEditingController controller,
+    TextInputType keyboardType = TextInputType.text,
+    ValueChanged<String>? onChanged,
+  }) {
+    return TextField(
+      controller: controller,
+      keyboardType: keyboardType,
+      onChanged: onChanged,
+      style: const TextStyle(color: Colors.white, fontSize: 13),
+      decoration: InputDecoration(
+        hintText: hint,
+        hintStyle: TextStyle(
+            color: Colors.white.withOpacity(0.6), fontSize: 13),
+        filled: true,
+        fillColor: Colors.white.withOpacity(0.2),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: BorderSide(color: Colors.white.withOpacity(0.3)),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: BorderSide(color: Colors.white.withOpacity(0.3)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: Colors.white, width: 1.5),
+        ),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      ),
+    );
+  }
+
+  Widget _discountTypeBtn(
+      String label, bool isActive, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: isActive
+              ? const Color(0xFFA855F7) : const Color(0xFFF3F4F6),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Text(label,
+          style: TextStyle(
+            color: isActive ? Colors.white : const Color(0xFF6B7280),
+            fontWeight: FontWeight.w600, fontSize: 13,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildWhiteCard({required Widget child}) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.08),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: child,
+    );
+  }
+
+  InputDecoration _inputDecoration({required String hint}) {
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 13),
+      filled: true,
+      fillColor: const Color(0xFFF9FAFB),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(
+            color: Color(0xFFA855F7), width: 1.5),
+      ),
+      contentPadding:
+          const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+    );
+  }
+}

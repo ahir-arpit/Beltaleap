@@ -1,0 +1,35 @@
+name: salon_app
+description: "A new Flutter project."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.11.5
+
+dependencies:
+  fl_chart: ^1.2.0
+  flutter:
+    sdk: flutter
+  get: ^4.7.3
+  google_fonts: ^8.1.0
+  http: ^1.6.0
+  
+  
+  image_gallery_saver_plus: ^5.0.0
+  image_picker: ^1.2.2
+  intl: ^0.20.2
+  path_provider: ^2.1.5
+  permission_handler: ^12.0.3
+  provider: ^6.1.5+1
+  qr_flutter: ^4.1.0
+  share_plus: ^13.1.0
+  shared_preferences: ^2.5.5
+  url_launcher: ^6.3.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true

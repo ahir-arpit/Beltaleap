@@ -1,0 +1,102 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import 'package:salon_app/controller/add_servicecontroller.dart';
+import 'package:salon_app/controller/all_invoicecontroller.dart';
+import 'package:salon_app/controller/auth_controller.dart';
+import 'package:salon_app/controller/booking_controller.dart';
+import 'package:salon_app/controller/business_controller.dart';
+import 'package:salon_app/controller/client_controller.dart';
+import 'package:salon_app/controller/client_infocontroller.dart';
+import 'package:salon_app/controller/dashboard_controller.dart';
+import 'package:salon_app/controller/invoice_controller.dart';
+import 'package:salon_app/controller/password_controller.dart';
+import 'package:salon_app/controller/profile_controller.dart';
+import 'package:salon_app/controller/profile_edits_controller.dart';
+import 'package:salon_app/controller/revenue_controller.dart';
+import 'package:salon_app/controller/service_controller.dart';
+import 'package:salon_app/controller/working_controller.dart';
+import 'package:salon_app/view/home_view.dart';
+
+import 'package:salon_app/view/login_screen.dart';
+
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // AUTH CONTROLLER
+  final authController = AuthController();
+
+  // CHECK LOGIN SESSION
+  await authController.checkSession();
+
+  runApp(BeautyLeapApp(authController: authController));
+}
+
+class BeautyLeapApp extends StatelessWidget {
+  final AuthController authController;
+
+  const BeautyLeapApp({super.key, required this.authController});
+
+  @override
+  Widget build(BuildContext context) {
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider.value(value: authController),
+
+        ChangeNotifierProvider(create: (_) => DashboardController()),
+
+        ChangeNotifierProvider(create: (_) => ClientController()),
+
+        ChangeNotifierProvider(create: (_) => AddServicecontroller()),
+
+        ChangeNotifierProvider(create: (_) => BookingController()),
+
+        ChangeNotifierProvider(create: (_) => ClientInfoController()),
+
+        ChangeNotifierProvider(create: (_) => InvoiceController()),
+
+        ChangeNotifierProvider(create: (_) => UpdatePasswordController()),
+
+        ChangeNotifierProvider(create: (_) => ProfileController()),
+
+        ChangeNotifierProvider(create: (_) => BusinessController()),
+
+        ChangeNotifierProvider(create: (_) => WorkingHoursController()),
+
+        ChangeNotifierProvider(create: (_) => WorkingHoursController()),
+
+        ChangeNotifierProvider(create: (_) => UserProfileController()),
+
+         ChangeNotifierProvider(create: (_) => BillInvoicesController()),
+
+          ChangeNotifierProvider(create: (_) => ServicesProductsController()),
+
+          ChangeNotifierProvider(create: (_) => RevenueController()),
+
+
+
+
+      ],
+
+      child: MaterialApp(
+        title: 'Salon App',
+
+        debugShowCheckedModeBanner: false,
+
+        theme: ThemeData(
+          useMaterial3: true,
+          fontFamily: 'Roboto',
+          colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF8947C5)),
+        ),
+
+        // home: LoginScreen(),
+
+        //  CHECK LOGIN
+        home: authController.isLoggedIn
+            ? const HomeView()
+            : const LoginScreen(),
+      ),
+    );
+  }
+}
