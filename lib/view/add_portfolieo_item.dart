@@ -1,12 +1,15 @@
 import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-
-
+import 'package:salon_app/services/portfolio_service.dart';
 
 class AddPortfolioDialog extends StatefulWidget {
-  const AddPortfolioDialog({super.key});
+  final String sectionTab;
+
+  const AddPortfolioDialog({
+    super.key,
+    this.sectionTab = 'Before / After',
+  });
 
   @override
   State<AddPortfolioDialog> createState() => _AddPortfolioDialogState();
@@ -15,10 +18,12 @@ class AddPortfolioDialog extends StatefulWidget {
 class _AddPortfolioDialogState extends State<AddPortfolioDialog> {
   final _titleController = TextEditingController();
   final _descriptionController = TextEditingController();
-  String _selectedCategory = 'bridal';
+  late String _selectedCategory;
 
+  File? _singleImage;
   File? _beforeImage;
   File? _afterImage;
+  bool _isSubmitting = false;
 
   final List<Map<String, String>> _categories = const [
     {'value': 'bridal', 'label': 'Bridal'},
@@ -30,14 +35,41 @@ class _AddPortfolioDialogState extends State<AddPortfolioDialog> {
     {'value': 'other', 'label': 'Other'},
   ];
 
-  bool get _isValid =>
-      _beforeImage != null &&
-      _afterImage != null &&
-      _titleController.text.trim().isNotEmpty;
+  @override
+  void initState() {
+    super.initState();
+    if (widget.sectionTab == 'Bride Gallery') {
+      _selectedCategory = 'bridal';
+    } else {
+      _selectedCategory = 'bridal';
+    }
+  }
+
+  bool get _isBrideGallery => widget.sectionTab == 'Bride Gallery';
+  bool get _isReels => widget.sectionTab == 'Reels';
+
+  bool get _isValid {
+    if (_titleController.text.trim().isEmpty) return false;
+    if (_isBrideGallery || _isReels) {
+      return _singleImage != null;
+    }
+    return _beforeImage != null && _afterImage != null;
+  }
+
+  Future<void> _pickSingleImage() async {
+    final picker = ImagePicker();
+    final picked =
+        await picker.pickImage(source: ImageSource.gallery, imageQuality: 80);
+    if (picked == null) return;
+    setState(() {
+      _singleImage = File(picked.path);
+    });
+  }
 
   Future<void> _pickImage(bool isBefore) async {
     final picker = ImagePicker();
-    final picked = await picker.pickImage(source: ImageSource.gallery, imageQuality: 80);
+    final picked =
+        await picker.pickImage(source: ImageSource.gallery, imageQuality: 80);
     if (picked == null) return;
     setState(() {
       if (isBefore) {
@@ -48,19 +80,62 @@ class _AddPortfolioDialogState extends State<AddPortfolioDialog> {
     });
   }
 
-  void _submit() {
-    if (!_isValid) return;
+  Future<void> _submit() async {
+    if (!_isValid || _isSubmitting) return;
 
-    final categoryLabel = _categories
-        .firstWhere((c) => c['value'] == _selectedCategory)['label']!;
-
-    Navigator.pop(context, {
-      'title': _titleController.text.trim(),
-      'category': categoryLabel,
-      'description': _descriptionController.text.trim(),
-      'beforeImage': _beforeImage,
-      'afterImage': _afterImage,
+    setState(() {
+      _isSubmitting = true;
     });
+
+    final catObj = _categories.firstWhere(
+      (c) => c['value'] == _selectedCategory,
+      orElse: () => _categories.first,
+    );
+    final categoryLabel = catObj['label'] ?? 'Bridal';
+    final title = _titleController.text.trim();
+    final description = _descriptionController.text.trim();
+
+    try {
+      if (_isReels && _singleImage != null) {
+        await PortfolioService.createReel(
+          title: title,
+          category: categoryLabel,
+          description: description,
+          video: _singleImage!,
+        );
+      } else if (_isBrideGallery && _singleImage != null) {
+        await PortfolioService.createGalleryItem(
+          title: title,
+          category: categoryLabel,
+          description: description,
+          singleImage: _singleImage!,
+        );
+      } else if (_beforeImage != null && _afterImage != null) {
+        await PortfolioService.createBeforeAfter(
+          title: title,
+          category: categoryLabel,
+          description: description,
+          beforeImage: _beforeImage!,
+          afterImage: _afterImage!,
+        );
+      }
+
+      if (mounted) {
+        Navigator.pop(context, true);
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Upload failed: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
   }
 
   @override
@@ -78,7 +153,7 @@ class _AddPortfolioDialogState extends State<AddPortfolioDialog> {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          maxWidth: 420,
+          maxWidth: 440,
           maxHeight: MediaQuery.of(context).size.height * 0.9,
         ),
         child: Column(
@@ -91,7 +166,27 @@ class _AddPortfolioDialogState extends State<AddPortfolioDialog> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _buildImagesSection(),
+                    if (_isBrideGallery)
+                      _buildSingleImageSection(
+                        title: 'Bride Photo *',
+                        uploadHint: 'Click to upload bride photo',
+                        subText:
+                            'JPEG, PNG, GIF (max 5MB)\nImage will be displayed in 3:4 ratio',
+                        themeColor: const Color(0xFFEC4899),
+                        bgColor: const Color(0xFFFDF2F8),
+                        borderColor: const Color(0xFFF472B6),
+                      )
+                    else if (_isReels)
+                      _buildSingleImageSection(
+                        title: 'Video Reel *',
+                        uploadHint: 'Click to upload video reel',
+                        subText: 'MP4, WebM, MOV (max 50MB)',
+                        themeColor: const Color(0xFF9333EA),
+                        bgColor: const Color(0xFFF5F3FF),
+                        borderColor: const Color(0xFFDDD6FE),
+                      )
+                    else
+                      _buildImagesSection(),
                     const SizedBox(height: 16),
                     _buildTitleField(),
                     const SizedBox(height: 16),
@@ -111,23 +206,33 @@ class _AddPortfolioDialogState extends State<AddPortfolioDialog> {
   }
 
   Widget _buildHeader() {
+    String headerTitle = 'Add Portfolio Item';
+    if (_isBrideGallery) {
+      headerTitle = 'Add Bride Photo';
+    } else if (_isReels) {
+      headerTitle = 'Add Reel';
+    }
+
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: const BoxDecoration(
         border: Border(bottom: BorderSide(color: Color(0xFFF3F4F6))),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          const Text(
-            'Add Portfolio Item',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1F2937)),
+          Text(
+            headerTitle,
+            style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF1F2937)),
           ),
           Material(
             color: const Color(0xFFF3F4F6),
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(16),
             child: InkWell(
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(16),
               onTap: () => Navigator.pop(context),
               child: const SizedBox(
                 width: 32,
@@ -141,9 +246,94 @@ class _AddPortfolioDialogState extends State<AddPortfolioDialog> {
     );
   }
 
+  Widget _buildSingleImageSection({
+    required String title,
+    required String uploadHint,
+    required String subText,
+    required Color themeColor,
+    required Color bgColor,
+    required Color borderColor,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(Icons.image_outlined, size: 16, color: themeColor),
+            const SizedBox(width: 6),
+            Text(
+              title,
+              style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFF1F2937)),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        GestureDetector(
+          onTap: _pickSingleImage,
+          child: Container(
+            height: 160,
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: bgColor,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: borderColor,
+                width: 1.5,
+                style: BorderStyle.solid,
+              ),
+            ),
+            alignment: Alignment.center,
+            child: _singleImage != null
+                ? ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Image.file(
+                      _singleImage!,
+                      fit: BoxFit.cover,
+                      width: double.infinity,
+                      height: double.infinity,
+                    ),
+                  )
+                : Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        _isReels ? Icons.videocam_outlined : Icons.image_outlined,
+                        size: 38,
+                        color: themeColor,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        uploadHint,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: themeColor,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        subText,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: Color(0xFF9CA3AF),
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildImagesSection() {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           colors: [Color(0xFFEFF6FF), Color(0xFFF0FDF4)],
@@ -160,7 +350,10 @@ class _AddPortfolioDialogState extends State<AddPortfolioDialog> {
               SizedBox(width: 6),
               Text(
                 'Before & After Images *',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF1F2937)),
+                style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF1F2937)),
               ),
             ],
           ),
@@ -179,9 +372,12 @@ class _AddPortfolioDialogState extends State<AddPortfolioDialog> {
 
   Widget _buildUploadBox({required bool isBefore}) {
     final image = isBefore ? _beforeImage : _afterImage;
-    final accentColor = isBefore ? const Color(0xFF2563EB) : const Color(0xFF16A34A);
-    final borderColor = isBefore ? const Color(0xFF93C5FD) : const Color(0xFF86EFAC);
-    final iconColor = isBefore ? const Color(0xFF60A5FA) : const Color(0xFF4ADE80);
+    final accentColor =
+        isBefore ? const Color(0xFF2563EB) : const Color(0xFF16A34A);
+    final borderColor =
+        isBefore ? const Color(0xFF93C5FD) : const Color(0xFF86EFAC);
+    final iconColor =
+        isBefore ? const Color(0xFF60A5FA) : const Color(0xFF4ADE80);
     final label = isBefore ? 'Before Image' : 'After Image';
 
     return Column(
@@ -189,7 +385,8 @@ class _AddPortfolioDialogState extends State<AddPortfolioDialog> {
       children: [
         Text(
           label,
-          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: accentColor),
+          style: TextStyle(
+              fontSize: 11, fontWeight: FontWeight.w600, color: accentColor),
         ),
         const SizedBox(height: 8),
         GestureDetector(
@@ -220,7 +417,10 @@ class _AddPortfolioDialogState extends State<AddPortfolioDialog> {
                       const SizedBox(height: 4),
                       Text(
                         'Click to upload',
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: accentColor),
+                        style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                            color: accentColor),
                       ),
                     ],
                   ),
@@ -231,27 +431,43 @@ class _AddPortfolioDialogState extends State<AddPortfolioDialog> {
   }
 
   Widget _buildTitleField() {
+    String titlePlaceholder = 'Enter title';
+    if (_isBrideGallery) {
+      titlePlaceholder = 'e.g. Bride Priya';
+    } else if (_isReels) {
+      titlePlaceholder = 'e.g. Bridal Makeup Reel';
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
           'Title *',
-          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF374151)),
+          style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF374151)),
         ),
         const SizedBox(height: 8),
         TextField(
           controller: _titleController,
           onChanged: (_) => setState(() {}),
           decoration: InputDecoration(
-            hintText: 'Enter title',
-            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            hintText: titlePlaceholder,
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
               borderSide: BorderSide(color: Colors.grey.shade300),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
-              borderSide: const BorderSide(color: Color(0xFFA855F7), width: 2),
+              borderSide: BorderSide(
+                color: _isBrideGallery
+                    ? const Color(0xFFEC4899)
+                    : const Color(0xFFA855F7),
+                width: 2,
+              ),
             ),
           ),
         ),
@@ -265,29 +481,39 @@ class _AddPortfolioDialogState extends State<AddPortfolioDialog> {
       children: [
         const Text(
           'Category *',
-          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF374151)),
+          style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF374151)),
         ),
         const SizedBox(height: 8),
         DropdownButtonFormField<String>(
           initialValue: _selectedCategory,
           decoration: InputDecoration(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
               borderSide: BorderSide(color: Colors.grey.shade300),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
-              borderSide: const BorderSide(color: Color(0xFFA855F7), width: 2),
+              borderSide: BorderSide(
+                color: _isBrideGallery
+                    ? const Color(0xFFEC4899)
+                    : const Color(0xFFA855F7),
+                width: 2,
+              ),
             ),
           ),
           items: _categories
-              .map((cat) => DropdownMenuItem(
+              .map((cat) => DropdownMenuItem<String>(
                     value: cat['value'],
-                    child: Text(cat['label']!),
+                    child: Text(cat['label'] ?? ''),
                   ))
               .toList(),
-          onChanged: (value) => setState(() => _selectedCategory = value ?? _selectedCategory),
+          onChanged: (value) =>
+              setState(() => _selectedCategory = value ?? _selectedCategory),
         ),
       ],
     );
@@ -299,7 +525,10 @@ class _AddPortfolioDialogState extends State<AddPortfolioDialog> {
       children: [
         const Text(
           'Description',
-          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF374151)),
+          style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF374151)),
         ),
         const SizedBox(height: 8),
         TextField(
@@ -314,7 +543,12 @@ class _AddPortfolioDialogState extends State<AddPortfolioDialog> {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
-              borderSide: const BorderSide(color: Color(0xFFA855F7), width: 2),
+              borderSide: BorderSide(
+                color: _isBrideGallery
+                    ? const Color(0xFFEC4899)
+                    : const Color(0xFFA855F7),
+                width: 2,
+              ),
             ),
           ),
         ),
@@ -323,19 +557,55 @@ class _AddPortfolioDialogState extends State<AddPortfolioDialog> {
   }
 
   Widget _buildSubmitButton() {
+    String buttonText = 'Upload';
+    Color btnColor = const Color(0xFFA855F7);
+
+    if (_isBrideGallery) {
+      buttonText = 'Upload Photo';
+      btnColor = const Color(0xFFD8B4FE);
+    } else if (_isReels) {
+      buttonText = 'Upload Reel';
+      btnColor = const Color(0xFFB497FF);
+    }
+
     return SizedBox(
       width: double.infinity,
-      child: ElevatedButton(
-        onPressed: _isValid ? _submit : null,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: const Color(0xFFA855F7),
-          disabledBackgroundColor: const Color(0xFFA855F7).withOpacity(0.5),
-          foregroundColor: Colors.white,
-          padding: const EdgeInsets.symmetric(vertical: 14),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          elevation: 0,
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          gradient: _isBrideGallery
+              ? const LinearGradient(
+                  colors: [Color(0xFFF472B6), Color(0xFFC084FC)],
+                )
+              : null,
         ),
-        child: const Text('Upload', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+        child: ElevatedButton(
+          onPressed: (_isValid && !_isSubmitting) ? _submit : null,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: _isBrideGallery ? Colors.transparent : btnColor,
+            disabledBackgroundColor: btnColor.withOpacity(0.4),
+            shadowColor: Colors.transparent,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            elevation: 0,
+          ),
+          child: _isSubmitting
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+              : Text(
+                  buttonText,
+                  style: const TextStyle(
+                      fontWeight: FontWeight.bold, fontSize: 15),
+                ),
+        ),
       ),
     );
   }

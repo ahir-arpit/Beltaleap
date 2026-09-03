@@ -1,3 +1,5 @@
+import 'package:flutter/material.dart';
+
 class ClientModel {
   final String id;
   final String name;
@@ -38,8 +40,10 @@ class ClientModel {
   });
 
   factory ClientModel.fromJson(Map<String, dynamic> json) {
-    // ✅ SAFE MAP
-    final data = json;
+    // ✅ SAFE MAP (support root or nested { "client": { ... } })
+    final data = (json['client'] is Map)
+        ? Map<String, dynamic>.from(json['client'])
+        : json;
 
     // lastVisit → "May 16"
     String lastVisitStr = '';
@@ -116,8 +120,8 @@ class ClientModel {
     'phone': phone,
     if (email.isNotEmpty) 'email': email,
     'customerType': customerType,
-    if (skinType.isNotEmpty) 'skinType': skinType,
-    if (hairType.isNotEmpty) 'hairType': hairType,
+    if (skinType.isNotEmpty) 'skinType': skinType.toLowerCase(),
+    if (hairType.isNotEmpty) 'hairType': hairType.toLowerCase(),
     if (referredBy != null && referredBy!.isNotEmpty) 'referredBy': referredBy,
     if (notes.isNotEmpty) 'notes': notes,
     if (birthday != null) 'birthday': birthday!.toIso8601String(),
@@ -143,5 +147,61 @@ class ClientModel {
       default:
         return 'New';
     }
+  }
+
+  // ── Status Color ──────────────────────────────────────────
+  Color get statusColor {
+    switch (customerType.toLowerCase()) {
+      case 'regular':
+        return const Color(0xFF10B981); // Emerald Green
+      case 'vip':
+        return const Color(0xFFF59E0B); // Amber / Gold
+      case 'inactive':
+        return const Color(0xFF9CA3AF); // Muted Grey
+      case 'new':
+      default:
+        return const Color(0xFFEC4899); // Pink
+    }
+  }
+
+  // ── CopyWith ──────────────────────────────────────────────
+  ClientModel copyWith({
+    String? id,
+    String? name,
+    String? phone,
+    String? email,
+    int? totalVisits,
+    double? totalSpent,
+    String? lastVisit,
+    String? customerType,
+    String? status,
+    String? skinType,
+    String? hairType,
+    String? referralCode,
+    String? referredBy,
+    int? referrals,
+    String? notes,
+    DateTime? birthday,
+    DateTime? anniversary,
+  }) {
+    return ClientModel(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      phone: phone ?? this.phone,
+      email: email ?? this.email,
+      totalVisits: totalVisits ?? this.totalVisits,
+      totalSpent: totalSpent ?? this.totalSpent,
+      lastVisit: lastVisit ?? this.lastVisit,
+      customerType: customerType ?? this.customerType,
+      status: status ?? this.status,
+      skinType: skinType ?? this.skinType,
+      hairType: hairType ?? this.hairType,
+      referralCode: referralCode ?? this.referralCode,
+      referredBy: referredBy ?? this.referredBy,
+      referrals: referrals ?? this.referrals,
+      notes: notes ?? this.notes,
+      birthday: birthday ?? this.birthday,
+      anniversary: anniversary ?? this.anniversary,
+    );
   }
 }

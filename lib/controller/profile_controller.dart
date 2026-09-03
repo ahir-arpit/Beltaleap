@@ -1,34 +1,79 @@
 import 'package:flutter/material.dart';
+import 'package:salon_app/model/portfolio_model.dart';
 import 'package:salon_app/model/profile_model.dart';
 import 'package:salon_app/services/api_services.dart';
 
 class ProfileController extends ChangeNotifier { 
   bool isLoading = false;
   String? errorMessage;
-  ProfileModel? profileModel; // Fixed: Changed from profileModell to profileModel
+  ProfileModel? profileModel;
 
-Future<void> getProfile() async {
-  try {
-    isLoading = true;
-    notifyListeners();
+  List<PortfolioItem> portfolioItems = [];
+  bool isPortfolioLoading = false;
 
-    final response = await ApiService.getProfile();
+  Future<void> getProfile() async {
+    try {
+      isLoading = true;
+      notifyListeners();
 
-    print("PROFILE RESPONSE => $response");
+      final response = await ApiService.getProfile();
+      print("PROFILE RESPONSE => $response");
+      profileModel = ProfileModel.fromJson(response);
 
-    profileModel = ProfileModel.fromJson(response);
+      errorMessage = null;
+    } catch (e) {
+      errorMessage = e.toString();
+    } finally {
+      isLoading = false;
+      notifyListeners();
+    }
 
-    print("NAME : ${profileModel?.name}");
-    print("EMAIL : ${profileModel?.email}");
-    print("PHONE : ${profileModel?.phone}");
-    print("LOCATION : ${profileModel?.location}");
+    // Fetch portfolio items concurrently
+    fetchPortfolio();
+  }
 
-    errorMessage = null;
-  } catch (e) {
-    errorMessage = e.toString();
-  } finally {
-    isLoading = false;
+  void updateProfileFromMap(Map<String, dynamic> json) {
+    if (profileModel != null) {
+      final updatedName = json['name']?.toString() ?? profileModel!.name;
+      final updatedPhone = json['phone']?.toString() ?? profileModel!.phone;
+      final updatedEmail = json['email']?.toString() ?? profileModel!.email;
+      profileModel = ProfileModel(
+        id: profileModel!.id,
+        name: updatedName,
+        email: updatedEmail,
+        phone: updatedPhone,
+        role: profileModel!.role,
+        profileImage: json['profileImage']?.toString() ?? profileModel!.profileImage,
+        bannerImage: json['bannerImage']?.toString() ?? profileModel!.bannerImage,
+        businessImage: json['businessImage']?.toString() ?? profileModel!.businessImage,
+        dateOfBirth: json['dateOfBirth']?.toString() ?? profileModel!.dateOfBirth,
+        businessName: json['businessName']?.toString() ?? profileModel!.businessName,
+        street: json['street']?.toString() ?? profileModel!.street,
+        city: json['city']?.toString() ?? profileModel!.city,
+        state: json['state']?.toString() ?? profileModel!.state,
+        zipCode: json['zipCode']?.toString() ?? profileModel!.zipCode,
+      );
+    } else {
+      profileModel = ProfileModel.fromJson(json);
+    }
     notifyListeners();
   }
-}
+
+  Future<void> fetchPortfolio({String? category}) async {
+    try {
+      isPortfolioLoading = true;
+      notifyListeners();
+
+      final data = await ApiService.fetchPortfolio(category: category);
+      print("PORTFOLIO ITEMS FETCHED => ${data.length}");
+      portfolioItems = data
+          .map((x) => PortfolioItem.fromJson(Map<String, dynamic>.from(x)))
+          .toList();
+    } catch (e) {
+      print("PORTFOLIO FETCH ERR => $e");
+    } finally {
+      isPortfolioLoading = false;
+      notifyListeners();
+    }
+  }
 }

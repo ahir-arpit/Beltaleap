@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:salon_app/controller/revenue_controller.dart';
-import 'package:salon_app/model/revenue_model.dart';
-
 
 class RevenueView extends StatefulWidget {
   const RevenueView({super.key, required int initialSelectedIndex});
@@ -18,7 +16,7 @@ class _RevenueViewState extends State<RevenueView> {
     super.initState();
     _controller = RevenueController();
     _controller.addListener(_onControllerUpdate);
-    _controller.fetchPayments();
+    _controller.fetchAllRevenue();
   }
 
   void _onControllerUpdate() => setState(() {});
@@ -43,28 +41,40 @@ class _RevenueViewState extends State<RevenueView> {
                   ? const Center(child: CircularProgressIndicator(color: Colors.white))
                   : _controller.error != null
                       ? _buildErrorState(_controller.error!)
-                      : _controller.payments.isEmpty
+                      : _controller.monthlyData.isEmpty
                           ? _buildEmptyState()
-                          : _buildPaymentList(_controller.payments),
+                          : RefreshIndicator(
+                              onRefresh: () => _controller.fetchAllRevenue(),
+                              child: ListView.separated(
+                                padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                                itemCount: _controller.monthlyData.length,
+                                separatorBuilder: (_, __) => const SizedBox(height: 12),
+                                itemBuilder: (context, index) {
+                                  return _buildMonthlyRevenueCard(
+                                    index,
+                                    _controller.monthlyData[index],
+                                  );
+                                },
+                              ),
+                            ),
             ),
           ],
         ),
       ),
-
     );
   }
 
   Widget _buildHeader() {
     return Container(
-      margin: const EdgeInsets.all(16),
-      padding: const EdgeInsets.all(16),
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [Color(0xFF752FED), Color(0xFF9125BF)],
         ),
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withOpacity(0.15),
@@ -78,7 +88,7 @@ class _RevenueViewState extends State<RevenueView> {
           _buildBackButton(),
           const SizedBox(width: 12),
           const Text(
-            'Revenue',
+            'Revenue Management',
             style: TextStyle(
               color: Colors.white,
               fontSize: 18,
@@ -101,6 +111,236 @@ class _RevenueViewState extends State<RevenueView> {
           borderRadius: BorderRadius.circular(8),
         ),
         child: const Icon(Icons.chevron_left, color: Colors.white, size: 20),
+      ),
+    );
+  }
+
+  // ── MONTHLY REVENUE CARD (Matching GET /api/dashboard/all-revenue) ──
+  Widget _buildMonthlyRevenueCard(int index, Map<String, dynamic> monthItem) {
+    final int monthNum = (monthItem['month'] as num?)?.toInt() ?? 0; // 0-11
+    final int yearNum = (monthItem['year'] as num?)?.toInt() ?? DateTime.now().year;
+    final double totalAmount = (monthItem['total'] as num?)?.toDouble() ?? 0.0;
+    final List<dynamic> transactionsRaw = monthItem['transactions'] is List ? monthItem['transactions'] : [];
+
+    final String shortMonth = monthNum >= 0 && monthNum < 12
+        ? RevenueController.shortMonthNames[monthNum]
+        : 'Month';
+    final String fullMonth = monthNum >= 0 && monthNum < 12
+        ? RevenueController.fullMonthNames[monthNum]
+        : 'Month';
+
+    final bool isExpanded = _controller.isMonthExpanded(index);
+
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 250),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: const [
+          BoxShadow(
+            color: Colors.black12,
+            blurRadius: 10,
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          // CARD HEADER: Amount + Month Label + Purple Circular Dropdown Button (▼)
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                // Left: Month Label & Total Revenue Amount
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF3E8FF),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Text(
+                        shortMonth,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF752FED),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '₹${totalAmount.toStringAsFixed(0)}',
+                          style: const TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF1F2937),
+                          ),
+                        ),
+                        Text(
+                          '$fullMonth $yearNum • ${transactionsRaw.length} transactions',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: Color(0xFF6B7280),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+
+                // Right: PURPLE CIRCULAR DROPDOWN BUTTON (▼) -> Toggles Expansion
+                InkWell(
+                  onTap: () => _controller.toggleMonthExpansion(index),
+                  borderRadius: BorderRadius.circular(20),
+                  child: Container(
+                    width: 32,
+                    height: 32,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFA467DC),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      isExpanded
+                          ? Icons.keyboard_arrow_up_rounded
+                          : Icons.keyboard_arrow_down_rounded,
+                      color: Colors.white,
+                      size: 22,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // EXPANDABLE TRANSACTIONS LIST
+          if (isExpanded) ...[
+            const Divider(height: 1),
+            if (transactionsRaw.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(20),
+                child: Text(
+                  'No transactions recorded for this month',
+                  style: TextStyle(color: Color(0xFF9CA3AF), fontSize: 13),
+                ),
+              )
+            else
+              ListView.separated(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                padding: const EdgeInsets.all(12),
+                itemCount: transactionsRaw.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 8),
+                itemBuilder: (ctx, tIndex) {
+                  final tx = Map<String, dynamic>.from(transactionsRaw[tIndex]);
+                  return _buildTransactionTile(tx);
+                },
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTransactionTile(Map<String, dynamic> tx) {
+    final String clientName = tx['clientName'] ?? 'Client';
+    final String description = tx['description'] ?? tx['notes'] ?? 'Service';
+    final double amount = (tx['amount'] as num?)?.toDouble() ?? 0.0;
+    final String payMethod = (tx['paymentMethod'] ?? 'cash').toString().toUpperCase();
+    final String dateStr = tx['date'] != null
+        ? tx['date'].toString().split('T')[0]
+        : '';
+    final String status = (tx['status'] ?? 'paid').toString().toLowerCase();
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF9FAFB),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFF3F4F6)),
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 18,
+            backgroundColor: const Color(0xFFF3E8FF),
+            child: Icon(
+              payMethod == 'CASH'
+                  ? Icons.money
+                  : payMethod == 'CARD'
+                      ? Icons.credit_card
+                      : Icons.qr_code_2,
+              size: 18,
+              color: const Color(0xFF752FED),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        clientName,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF1F2937),
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: status == 'paid' ? Colors.green.shade50 : Colors.amber.shade50,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        status.toUpperCase(),
+                        style: TextStyle(
+                          fontSize: 9,
+                          fontWeight: FontWeight.bold,
+                          color: status == 'paid' ? Colors.green.shade700 : Colors.amber.shade800,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '$description • $dateStr',
+                  style: const TextStyle(fontSize: 11, color: Color(0xFF6B7280)),
+                ),
+              ],
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                '₹${amount.toStringAsFixed(0)}',
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF111827),
+                ),
+              ),
+              Text(
+                payMethod,
+                style: const TextStyle(fontSize: 10, color: Color(0xFF9CA3AF), fontWeight: FontWeight.bold),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -168,13 +408,13 @@ class _RevenueViewState extends State<RevenueView> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
-              Icons.attach_money_rounded,
+              Icons.currency_rupee_rounded,
               size: 48,
               color: Colors.white.withOpacity(0.5),
             ),
             const SizedBox(height: 12),
             Text(
-              'No payments received yet',
+              'No revenue records available',
               style: TextStyle(
                 color: Colors.white.withOpacity(0.8),
                 fontSize: 14,
@@ -183,7 +423,7 @@ class _RevenueViewState extends State<RevenueView> {
             ),
             const SizedBox(height: 4),
             Text(
-              'Payment history will appear here',
+              'Monthly revenue history will appear here',
               style: TextStyle(
                 color: Colors.white.withOpacity(0.6),
                 fontSize: 12,
@@ -191,60 +431,6 @@ class _RevenueViewState extends State<RevenueView> {
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildPaymentList(List<PaymentModel> payments) {
-    return ListView.separated(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      itemCount: payments.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 8),
-      itemBuilder: (context, index) => _buildPaymentTile(payments[index]),
-    );
-  }
-
-  Widget _buildPaymentTile(PaymentModel payment) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.15),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  payment.clientName,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 14,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  payment.date,
-                  style: TextStyle(
-                    color: Colors.white.withOpacity(0.7),
-                    fontSize: 12,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Text(
-            '₹${payment.amount.toStringAsFixed(2)}',
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
-              fontSize: 16,
-            ),
-          ),
-        ],
       ),
     );
   }

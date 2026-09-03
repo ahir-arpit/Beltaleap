@@ -1,31 +1,11 @@
-
-// ============================================================
-// FILE: all_invoices_view.dart
-// DESCRIPTION: All Invoices Screen — View Only
-// CONTROLLERS USED:
-//   → InvoiceController  (ChangeNotifier via Provider)
-//   → ClientController   (ChangeNotifier via Provider — for client filter)
-// FEATURES:
-//   → Filter by Payment Status (All | Pending | Partial | Paid)
-//   → Filter by Client (dropdown from unique clients in invoices)
-//   → Invoice card: #INV, client, date, phone, total, paid, due
-//   → Actions: Call | Message | Payment | Edit | Delete
-// ============================================================
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:salon_app/controller/all_invoicecontroller.dart';
 import 'package:salon_app/model/all_invoice_model.dart';
-import 'package:url_launcher/url_launcher.dart'; // ⚠️ add url_launcher to pubspec.yaml
+import 'package:salon_app/services/pdf_export_service.dart';
+import 'package:salon_app/view/client_info.dart';
+import 'package:url_launcher/url_launcher.dart';
 
-// ⚠️ Update import paths to match your project
-// import 'package:salon_app/model/invoice_model.dart';
-// import 'package:salon_app/controllers/invoice_controller.dart';
-// import 'package:salon_app/controllers/client_controller.dart';
-
-// ============================================================
-// SECTION: AllInvoicesView — Stateful (needs dropdown open state)
-// ============================================================
 class AllInvoicesView extends StatefulWidget {
   const AllInvoicesView({super.key});
 
@@ -34,99 +14,378 @@ class AllInvoicesView extends StatefulWidget {
 }
 
 class _AllInvoicesViewState extends State<AllInvoicesView> {
-
-  // Local state: client dropdown open/close
   bool _clientDropdownOpen = false;
-
-  // ── Lifecycle ─────────────────────────────────────────────────────────────
+  bool _monthDropdownOpen = false;
+  bool _yearDropdownOpen = false;
 
   @override
   void initState() {
     super.initState();
-    // ✅ InvoiceController.fetchInvoices() — load invoices on screen open
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<InvoiceController>().fetchInvoices();
     });
   }
 
-  // ── Build ─────────────────────────────────────────────────────────────────
+  Future<void> _launchPhone(String phone) async {
+    if (phone.trim().isEmpty) return;
+    final uri = Uri.parse('tel:${phone.trim()}');
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri);
+    }
+  }
+
+  Future<void> _launchSms(String phone) async {
+    if (phone.trim().isEmpty) return;
+    final cleanPhone = phone.replaceAll(RegExp(r'\D'), '');
+    final waUri = Uri.parse('https://wa.me/$cleanPhone');
+    if (await canLaunchUrl(waUri)) {
+      await launchUrl(waUri, mode: LaunchMode.externalApplication);
+    } else {
+      final smsUri = Uri.parse('sms:${phone.trim()}');
+      if (await canLaunchUrl(smsUri)) {
+        await launchUrl(smsUri);
+      }
+    }
+  }
+
+  Future<void> _pickDateRange(InvoiceController ctrl) async {
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2030),
+      builder: (context, child) {
+        return Theme(
+          data: ThemeData.light().copyWith(
+            colorScheme: const ColorScheme.light(
+              primary: Color(0xFF7C3AED),
+              onPrimary: Colors.white,
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+    if (picked != null) {
+      ctrl.setCustomDateRange(picked);
+    }
+  }
+
+  // ── EXPORT PDF PREVIEW MODAL SHEET ──
+  void _showPdfPreviewSheet(InvoiceController invoiceCtrl) {
+    final invoices = invoiceCtrl.invoices;
+    final double totalRev = invoices.fold(0.0, (sum, i) => sum + i.total);
+    final double totalPaid = invoices.fold(0.0, (sum, i) => sum + i.amountPaid);
+    final double totalDue = invoices.fold(0.0, (sum, i) => sum + i.amountDue);
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        return Container(
+          height: MediaQuery.of(context).size.height * 0.85,
+          padding: const EdgeInsets.all(16),
+          decoration: const BoxDecoration(
+            color: Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Row(
+                    children: [
+                      Icon(Icons.picture_as_pdf, color: Color(0xFFDC2626), size: 22),
+                      SizedBox(width: 6),
+                      Text(
+                        'PDF Export Preview',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF1E293B),
+                        ),
+                      ),
+                    ],
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    icon: const Icon(Icons.close, color: Color(0xFF64748B)),
+                  ),
+                ],
+              ),
+              const Divider(),
+              const SizedBox(height: 6),
+
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Colors.black12,
+                        blurRadius: 8,
+                        offset: Offset(0, 3),
+                      ),
+                    ],
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'BEAUTYLEAP SALON',
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFF7C3AED),
+                                  ),
+                                ),
+                                Text(
+                                  'Official Revenue & Invoice Report',
+                                  style: TextStyle(fontSize: 10, color: Color(0xFF64748B)),
+                                ),
+                              ],
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF1F5F9),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                '${DateTime.now().day}/${DateTime.now().month}/${DateTime.now().year}',
+                                style: const TextStyle(fontSize: 10, color: Color(0xFF475569), fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        const SizedBox(height: 10),
+                        const Divider(thickness: 1, color: Color(0xFFCBD5E1)),
+                        const SizedBox(height: 8),
+
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceAround,
+                            children: [
+                              _pdfStatTile('Invoices', '${invoices.length}'),
+                              _pdfStatTile('Revenue', '₹${totalRev.toStringAsFixed(0)}'),
+                              _pdfStatTile('Paid', '₹${totalPaid.toStringAsFixed(0)}'),
+                              _pdfStatTile('Due', '₹${totalDue.toStringAsFixed(0)}'),
+                            ],
+                          ),
+                        ),
+
+                        const SizedBox(height: 12),
+
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                          color: const Color(0xFF7C3AED),
+                          child: const Row(
+                            children: [
+                              Expanded(flex: 3, child: Text('Invoice #', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold))),
+                              Expanded(flex: 4, child: Text('Client', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold))),
+                              Expanded(flex: 3, child: Text('Date', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold))),
+                              Expanded(flex: 2, child: Text('Status', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold))),
+                              Expanded(flex: 3, child: Text('Amount', textAlign: TextAlign.right, style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold))),
+                            ],
+                          ),
+                        ),
+
+                        if (invoices.isEmpty)
+                          const Padding(
+                            padding: EdgeInsets.all(16),
+                            child: Center(
+                              child: Text('No invoice data to display', style: TextStyle(color: Colors.grey, fontSize: 11)),
+                            ),
+                          )
+                        else
+                          ListView.separated(
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            itemCount: invoices.length,
+                            separatorBuilder: (_, __) => const Divider(height: 1, color: Color(0xFFE2E8F0)),
+                            itemBuilder: (context, idx) {
+                              final inv = invoices[idx];
+                              return Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                                child: Row(
+                                  children: [
+                                    Expanded(flex: 3, child: Text('#${inv.invoiceNumber}', style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold))),
+                                    Expanded(flex: 4, child: Text(inv.client.name.isNotEmpty ? inv.client.name : 'Client', style: const TextStyle(fontSize: 9), overflow: TextOverflow.ellipsis)),
+                                    Expanded(flex: 3, child: Text(inv.displayDate, style: const TextStyle(fontSize: 9, color: Color(0xFF64748B)))),
+                                    Expanded(
+                                      flex: 2,
+                                      child: Text(
+                                        inv.displayStatus,
+                                        style: TextStyle(
+                                          fontSize: 9,
+                                          fontWeight: FontWeight.bold,
+                                          color: inv.paymentStatus.toLowerCase() == 'paid' ? const Color(0xFF16A34A) : const Color(0xFFD97706),
+                                        ),
+                                      ),
+                                    ),
+                                    Expanded(flex: 3, child: Text('₹${inv.total.toStringAsFixed(0)}', textAlign: TextAlign.right, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold))),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                        const SizedBox(height: 12),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 8),
+
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => Navigator.pop(ctx),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                      icon: const Icon(Icons.close, size: 15, color: Color(0xFF475569)),
+                      label: const Text('Close', style: TextStyle(color: Color(0xFF475569), fontSize: 12)),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        PdfExportService.generateAndDownloadPdf(invoices);
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF7C3AED),
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                      icon: const Icon(Icons.download, color: Colors.white, size: 16),
+                      label: const Text('Download PDF', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _pdfStatTile(String title, String val) {
+    return Column(
+      children: [
+        Text(title, style: const TextStyle(fontSize: 9, color: Color(0xFF64748B))),
+        const SizedBox(height: 2),
+        Text(val, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF0F172A))),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFA467DC), // Purple background
-
-      // ✅ NO AppBar — top header removed as requested
+      backgroundColor: const Color(0xFF8B5CF6),
       body: SafeArea(
         child: Column(
           children: [
-
-            // ── Purple Header Card (Filters) ───────────────────────────────
             _buildFilterHeaderCard(),
-
-            // ── Invoice List ───────────────────────────────────────────────
             Expanded(
               child: Consumer<InvoiceController>(
                 builder: (context, invoiceCtrl, _) {
-
-                  // Loading state
                   if (invoiceCtrl.isLoading) {
                     return const Center(
                       child: CircularProgressIndicator(color: Colors.white),
                     );
                   }
 
-                  // Error state
                   if (invoiceCtrl.error != null) {
                     return Center(
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           const Icon(Icons.error_outline,
-                              color: Colors.white70, size: 40),
-                          const SizedBox(height: 8),
-                          Text(invoiceCtrl.error!,
-                              style: const TextStyle(
-                                  color: Colors.white70, fontSize: 13),
-                              textAlign: TextAlign.center),
-                          const SizedBox(height: 12),
+                              color: Colors.white70, size: 36),
+                          const SizedBox(height: 4),
+                          Text(
+                            invoiceCtrl.error!,
+                            style: const TextStyle(
+                                color: Colors.white70, fontSize: 12),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 6),
                           TextButton(
                             onPressed: invoiceCtrl.refresh,
                             child: const Text('Retry',
-                                style: TextStyle(color: Colors.white)),
+                                style: TextStyle(color: Colors.white, fontSize: 12)),
                           ),
                         ],
                       ),
                     );
                   }
 
-                  // Empty state
                   if (invoiceCtrl.invoices.isEmpty) {
-                    return Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.receipt_long_outlined,
-                              size: 48, color: Colors.white.withOpacity(0.4)),
-                          const SizedBox(height: 12),
-                          Text('No invoices found',
-                              style: TextStyle(
-                                  color: Colors.white.withOpacity(0.7),
-                                  fontSize: 14)),
-                        ],
+                    return RefreshIndicator(
+                      onRefresh: invoiceCtrl.refresh,
+                      color: const Color(0xFF7C3AED),
+                      child: SingleChildScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        child: SizedBox(
+                          height: MediaQuery.of(context).size.height * 0.4,
+                          child: Center(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.receipt_long_outlined,
+                                    size: 36,
+                                    color: Colors.white.withOpacity(0.5)),
+                                const SizedBox(height: 6),
+                                Text(
+                                  'No invoices found',
+                                  style: TextStyle(
+                                    color: Colors.white.withOpacity(0.8),
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                       ),
                     );
                   }
 
-                  // ✅ Invoice list — InvoiceController.invoices (filtered)
                   return RefreshIndicator(
                     onRefresh: invoiceCtrl.refresh,
-                    color: const Color(0xFFA855F7),
+                    color: const Color(0xFF7C3AED),
                     child: ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(8, 8, 8, 100),
+                      padding: const EdgeInsets.fromLTRB(8, 2, 8, 12),
                       itemCount: invoiceCtrl.invoices.length,
-                      separatorBuilder: (_, __) =>
-                          const SizedBox(height: 8),
+                      separatorBuilder: (_, __) => const SizedBox(height: 6),
                       itemBuilder: (context, index) {
                         final invoice = invoiceCtrl.invoices[index];
                         return _buildInvoiceCard(invoice, invoiceCtrl);
@@ -142,101 +401,175 @@ class _AllInvoicesViewState extends State<AllInvoicesView> {
     );
   }
 
-  // ============================================================
-  // WIDGET: Filter Header Card (purple gradient)
-  // ✅ InvoiceController.setStatusFilter() — status chips
-  // ✅ InvoiceController.setClientFilter() — client dropdown
-  // ✅ InvoiceController.uniqueClients     — client dropdown items
-  // ============================================================
+  // ── FILTER HEADER CARD (Ultra-Compact Padding) ──
   Widget _buildFilterHeaderCard() {
     return Consumer<InvoiceController>(
       builder: (context, invoiceCtrl, _) {
         return Container(
-          margin: const EdgeInsets.all(8),
-          padding: const EdgeInsets.all(16),
+          margin: const EdgeInsets.fromLTRB(8, 4, 8, 2),
+          padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFF752FED), Color(0xFF9125BF)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(24),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.2),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-            ],
+            color: const Color(0xFF7C3AED).withOpacity(0.4),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.white.withOpacity(0.2)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
-
-              // Back + Title row
+              // Top Row: Back + Title + Export PDF + Date Picker
               Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  GestureDetector(
-                    onTap: () => Navigator.pop(context),
-                    child: Container(
-                      width: 32, height: 32,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.2),
-                        borderRadius: BorderRadius.circular(8),
+                  Row(
+                    children: [
+                      GestureDetector(
+                        onTap: () => Navigator.maybePop(context),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(0.2),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Row(
+                            children: [
+                              Icon(Icons.chevron_left,
+                                  color: Colors.white, size: 15),
+                              SizedBox(width: 2),
+                              Text('Back',
+                                  style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold)),
+                            ],
+                          ),
+                        ),
                       ),
-                      child: const Icon(Icons.chevron_left,
-                          color: Colors.white, size: 20),
-                    ),
+                      const SizedBox(width: 6),
+                      const Text(
+                        'All Invoices',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 12),
-                  const Text('All Invoices',
-                    style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold)),
+                  Row(
+                    children: [
+                      // Export PDF Preview Button
+                      GestureDetector(
+                        onTap: () => _showPdfPreviewSheet(invoiceCtrl),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(0.2),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Row(
+                            children: [
+                              Icon(Icons.picture_as_pdf,
+                                  color: Colors.white, size: 12),
+                              SizedBox(width: 3),
+                              Text('Export PDF',
+                                  style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold)),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 3),
+                      // Date Picker Button (dd-mm-yyyy)
+                      GestureDetector(
+                        onTap: () => _pickDateRange(invoiceCtrl),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(0.2),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Row(
+                            children: [
+                              Text(
+                                invoiceCtrl.customDateRange == null
+                                    ? 'dd-mm-yyyy'
+                                    : '${invoiceCtrl.customDateRange!.start.day}/${invoiceCtrl.customDateRange!.start.month}',
+                                style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w500),
+                              ),
+                              const SizedBox(width: 2),
+                              const Icon(Icons.calendar_today_outlined,
+                                  color: Colors.white, size: 10),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
               ),
+              const SizedBox(height: 4),
 
-              const SizedBox(height: 16),
-
-              // ── Status Filter Chips ──────────────────────────────────────
-              const Text('Filter by Payment Status',
+              // Filter by Date Chips
+              const Text(
+                'Filter by Date',
                 style: TextStyle(
                     color: Colors.white70,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500)),
-              const SizedBox(height: 6),
-
+                    fontSize: 10,
+                    fontWeight: FontWeight.w500),
+              ),
+              const SizedBox(height: 3),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
-                  children: ['All Status', 'Pending', 'Partial', 'Paid']
-                      .map((status) {
-                    final isActive =
-                        invoiceCtrl.statusFilter == status;
+                  children: [
+                    'All Dates',
+                    'Today',
+                    'This Week',
+                    'This Month',
+                    'This Year',
+                    'Custom'
+                  ].map((filter) {
+                    final isActive = invoiceCtrl.dateFilter == filter;
                     return Padding(
-                      padding: const EdgeInsets.only(right: 6),
+                      padding: const EdgeInsets.only(right: 4),
                       child: GestureDetector(
                         onTap: () {
-                          // ✅ InvoiceController: filter invoices by status
-                          invoiceCtrl.setStatusFilter(status);
+                          if (filter == 'Custom') {
+                            _pickDateRange(invoiceCtrl);
+                          } else {
+                            invoiceCtrl.setDateFilter(filter);
+                          }
                         },
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
+                        child: Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 5),
+                              horizontal: 8, vertical: 2),
                           decoration: BoxDecoration(
                             color: isActive
                                 ? Colors.white
-                                : Colors.white.withOpacity(0.2),
-                            borderRadius: BorderRadius.circular(20),
+                                : Colors.white.withOpacity(0.15),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: isActive
+                                  ? Colors.white
+                                  : Colors.white.withOpacity(0.3),
+                            ),
                           ),
-                          child: Text(status,
+                          child: Text(
+                            filter,
                             style: TextStyle(
                               color: isActive
                                   ? const Color(0xFF6B21A8)
                                   : Colors.white,
-                              fontSize: 11,
+                              fontSize: 10,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -246,32 +579,85 @@ class _AllInvoicesViewState extends State<AllInvoicesView> {
                   }).toList(),
                 ),
               ),
+              const SizedBox(height: 4),
 
-              const SizedBox(height: 12),
-
-              // ── Client Filter Dropdown ────────────────────────────────────
-              const Text('Filter by Client',
+              // Filter by Payment Status Chips
+              const Text(
+                'Filter by Payment Status',
                 style: TextStyle(
                     color: Colors.white70,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500)),
-              const SizedBox(height: 6),
+                    fontSize: 10,
+                    fontWeight: FontWeight.w500),
+              ),
+              const SizedBox(height: 3),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: ['All Status', 'Pending', 'Partial', 'Paid']
+                      .map((status) {
+                    final isActive = invoiceCtrl.statusFilter == status;
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 4),
+                      child: GestureDetector(
+                        onTap: () => invoiceCtrl.setStatusFilter(status),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: isActive
+                                ? Colors.white
+                                : Colors.white.withOpacity(0.15),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: isActive
+                                  ? Colors.white
+                                  : Colors.white.withOpacity(0.3),
+                            ),
+                          ),
+                          child: Text(
+                            status,
+                            style: TextStyle(
+                              color: isActive
+                                  ? const Color(0xFF6B21A8)
+                                  : Colors.white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+              const SizedBox(height: 4),
 
-              // Dropdown button
+              // Filter by Client Dropdown
+              const Text(
+                'Filter by Client',
+                style: TextStyle(
+                    color: Colors.white70,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w500),
+              ),
+              const SizedBox(height: 3),
               GestureDetector(
-                onTap: () =>
-                    setState(() => _clientDropdownOpen = !_clientDropdownOpen),
+                onTap: () => setState(() {
+                  _clientDropdownOpen = !_clientDropdownOpen;
+                  _monthDropdownOpen = false;
+                  _yearDropdownOpen = false;
+                }),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 12, vertical: 10),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.2),
-                    borderRadius: BorderRadius.circular(10),
+                    color: Colors.white.withOpacity(0.15),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.white.withOpacity(0.3)),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      // Show selected client name or "All Clients"
                       Text(
                         invoiceCtrl.clientFilter == 'All Clients'
                             ? 'All Clients'
@@ -282,54 +668,191 @@ class _AllInvoicesViewState extends State<AllInvoicesView> {
                                 )['name']!,
                         style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 13,
+                            fontSize: 10,
                             fontWeight: FontWeight.w500),
                       ),
-                      AnimatedRotation(
-                        turns: _clientDropdownOpen ? 0.5 : 0,
-                        duration: const Duration(milliseconds: 200),
-                        child: const Icon(Icons.keyboard_arrow_down,
-                            color: Colors.white, size: 18),
-                      ),
+                      const Icon(Icons.keyboard_arrow_down,
+                          color: Colors.white, size: 15),
                     ],
                   ),
                 ),
               ),
-
-              // Dropdown options
               if (_clientDropdownOpen) ...[
-                const SizedBox(height: 4),
+                const SizedBox(height: 3),
                 Container(
+                  constraints: const BoxConstraints(maxHeight: 120),
                   decoration: BoxDecoration(
                     color: Colors.white,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Column(
+                  child: ListView(
+                    shrinkWrap: true,
+                    padding: EdgeInsets.zero,
                     children: [
-                      // "All Clients" option
-                      _clientDropdownItem(
-                        name: 'All Clients',
-                        isSelected: invoiceCtrl.clientFilter == 'All Clients',
+                      ListTile(
+                        dense: true,
+                        title: const Text('All Clients',
+                            style: TextStyle(fontSize: 10)),
+                        selected: invoiceCtrl.clientFilter == 'All Clients',
                         onTap: () {
-                          // ✅ InvoiceController: reset client filter
                           invoiceCtrl.setClientFilter('All Clients');
                           setState(() => _clientDropdownOpen = false);
                         },
                       ),
-                      // ✅ InvoiceController.uniqueClients — from loaded invoices
-                      ...invoiceCtrl.uniqueClients.map((client) =>
-                        _clientDropdownItem(
-                          name: client['name']!,
-                          isSelected:
-                              invoiceCtrl.clientFilter == client['id'],
+                      ...invoiceCtrl.uniqueClients.map(
+                        (clientMap) => ListTile(
+                          dense: true,
+                          title: Text(clientMap['name']!,
+                              style: const TextStyle(fontSize: 10)),
+                          selected:
+                              invoiceCtrl.clientFilter == clientMap['id'],
                           onTap: () {
-                            // ✅ InvoiceController: filter by this clientId
-                            invoiceCtrl.setClientFilter(client['id']!);
+                            invoiceCtrl.setClientFilter(clientMap['id']!);
                             setState(() => _clientDropdownOpen = false);
                           },
                         ),
                       ),
                     ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 4),
+
+              // Filter by Month/Year Side-By-Side
+              const Text(
+                'Filter by Month/Year',
+                style: TextStyle(
+                    color: Colors.white70,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w500),
+              ),
+              const SizedBox(height: 3),
+              Row(
+                children: [
+                  // Month Dropdown
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () => setState(() {
+                        _monthDropdownOpen = !_monthDropdownOpen;
+                        _yearDropdownOpen = false;
+                        _clientDropdownOpen = false;
+                      }),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.15),
+                          borderRadius: BorderRadius.circular(8),
+                          border:
+                              Border.all(color: Colors.white.withOpacity(0.3)),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              invoiceCtrl.monthFilter,
+                              style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w500),
+                            ),
+                            const Icon(Icons.keyboard_arrow_down,
+                                color: Colors.white, size: 15),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  // Year Dropdown
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () => setState(() {
+                        _yearDropdownOpen = !_yearDropdownOpen;
+                        _monthDropdownOpen = false;
+                        _clientDropdownOpen = false;
+                      }),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.15),
+                          borderRadius: BorderRadius.circular(8),
+                          border:
+                              Border.all(color: Colors.white.withOpacity(0.3)),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              invoiceCtrl.yearFilter,
+                              style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w500),
+                            ),
+                            const Icon(Icons.keyboard_arrow_down,
+                                color: Colors.white, size: 15),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+
+              if (_monthDropdownOpen) ...[
+                const SizedBox(height: 3),
+                Container(
+                  constraints: const BoxConstraints(maxHeight: 120),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: ListView(
+                    shrinkWrap: true,
+                    padding: EdgeInsets.zero,
+                    children: InvoiceController.monthNames
+                        .map(
+                          (m) => ListTile(
+                            dense: true,
+                            title: Text(m, style: const TextStyle(fontSize: 10)),
+                            selected: invoiceCtrl.monthFilter == m,
+                            onTap: () {
+                              invoiceCtrl.setMonthFilter(m);
+                              setState(() => _monthDropdownOpen = false);
+                            },
+                          ),
+                        )
+                        .toList(),
+                  ),
+                ),
+              ],
+
+              if (_yearDropdownOpen) ...[
+                const SizedBox(height: 3),
+                Container(
+                  constraints: const BoxConstraints(maxHeight: 120),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: ListView(
+                    shrinkWrap: true,
+                    padding: EdgeInsets.zero,
+                    children: InvoiceController.yearNames
+                        .map(
+                          (y) => ListTile(
+                            dense: true,
+                            title: Text(y, style: const TextStyle(fontSize: 10)),
+                            selected: invoiceCtrl.yearFilter == y,
+                            onTap: () {
+                              invoiceCtrl.setYearFilter(y);
+                              setState(() => _yearDropdownOpen = false);
+                            },
+                          ),
+                        )
+                        .toList(),
                   ),
                 ),
               ],
@@ -340,487 +863,211 @@ class _AllInvoicesViewState extends State<AllInvoicesView> {
     );
   }
 
-  // Client dropdown item
-  Widget _clientDropdownItem({
-    required String name,
-    required bool isSelected,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? const Color(0xFFEDE9FE)
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
+  void _openClientInfo(String clientId) {
+    if (clientId.trim().isNotEmpty) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ClientInfoScreen(clientId: clientId),
         ),
-        child: Text(name,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight:
-                isSelected ? FontWeight.w600 : FontWeight.normal,
-            color: isSelected
-                ? const Color(0xFF6B21A8)
-                : const Color(0xFF374151),
-          ),
-        ),
-      ),
-    );
+      );
+    }
   }
 
-  // ============================================================
-  // WIDGET: Invoice Card
-  // Matches screenshot exactly:
-  //   #INV000019  [Paid badge]              ₹224
-  //   Naveen Kumawat                   Paid: ₹209
-  //   May 28, 2026                      Due: ₹15
-  //   +919928985564
-  //   ─────────────────────────────────────────
-  //   📞 Call  💬 Message  💰 Payment  ✏️ Edit  🗑 Delete  →
-  // ============================================================
+  // ── INVOICE CARD (Ultra-Compact Padding) ──
   Widget _buildInvoiceCard(
-    InvoiceModel invoice,
-    InvoiceController invoiceCtrl,
-  ) {
-    // Status badge color
-    Color badgeColor;
-    switch (invoice.paymentStatus) {
-      case 'paid':
-        badgeColor = const Color(0xFF22C55E); // green
-        break;
-      case 'partial':
-        badgeColor = const Color(0xFFF59E0B); // amber
-        break;
-      default:
-        badgeColor = const Color(0xFFEF4444); // red
-    }
+      InvoiceModel invoice, InvoiceController invoiceCtrl) {
+    final bool isPaid = invoice.paymentStatus.toLowerCase() == 'paid';
+    final bool isPending = invoice.paymentStatus.toLowerCase() == 'pending';
+    final Color badgeBg = isPaid
+        ? const Color(0xFF22C55E)
+        : isPending
+            ? const Color(0xFFF59E0B)
+            : const Color(0xFFF97316);
 
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF752FED), Color(0xFF9125BF)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.white.withOpacity(0.1)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.15),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        color: const Color(0xFF7E22CE).withOpacity(0.6),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.white.withOpacity(0.15)),
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-
-          // ── Top Row: Invoice info + Amounts ─────────────────────────────
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-
-              // Left: Invoice number, name, date, phone
-              Expanded(
-                child: Column(
+          GestureDetector(
+            onTap: () => _openClientInfo(invoice.client.id),
+            behavior: HitTestBehavior.opaque,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-
-                    // Invoice number + Status badge
                     Row(
                       children: [
                         Text(
-                          // ✅ InvoiceModel.displayNumber → "#INV000019"
-                          invoice.displayNumber,
+                          '#${invoice.invoiceNumber}',
                           style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 11,
+                            fontSize: 13,
                             fontWeight: FontWeight.bold,
+                            color: Colors.white,
                           ),
                         ),
-                        const SizedBox(width: 6),
-                        // Status badge
+                        const SizedBox(width: 5),
                         Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 2),
+                          padding:
+                              const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                           decoration: BoxDecoration(
-                            color: badgeColor.withOpacity(0.85),
-                            borderRadius: BorderRadius.circular(20),
+                            color: badgeBg,
+                            borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
-                            // ✅ InvoiceModel.displayStatus → "Paid"
                             invoice.displayStatus,
                             style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w600),
+                              fontSize: 8,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
                           ),
                         ),
                       ],
                     ),
-
-                    const SizedBox(height: 4),
-
-                    // ✅ InvoiceModel.client.name
-                    Text(invoice.client.name,
-                      style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600)),
-
-                    const SizedBox(height: 2),
-
-                    // ✅ InvoiceModel.displayDate → "May 28, 2026"
-                    Text(invoice.displayDate,
-                      style: TextStyle(
-                          color: Colors.white.withOpacity(0.7),
-                          fontSize: 11)),
-
-                    const SizedBox(height: 1),
-
-                    // ✅ InvoiceModel.client.phone
-                    Text(invoice.client.phone,
-                      style: TextStyle(
-                          color: Colors.white.withOpacity(0.6),
-                          fontSize: 11)),
-                  ],
-                ),
-              ),
-
-              // Right: Total, Paid, Due
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  // ✅ InvoiceModel.displayTotal → "₹224"
-                  Text(invoice.displayTotal,
-                    style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold)),
-
-                  const SizedBox(height: 2),
-
-                  // ✅ InvoiceModel.displayAmountPaid → "₹209"
-                  Text('Paid: ${invoice.displayAmountPaid}',
-                    style: TextStyle(
-                        color: Colors.white.withOpacity(0.75),
-                        fontSize: 11)),
-
-                  const SizedBox(height: 1),
-
-                  // ✅ InvoiceModel.displayAmountDue → "₹15" (red)
-                  Text('Due: ${invoice.displayAmountDue}',
-                    style: const TextStyle(
-                        color: Color(0xFFFCA5A5), // red-300
-                        fontSize: 11)),
-                ],
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 10),
-
-          // ── Divider ──────────────────────────────────────────────────────
-          Divider(color: Colors.white.withOpacity(0.2), height: 1),
-
-          const SizedBox(height: 10),
-
-          // ── Bottom Row: Action buttons + Arrow ───────────────────────────
-          Row(
-            children: [
-              Expanded(
-                child: Row(
-                  children: [
-
-                    // 📞 Call
-                    _actionBtn(
-                      icon: Icons.phone,
-                      label: 'Call',
-                      color: Colors.white.withOpacity(0.9),
-                      onTap: () {
-                        // ✅ InvoiceModel.client.phone — launch phone dialer
-                        _launchPhone(invoice.client.phone);
-                      },
-                    ),
-
-                    const SizedBox(width: 12),
-
-                    // 💬 Message
-                    _actionBtn(
-                      icon: Icons.chat_bubble_outline,
-                      label: 'Message',
-                      color: Colors.white.withOpacity(0.9),
-                      onTap: () {
-                        // ✅ InvoiceModel.client.phone — launch SMS
-                        _launchSms(invoice.client.phone);
-                      },
-                    ),
-
-                    const SizedBox(width: 12),
-
-                    // 💰 Payment
-                    _actionBtn(
-                      icon: Icons.currency_rupee,
-                      label: 'Payment',
-                      color: Colors.white.withOpacity(0.9),
-                      onTap: () {
-                        // ✅ InvoiceController.updatePayment() — show payment sheet
-                        _showPaymentSheet(invoice, invoiceCtrl);
-                      },
-                    ),
-
-                    const SizedBox(width: 12),
-
-                    // ✏️ Edit
-                    _actionBtn(
-                      icon: Icons.edit_outlined,
-                      label: 'Edit',
-                      color: Colors.white.withOpacity(0.9),
-                      onTap: () {
-                        // ✅ Navigate to edit invoice screen
-                        // Navigator.push(context, MaterialPageRoute(
-                        //   builder: (_) => EditInvoiceView(invoice: invoice)));
-                      },
-                    ),
-
-                    const SizedBox(width: 12),
-
-                    // 🗑 Delete
-                    _actionBtn(
-                      icon: Icons.delete_outline,
-                      label: 'Delete',
-                      color: const Color(0xFFFCA5A5), // red-300
-                      onTap: () {
-                        // ✅ InvoiceController.deleteInvoice() — confirm then delete
-                        _confirmDelete(invoice, invoiceCtrl);
-                      },
-                    ),
-                  ],
-                ),
-              ),
-
-              // Arrow icon
-              Icon(Icons.chevron_right,
-                  color: Colors.white.withOpacity(0.6), size: 18),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ── Action button helper ──────────────────────────────────────────────────
-  Widget _actionBtn({
-    required IconData icon,
-    required String label,
-    required Color color,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Row(
-        children: [
-          Icon(icon, size: 13, color: color),
-          const SizedBox(width: 3),
-          Text(label, style: TextStyle(fontSize: 11, color: color)),
-        ],
-      ),
-    );
-  }
-
-  // ============================================================
-  // BOTTOM SHEET: Payment Update
-  // ✅ InvoiceController.updatePayment(id, amountPaid, status)
-  // ============================================================
-  void _showPaymentSheet(
-    InvoiceModel invoice,
-    InvoiceController invoiceCtrl,
-  ) {
-    final amountCtrl = TextEditingController(
-      text: invoice.amountPaid.toStringAsFixed(0),
-    );
-    String selectedStatus = invoice.paymentStatus;
-
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.white,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (context, sheetSetState) {
-            return Padding(
-              padding: EdgeInsets.only(
-                left: 20, right: 20, top: 20,
-                bottom: MediaQuery.of(context).viewInsets.bottom + 20,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-
-                  Text('Update Payment — ${invoice.displayNumber}',
-                    style: const TextStyle(
-                        fontSize: 15, fontWeight: FontWeight.bold,
-                        color: Color(0xFF374151))),
-
-                  const SizedBox(height: 4),
-                  Text('Total: ${invoice.displayTotal}  •  Due: ${invoice.displayAmountDue}',
-                    style: const TextStyle(
-                        fontSize: 12, color: Color(0xFF9CA3AF))),
-
-                  const SizedBox(height: 16),
-
-                  // Amount Paid input
-                  const Text('Amount Paid (₹)',
-                    style: TextStyle(fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF374151))),
-                  const SizedBox(height: 6),
-                  TextField(
-                    controller: amountCtrl,
-                    keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true),
-                    decoration: InputDecoration(
-                      hintText: '0',
-                      prefixText: '₹ ',
-                      filled: true,
-                      fillColor: const Color(0xFFF9FAFB),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        borderSide: const BorderSide(
-                            color: Color(0xFFE5E7EB)),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        borderSide: const BorderSide(
-                            color: Color(0xFFA855F7), width: 1.5),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 10),
-                    ),
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  // Payment Status
-                  const Text('Payment Status',
-                    style: TextStyle(fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF374151))),
-                  const SizedBox(height: 8),
-
-                  Row(
-                    children: ['paid', 'partial', 'pending'].map((s) {
-                      final isSelected = selectedStatus == s;
-                      final color = s == 'pending'
-                          ? const Color(0xFFEF4444)
-                          : const Color(0xFFA855F7);
-                      return Expanded(
-                        child: GestureDetector(
-                          onTap: () =>
-                              sheetSetState(() => selectedStatus = s),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 180),
-                            margin: EdgeInsets.only(
-                                right: s != 'pending' ? 6 : 0),
-                            padding: const EdgeInsets.symmetric(
-                                vertical: 10),
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? color
-                                  : const Color(0xFFF3F4F6),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            alignment: Alignment.center,
-                            child: Text(
-                              s[0].toUpperCase() + s.substring(1),
-                              style: TextStyle(
-                                color: isSelected
-                                    ? Colors.white
-                                    : const Color(0xFF9CA3AF),
-                                fontWeight: FontWeight.w500,
-                                fontSize: 13,
-                              ),
-                            ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          '₹${invoice.total.toStringAsFixed(0)}',
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
                           ),
                         ),
-                      );
-                    }).toList(),
-                  ),
-
-                  const SizedBox(height: 20),
-
-                  // Save button
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: () async {
-                        final paid = double.tryParse(amountCtrl.text) ?? 0;
-                        Navigator.pop(ctx);
-                        // ✅ InvoiceController.updatePayment()
-                        await invoiceCtrl.updatePayment(
-                          invoiceId:     invoice.id,
-                          amountPaid:    paid,
-                          paymentStatus: selectedStatus,
-                        );
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFA855F7),
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12)),
-                      ),
-                      child: const Text('Save Payment',
+                        Text(
+                          isPaid
+                              ? 'Paid: ₹${invoice.amountPaid.toStringAsFixed(0)}'
+                              : 'Due: ₹${invoice.amountDue.toStringAsFixed(0)}',
                           style: TextStyle(
-                              fontWeight: FontWeight.bold, fontSize: 15)),
+                            fontSize: 9,
+                            color: Colors.white.withOpacity(0.8),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 2),
+
+                Text(
+                  invoice.client.name.isNotEmpty ? invoice.client.name : 'Client',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
+                Text(
+                  invoice.displayDate,
+                  style: TextStyle(
+                    fontSize: 9,
+                    color: Colors.white.withOpacity(0.7),
+                  ),
+                ),
+                if (invoice.client.phone.isNotEmpty)
+                  Text(
+                    invoice.client.phone,
+                    style: TextStyle(
+                      fontSize: 9,
+                      color: Colors.white.withOpacity(0.6),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 4),
+          Divider(color: Colors.white.withOpacity(0.15), height: 1),
+          const SizedBox(height: 4),
+
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  GestureDetector(
+                    onTap: () => _launchPhone(invoice.client.phone),
+                    child: const Row(
+                      children: [
+                        Icon(Icons.call, size: 11, color: Colors.white),
+                        SizedBox(width: 2),
+                        Text('Call',
+                            style: TextStyle(color: Colors.white, fontSize: 10)),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  GestureDetector(
+                    onTap: () => _launchSms(invoice.client.phone),
+                    child: const Row(
+                      children: [
+                        Icon(Icons.chat_bubble_outline,
+                            size: 11, color: Colors.white),
+                        SizedBox(width: 2),
+                        Text('Message',
+                            style: TextStyle(color: Colors.white, fontSize: 10)),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  GestureDetector(
+                    onTap: () => _confirmDelete(invoice, invoiceCtrl),
+                    child: const Row(
+                      children: [
+                        Icon(Icons.delete_outline,
+                            size: 11, color: Colors.white),
+                        SizedBox(width: 2),
+                        Text('Delete',
+                            style: TextStyle(color: Colors.white, fontSize: 10)),
+                      ],
                     ),
                   ),
                 ],
               ),
-            );
-          },
-        );
-      },
+              GestureDetector(
+                onTap: () => _openClientInfo(invoice.client.id),
+                child: Icon(Icons.chevron_right,
+                    color: Colors.white.withOpacity(0.5), size: 15),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
-  // ============================================================
-  // DIALOG: Confirm Delete
-  // ✅ InvoiceController.deleteInvoice(id)
-  // ============================================================
-  void _confirmDelete(
-    InvoiceModel invoice,
-    InvoiceController invoiceCtrl,
-  ) {
+  void _confirmDelete(InvoiceModel invoice, InvoiceController invoiceCtrl) {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text('Delete Invoice',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
         content: Text(
-          'Delete ${invoice.displayNumber} for ${invoice.client.name}?\nThis cannot be undone.',
-          style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
+          'Are you sure you want to delete invoice #${invoice.invoiceNumber} for ${invoice.client.name}?\nThis action cannot be undone.',
+          style: const TextStyle(fontSize: 11, color: Color(0xFF4B5563)),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
             child: const Text('Cancel',
-                style: TextStyle(color: Color(0xFF6B7280))),
+                style: TextStyle(color: Color(0xFF6B7280), fontSize: 12)),
           ),
           ElevatedButton(
             onPressed: () async {
               Navigator.pop(ctx);
-              // ✅ InvoiceController.deleteInvoice()
               await invoiceCtrl.deleteInvoice(invoice.id);
             },
             style: ElevatedButton.styleFrom(
@@ -829,26 +1076,11 @@ class _AllInvoicesViewState extends State<AllInvoicesView> {
                   borderRadius: BorderRadius.circular(8)),
             ),
             child: const Text('Delete',
-                style: TextStyle(color: Colors.white)),
+                style: TextStyle(
+                    color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
           ),
         ],
       ),
     );
   }
-
-  // ── URL Launchers ─────────────────────────────────────────────────────────
-
-  Future<void> _launchPhone(String phone) async {
-    // Clean phone: remove spaces, dashes
-    final cleaned = phone.replaceAll(RegExp(r'[\s\-()]'), '');
-    final uri = Uri.parse('tel:$cleaned');
-    if (await canLaunchUrl(uri)) launchUrl(uri);
-  }
-
-  Future<void> _launchSms(String phone) async {
-    final cleaned = phone.replaceAll(RegExp(r'[\s\-()]'), '');
-    final uri = Uri.parse('sms:$cleaned');
-    if (await canLaunchUrl(uri)) launchUrl(uri);
-  }
 }
-

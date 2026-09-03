@@ -20,30 +20,63 @@ class AuthController extends ChangeNotifier {
 
   bool get isLoggedIn => _isLoggedIn;
 
+  bool get isOwner => _user?.isOwner ?? false;
+  bool get isManager => _user?.isManager ?? false;
+  bool get isStaff => _user?.isStaff ?? false;
+  bool get isAdmin => _user?.isAdmin ?? false;
+
+  bool hasPermission(String permission) {
+    if (_user == null) return false;
+    return _user!.hasPermission(permission);
+  }
+
+  bool canAccess(String permission, {String? adminControl}) {
+    if (_user == null) return false;
+    return _user!.canAccess(permission, adminControl: adminControl);
+  }
+
+  bool hasAdminControl(String adminControlKey) {
+    if (_user == null) return false;
+    return _user!.isAdminControlEnabled(adminControlKey);
+  }
+
+  // FETCH CURRENT USER (/api/auth/me)
+  Future<void> fetchCurrentUser() async {
+    try {
+      final data = await ApiService.getProfile();
+      if (data != null) {
+        final userData = data['user'] ?? data['data'] ?? data;
+        if (userData is Map<String, dynamic>) {
+          _user = UserModel.fromJson(userData);
+          _isLoggedIn = true;
+          notifyListeners();
+        }
+      }
+    } catch (e) {
+      print("FETCH CURRENT USER ERROR : $e");
+    }
+  }
+
   // CLEAR ERROR
   void clearError() {
-
     _error = null;
-
     notifyListeners();
   }
 
   // CHECK SESSION
   Future<void> checkSession() async {
-
-    final prefs =
-        await SharedPreferences.getInstance();
-
-    final token =
-        prefs.getString('token');
-
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString('token');
     print("STORED TOKEN : $token");
 
-    _isLoggedIn =
-        token != null &&
-        token.isNotEmpty;
-
-    notifyListeners();
+    if (token != null && token.isNotEmpty) {
+      _isLoggedIn = true;
+      await fetchCurrentUser();
+    } else {
+      _isLoggedIn = false;
+      _user = null;
+      notifyListeners();
+    }
   }
 
   // LOGIN
@@ -111,12 +144,14 @@ class AuthController extends ChangeNotifier {
           data['data'] ??
           data;
 
-      _user =
-          UserModel.fromJson(
-            userData,
-          );
+      if (userData is Map<String, dynamic>) {
+        _user = UserModel.fromJson(userData);
+      }
 
       _isLoggedIn = true;
+
+      // Fetch fresh /api/auth/me permissions & adminControls
+      await fetchCurrentUser();
 
       return true;
 

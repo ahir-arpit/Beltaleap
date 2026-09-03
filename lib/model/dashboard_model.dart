@@ -23,16 +23,18 @@ class DashboardModel {
 
   factory DashboardModel.fromJson(Map<String, dynamic> json) {
     return DashboardModel(
-      todayRevenue:   (json['todayRevenue']   ?? 0).toDouble(),
-      monthlyRevenue: (json['revenue']        ?? 0).toDouble(),
-      currentMonth:   _monthName(json['month'] ?? 5),
-      totalClients:   json['totalClients']    ?? 0,
-      rating:         (json['averageRating']  ?? 0.0).toDouble(),
-      reviewCount:    json['totalReviews']    ?? 0,
-      todayBookings:  json['totalBookings']   ?? 0,
-      percentChange:  (json['bookingsGrowth'] ?? 0.0).toDouble(),
+      todayRevenue:   (json['total'] ?? json['todayRevenue'] ?? json['today'] ?? 0).toDouble(),
+      monthlyRevenue: (json['monthlyRevenue'] ?? json['revenue'] ?? 0).toDouble(),
+      currentMonth:   _monthName(json['month'] ?? DateTime.now().month),
+      totalClients:   json['totalClients'] ?? 0,
+      rating:         (json['averageRating'] ?? 0.0).toDouble(),
+      reviewCount:    json['totalReviews'] ?? 0,
+      todayBookings:  (json['todayBookings'] ?? json['todayCount'] ?? json['today'] ?? 0) is num
+          ? (json['todayBookings'] ?? json['todayCount'] ?? json['today'] ?? 0).toInt()
+          : 0,
+      percentChange:  (json['growth'] ?? json['bookingsGrowth'] ?? 0.0).toDouble(),
       revenueChart: List<double>.from(
-        (json['revenueChart'] ?? List.filled(10, 0))
+        (json['chartData'] ?? json['revenueChart'] ?? List.filled(10, 0))
             .map((v) => (v as num).toDouble()),
       ),
     );

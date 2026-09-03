@@ -6,6 +6,7 @@ import 'package:salon_app/controller/all_invoicecontroller.dart';
 import 'package:salon_app/controller/auth_controller.dart';
 import 'package:salon_app/controller/booking_controller.dart';
 import 'package:salon_app/controller/business_controller.dart';
+import 'package:salon_app/controller/cart_controller.dart';
 import 'package:salon_app/controller/client_controller.dart';
 import 'package:salon_app/controller/client_infocontroller.dart';
 import 'package:salon_app/controller/dashboard_controller.dart';
@@ -14,7 +15,9 @@ import 'package:salon_app/controller/password_controller.dart';
 import 'package:salon_app/controller/profile_controller.dart';
 import 'package:salon_app/controller/profile_edits_controller.dart';
 import 'package:salon_app/controller/revenue_controller.dart';
+import 'package:salon_app/controller/review_controller.dart';
 import 'package:salon_app/controller/service_controller.dart';
+import 'package:salon_app/controller/staff_controller.dart';
 import 'package:salon_app/controller/working_controller.dart';
 import 'package:salon_app/view/home_view.dart';
 
@@ -74,9 +77,11 @@ class BeautyLeapApp extends StatelessWidget {
 
           ChangeNotifierProvider(create: (_) => RevenueController()),
 
+          ChangeNotifierProvider(create: (_) => StaffController()),
 
+          ChangeNotifierProvider(create: (_) => ReviewController()),
 
-
+          ChangeNotifierProvider(create: (_) => CartController()..fetchCart()),
       ],
 
       child: MaterialApp(

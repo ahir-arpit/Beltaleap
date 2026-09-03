@@ -4,6 +4,8 @@ import '../services/booking_api_service.dart';
 
 class BookingController extends ChangeNotifier {
   List<BookingModel> _bookings = [];
+  List<BookingModel> _requests = [];
+  List<dynamic> _homeInvites = [];
   bool _isLoading = false;
   String? _error;
 
@@ -14,6 +16,8 @@ class BookingController extends ChangeNotifier {
 
   // Getters
   List<BookingModel> get bookings => _bookings;
+  List<BookingModel> get requests => _requests.isNotEmpty ? _requests : _bookings;
+  List<dynamic> get homeInvites => _homeInvites;
   bool get isLoading => _isLoading;
   String? get error => _error;
 
@@ -78,6 +82,8 @@ class BookingController extends ChangeNotifier {
 
     try {
       _bookings = await BookingApiService.fetchBookings();
+      _requests = await BookingApiService.fetchRequests();
+      _homeInvites = await BookingApiService.fetchHomeInvites();
     } catch (e) {
       debugPrint("FETCH BOOKING ERROR: $e");
       _error = e.toString().replaceFirst('Exception: ', '');
@@ -85,6 +91,31 @@ class BookingController extends ChangeNotifier {
       _isLoading = false;
       notifyListeners();
     }
+  }
+
+  Future<bool> acceptBookingRequest(String id) async {
+    final success = await BookingApiService.acceptBookingRequest(id);
+    if (success) {
+      await fetchBookings();
+    }
+    return success;
+  }
+
+  Future<bool> rejectBookingRequest(String id) async {
+    final success = await BookingApiService.rejectBookingRequest(id);
+    if (success) {
+      await fetchBookings();
+    }
+    return success;
+  }
+
+  Future<bool> updateHomeInviteStatus(String id, String status) async {
+    final success = await BookingApiService.updateHomeInviteStatus(id, status);
+    if (success) {
+      _homeInvites = await BookingApiService.fetchHomeInvites();
+      notifyListeners();
+    }
+    return success;
   }
 
   Future<bool> deleteBooking(String id) async {
@@ -134,11 +165,8 @@ class BookingController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final response = await BookingApiService.createBooking(bookingData);
-      debugPrint("CREATE BOOKING RESPONSE: $response");
-
-      // Safely fetch either nested booking object or fall back to full map
       final newBooking = await BookingApiService.createBooking(bookingData);
+      debugPrint("CREATE BOOKING RESPONSE: $newBooking");
       _bookings.insert(0, newBooking);
       notifyListeners();
       return true;
@@ -188,11 +216,25 @@ class BookingController extends ChangeNotifier {
         );
 
         if (_selectedDateFilter == 'Today') {
-          if (!bookingDay.isAtSameMomentAs(today)) return false;
+          if (bookingDay.year != today.year ||
+              bookingDay.month != today.month ||
+              bookingDay.day != today.day) {
+            return false;
+          }
         } else if (_selectedDateFilter == 'Upcoming') {
-          if (!bookingDay.isAfter(today)) return false;
+          if (bookingDay.isBefore(today) &&
+              !(bookingDay.year == today.year &&
+                  bookingDay.month == today.month &&
+                  bookingDay.day == today.day)) {
+            return false;
+          }
         } else if (_selectedDateFilter == 'Past') {
-          if (!bookingDay.isBefore(today)) return false;
+          if (!bookingDay.isBefore(today) ||
+              (bookingDay.year == today.year &&
+                  bookingDay.month == today.month &&
+                  bookingDay.day == today.day)) {
+            return false;
+          }
         }
       }
 

@@ -6,6 +6,8 @@ import 'package:salon_app/view/ai_menter_screen.dart';
 import 'package:salon_app/view/client_view.dart';
 import 'package:salon_app/view/service_screen.dart';
 import 'package:salon_app/view/setting_scrreen.dart';
+import 'package:salon_app/view/shop_screen.dart';
+import 'package:salon_app/controller/shop_controller.dart';
 
 import 'package:salon_app/widgets/bottom_navigation.dart';
 import 'package:salon_app/view/home_view.dart'; // adjust path if HomeView lives elsewhere
@@ -178,7 +180,10 @@ class _CalendarViewState extends State<CalendarView> {
               Navigator.pushReplacement(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => const ServicesProductScreen(),
+                  builder: (_) => ChangeNotifierProvider(
+                    create: (_) => ShopController(),
+                    child: const ShopScreen(),
+                  ),
                 ),
               );
               break;

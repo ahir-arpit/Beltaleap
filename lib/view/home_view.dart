@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:salon_app/controller/dashboard_controller.dart';
+import 'package:salon_app/controller/auth_controller.dart';
+import 'package:salon_app/controller/review_controller.dart';
 import 'package:salon_app/utils/app_colours.dart';
 import 'package:salon_app/view/ai_menter_screen.dart';
 import 'package:salon_app/view/booking_view.dart';
@@ -14,12 +16,18 @@ import 'package:salon_app/view/invoice_view.dart';
 import 'package:salon_app/view/profile_screen.dart';
 import 'package:salon_app/view/revenue_chart.dart';
 import 'package:salon_app/view/revenue_view.dart';
+import 'package:salon_app/view/review_list_screen.dart';
 import 'package:salon_app/view/service_screen.dart';
 import 'package:salon_app/view/schedule_booking_view.dart';
+import 'package:salon_app/widgets/voice_commands_sheet.dart';
 import 'package:salon_app/view/setting_scrreen.dart';
+import 'package:salon_app/view/shop_screen.dart';
+import 'package:salon_app/controller/shop_controller.dart';
 import 'package:salon_app/view/staff_view.dart';
 import 'package:salon_app/view/stat_card.dart';
 import 'package:salon_app/widgets/bottom_navigation.dart';
+import 'package:salon_app/utils/permission_guard.dart';
+import 'package:salon_app/widgets/permission_view.dart';
 
 class HomeView extends StatefulWidget {
   const HomeView({super.key});
@@ -70,8 +78,10 @@ class _HomeViewState extends State<HomeView> {
                       else if (ctrl.error != null)
                         _ErrorCard(message: ctrl.error!, onRetry: ctrl.refresh)
                       else ...[
-                        _RevenueCard(ctrl: ctrl),
-                        const SizedBox(height: 8),
+                        if (context.watch<AuthController>().user?.hasPermission('canViewMonthlyRevenue') ?? true) ...[
+                          _RevenueCard(ctrl: ctrl),
+                          const SizedBox(height: 8),
+                        ],
                         _StatsGrid(ctrl: ctrl),
                         const SizedBox(height: 16),
                         _QuickActions(),
@@ -121,7 +131,12 @@ class _HomeViewState extends State<HomeView> {
           if (i == 4) {
             Navigator.push(
               context,
-              MaterialPageRoute(builder: (_) => const ServicesProductScreen()),
+              MaterialPageRoute(
+                builder: (_) => ChangeNotifierProvider(
+                  create: (_) => ShopController(),
+                  child: const ShopScreen(),
+                ),
+              ),
             );
             return;
           }
@@ -200,7 +215,10 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
                     ],
                   ),
                 ),
-                _HeaderBtn(icon: Icons.mic_none_rounded, onTap: () {}),
+                _HeaderBtn(
+                  icon: Icons.mic_none_rounded,
+                  onTap: () => VoiceCommandsSheet.show(context),
+                ),
                 const SizedBox(width: 8),
                 _HeaderBtn(
                   child: const Text('🇬🇧', style: TextStyle(fontSize: 18)),
@@ -217,9 +235,7 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
                   onTap: () {
                     Navigator.push(
                       context,
-                      MaterialPageRoute(
-                        builder: (_) => const ProfileScreen(),
-                      ),
+                      MaterialPageRoute(builder: (_) => const ProfileScreen()),
                     );
                   },
                   child: Container(
@@ -338,7 +354,7 @@ class _RevenueCard extends StatelessWidget {
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
-                  Icons.monetization_on_outlined,
+                  Icons.currency_rupee,
                   color: Colors.white,
                   size: 20,
                 ),
@@ -372,11 +388,11 @@ class _StatsGrid extends StatelessWidget {
       childAspectRatio: 1.6,
       children: [
         StatCard(
-          icon: Icons.monetization_on_outlined,
+          icon: Icons.currency_rupee,
           label: 'Monthly Revenue',
           value: fmt.format(s.monthlyRevenue),
           subtitle: s.currentMonth,
-           onTap: () => Navigator.push(
+          onTap: () => Navigator.push(
             context,
             MaterialPageRoute(
               builder: (_) => RevenueView(initialSelectedIndex: 1),
@@ -400,11 +416,21 @@ class _StatsGrid extends StatelessWidget {
           label: 'Rating',
           value: s.rating.toStringAsFixed(1),
           subtitle: '${s.reviewCount} reviews',
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => ChangeNotifierProvider(
+                create: (_) => ReviewController(),
+                child: const ReviewListScreen(),
+              ),
+            ),
+          ),
         ),
         StatCard(
           icon: Icons.calendar_today_outlined,
           label: "Today's Bookings",
-          value: '${s.todayBookings}',
+          value:
+              '${ctrl.todayBookings.isNotEmpty ? ctrl.todayBookings.length : s.todayBookings}',
           subtitle: 'appointments',
           onTap: () => Navigator.push(
             context,
@@ -427,7 +453,6 @@ class _QuickActions extends StatelessWidget {
     {'icon': Icons.receipt_long, 'label': 'Create Invoice'},
     {'icon': Icons.event_note, 'label': 'Manage Bookings'},
     {'icon': Icons.shopping_bag_outlined, 'label': 'All Bills'},
-    // ✅ हे add करा
   ];
 
   @override
@@ -563,6 +588,8 @@ class _TodaySchedule extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bookings = ctrl.todayBookings;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -578,20 +605,198 @@ class _TodaySchedule extends StatelessWidget {
               ),
             ),
             TextButton(
-              onPressed: () {},
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const BookingView(initialSelectedIndex: 0),
+                  ),
+                );
+              },
               child: Text(
                 'View All',
                 style: TextStyle(
-                  color: Colors.white.withOpacity(0.8),
+                  color: Colors.white.withOpacity(0.9),
                   fontWeight: FontWeight.w600,
                 ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
+        if (bookings.isEmpty)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 20),
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(0.15),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: Colors.white.withOpacity(0.2)),
+            ),
+            child: Column(
+              children: [
+                Icon(
+                  Icons.calendar_today_outlined,
+                  color: Colors.white.withOpacity(0.8),
+                  size: 36,
+                ),
+                const SizedBox(height: 10),
+                const Text(
+                  'No Schedule For Today',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 15,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'All upcoming appointments will appear here.',
+                  style: TextStyle(
+                    color: Colors.white.withOpacity(0.8),
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
+          )
+        else
+          ListView.separated(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: bookings.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 10),
+            itemBuilder: (context, index) {
+              final item = bookings[index];
+              return Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.08),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF752FED).withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            item.time.isNotEmpty ? item.time : 'Today',
+                            style: const TextStyle(
+                              color: Color(0xFF752FED),
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                            ),
+                          ),
+                          if (item.totalDuration > 0)
+                            Text(
+                              '${item.totalDuration}m',
+                              style: TextStyle(
+                                color: Colors.grey[600],
+                                fontSize: 11,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item.clientName.isNotEmpty
+                                ? item.clientName
+                                : 'Client',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                              color: Colors.black87,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            item.service.isNotEmpty
+                                ? item.service
+                                : 'General Service',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: Colors.grey[700],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          '₹${item.totalPrice.toStringAsFixed(0)}',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                            color: Color(0xFF752FED),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: _getStatusColor(
+                              item.status,
+                            ).withOpacity(0.15),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            item.status.toUpperCase(),
+                            style: TextStyle(
+                              color: _getStatusColor(item.status),
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
       ],
     );
+  }
+
+  Color _getStatusColor(String status) {
+    switch (status.toLowerCase()) {
+      case 'confirmed':
+      case 'completed':
+        return Colors.green[700]!;
+      case 'pending':
+        return Colors.orange[800]!;
+      case 'cancelled':
+        return Colors.red[700]!;
+      default:
+        return const Color(0xFF752FED);
+    }
   }
 }
 

@@ -14,6 +14,13 @@ class BookingModel {
   final DateTime createdAt;
   final DateTime updatedAt;
 
+  String get clientId => client.id;
+  String get clientName => client.name;
+  String get clientPhone => client.phone;
+  String get clientEmail => client.email;
+  String get serviceName => services.isNotEmpty ? services.first.name : '';
+  String get service => serviceName;
+
   BookingModel({
     required this.id,
     required this.client,
@@ -127,18 +134,21 @@ class ClientModel {
   final String id;
   final String name;
   final String phone;
+  final String email;
 
   ClientModel({
     required this.id,
     required this.name,
     required this.phone,
+    this.email = '',
   });
 
   factory ClientModel.fromJson(Map<String, dynamic> json) {
     return ClientModel(
-      id: json['_id'] ?? '',
-      name: json['name'] ?? '',
-      phone: json['phone'] ?? '',
+      id: json['_id']?.toString() ?? json['id']?.toString() ?? '',
+      name: json['name']?.toString() ?? json['fullName']?.toString() ?? '',
+      phone: json['phone']?.toString() ?? json['mobile']?.toString() ?? '',
+      email: json['email']?.toString() ?? '',
     );
   }
 
@@ -147,6 +157,7 @@ class ClientModel {
       '_id': id,
       'name': name,
       'phone': phone,
+      'email': email,
     };
   }
 }
@@ -157,6 +168,8 @@ class ServiceItemModel {
   final String name;
   final int price;
   final int duration;
+
+  String get serviceId => service.id.isNotEmpty ? service.id : id;
 
   ServiceItemModel({
     required this.id,

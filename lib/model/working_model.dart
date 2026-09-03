@@ -103,11 +103,25 @@ class BusinessHourDay {
   String open;
   String close;
   BusinessHourDay({required this.closed, required this.open, required this.close});
-  factory BusinessHourDay.fromJson(Map<String, dynamic> json) => BusinessHourDay(
+  factory BusinessHourDay.fromJson(dynamic json) {
+    if (json is String) {
+      if (json.toLowerCase() == 'closed') {
+        return BusinessHourDay(closed: true, open: '09:00', close: '18:00');
+      }
+      final parts = json.split('-');
+      if (parts.length == 2) {
+        return BusinessHourDay(closed: false, open: parts[0], close: parts[1]);
+      }
+      return BusinessHourDay(closed: false, open: '09:00', close: '18:00');
+    } else if (json is Map<String, dynamic>) {
+      return BusinessHourDay(
         closed: json['closed'] ?? false,
         open: json['open'] ?? '09:00',
-        close: json['close'] ?? '17:00',
+        close: json['close'] ?? '18:00',
       );
+    }
+    return BusinessHourDay(closed: false, open: '09:00', close: '18:00');
+  }
   Map<String, dynamic> toJson() => {'closed': closed, 'open': open, 'close': close};
 }
 

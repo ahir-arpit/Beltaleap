@@ -17,6 +17,8 @@ class BookingView extends StatefulWidget {
 }
 
 class _BookingViewState extends State<BookingView> {
+  String _selectedMainTab = 'Bookings';
+
   // booking.date is DateTime — format it directly
   String _formatBookingDate(DateTime date) {
     return DateFormat('EEEE, MMMM d, yyyy').format(date);
@@ -361,7 +363,7 @@ class _BookingViewState extends State<BookingView> {
               ),
               const SizedBox(width: 12),
               Text(
-                'All Bookings',
+                'Bookings',
                 style: GoogleFonts.playfairDisplay(
                   color: Colors.white,
                   fontSize: 20,
@@ -370,7 +372,40 @@ class _BookingViewState extends State<BookingView> {
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
+
+          // ─── Top Segmented Tab Bar (Bookings | Requests | Home Invite) ─────
+          Container(
+            height: 40,
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(0.15),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              children: [
+                _buildSegmentTab(
+                  'Bookings',
+                  isSelected: _selectedMainTab == 'Bookings',
+                  badge: null,
+                  onTap: () => setState(() => _selectedMainTab = 'Bookings'),
+                ),
+                _buildSegmentTab(
+                  'Requests',
+                  isSelected: _selectedMainTab == 'Requests',
+                  badge: null,
+                  onTap: () => setState(() => _selectedMainTab = 'Requests'),
+                ),
+                _buildSegmentTab(
+                  'Home Invite',
+                  isSelected: _selectedMainTab == 'Home Invite',
+                  badge: null,
+                  onTap: () => setState(() => _selectedMainTab = 'Home Invite'),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
 
           // Status filter chips
           const Text(
@@ -522,11 +557,584 @@ class _BookingViewState extends State<BookingView> {
     );
   }
 
+  Widget _buildSegmentTab(
+    String title, {
+    required bool isSelected,
+    String? badge,
+    required VoidCallback onTap,
+  }) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          decoration: BoxDecoration(
+            color: isSelected ? Colors.white : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+            boxShadow: isSelected
+                ? [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.1),
+                      blurRadius: 4,
+                      offset: const Offset(0, 2),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Center(
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    color: isSelected ? AppColors.purple700 : Colors.white,
+                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                    fontSize: 12,
+                  ),
+                ),
+                if (badge != null)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 4),
+                    child: Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: const BoxDecoration(
+                        color: Colors.redAccent,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Text(
+                        badge,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 9,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRequestsContent(BookingController controller) {
+    final requests = controller.requests;
+
+    if (requests.isEmpty) {
+      return Center(
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: Container(
+            margin: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(0.15),
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: Colors.white.withOpacity(0.2)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.inbox_outlined, color: Colors.white.withOpacity(0.8), size: 48),
+                const SizedBox(height: 12),
+                const Text(
+                  'No Requests Found',
+                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Client appointment requests will appear here.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white.withOpacity(0.8), fontSize: 13),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return ListView.separated(
+      padding: const EdgeInsets.all(16),
+      itemCount: requests.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 12),
+      itemBuilder: (context, idx) {
+        final b = requests[idx];
+        final st = b.status.toLowerCase();
+
+        String badgeLabel = 'Accepted';
+        Color badgeBg = Colors.green.withOpacity(0.25);
+        Color badgeFg = Colors.lightGreenAccent;
+
+        if (st == 'pending') {
+          badgeLabel = 'Pending';
+          badgeBg = Colors.orange.withOpacity(0.25);
+          badgeFg = Colors.orangeAccent;
+        } else if (st == 'expired' || st == 'cancelled') {
+          badgeLabel = st == 'expired' ? 'Expired' : 'Cancelled';
+          badgeBg = Colors.white.withOpacity(0.2);
+          badgeFg = Colors.white70;
+        } else if (st == 'confirmed' || st == 'accepted' || st == 'completed') {
+          badgeLabel = 'Accepted';
+          badgeBg = Colors.green.withOpacity(0.25);
+          badgeFg = Colors.lightGreenAccent;
+        }
+
+        final clientInitial = b.client.name.trim().isNotEmpty
+            ? b.client.name.trim()[0].toUpperCase()
+            : 'A';
+
+        return Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white.withOpacity(0.15),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: Colors.white.withOpacity(0.2)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Header: Avatar + Client Name & Phone + Status Pill
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  CircleAvatar(
+                    radius: 18,
+                    backgroundColor: Colors.white.withOpacity(0.25),
+                    child: Text(
+                      clientInitial,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          b.client.name.isNotEmpty ? b.client.name : 'Arpit',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                          ),
+                        ),
+                        if (b.client.phone.isNotEmpty)
+                          Text(
+                            b.client.phone,
+                            style: const TextStyle(
+                              color: Colors.white70,
+                              fontSize: 12,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: badgeBg,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      badgeLabel,
+                      style: TextStyle(
+                        color: badgeFg,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+
+              // Services Container Card
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.black.withOpacity(0.15),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Services',
+                      style: TextStyle(
+                        color: Colors.white60,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            _serviceNames(b),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          '₹${b.totalPrice}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const Divider(color: Colors.white24, height: 16),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Total',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                          ),
+                        ),
+                        Text(
+                          '₹${b.totalPrice} • ${b.totalDuration > 0 ? "${b.totalDuration} min" : "1 min"}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+
+              // Date & Time Row
+              Row(
+                children: [
+                  const Icon(
+                    Icons.calendar_today_rounded,
+                    size: 13,
+                    color: Colors.white70,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    _formatBookingDate(b.date),
+                    style: const TextStyle(color: Colors.white70, fontSize: 12),
+                  ),
+                  const SizedBox(width: 12),
+                  const Icon(
+                    Icons.access_time_rounded,
+                    size: 13,
+                    color: Colors.white70,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    b.time.isNotEmpty ? b.time : '14:00',
+                    style: const TextStyle(color: Colors.white70, fontSize: 12),
+                  ),
+                ],
+              ),
+
+              // Footer Note
+              if (st == 'expired' || st == 'cancelled') ...[
+                const SizedBox(height: 8),
+                Center(
+                  child: Text(
+                    'You missed this request',
+                    style: TextStyle(
+                      color: Colors.white.withOpacity(0.6),
+                      fontSize: 12,
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
+                ),
+              ] else if (b.notes.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(
+                  '"${b.notes}"',
+                  style: TextStyle(
+                    color: Colors.white.withOpacity(0.8),
+                    fontSize: 12,
+                    fontStyle: FontStyle.italic,
+                  ),
+                ),
+              ],
+
+              // Pending Action Buttons
+              if (st == 'pending') ...[
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () =>
+                            controller.rejectBookingRequest(b.id),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.redAccent,
+                          side: const BorderSide(color: Colors.redAccent),
+                        ),
+                        child: const Text('Reject'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: () =>
+                            controller.acceptBookingRequest(b.id),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: AppColors.purple700,
+                        ),
+                        child: const Text('Approve'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildHomeInviteContent(BookingController controller) {
+    final invites = controller.homeInvites;
+
+    if (invites.isEmpty) {
+      return Center(
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: Container(
+            margin: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(0.15),
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: Colors.white.withOpacity(0.2)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.home_work_outlined,
+                  color: Colors.white.withOpacity(0.8),
+                  size: 48,
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Home Visit Invitations',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'At-home beauty service invitations and house-call requests from clients will appear here.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Colors.white.withOpacity(0.8),
+                    fontSize: 13,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return ListView.separated(
+      padding: const EdgeInsets.all(16),
+      itemCount: invites.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 12),
+      itemBuilder: (context, idx) {
+        final item = invites[idx] as Map<String, dynamic>;
+        final reqId = item['_id']?.toString() ?? '';
+        final status = (item['status'] ?? 'pending').toString().toLowerCase();
+        final customer = item['customer'] as Map<String, dynamic>? ?? {};
+        final cName = customer['name']?.toString() ?? 'Customer';
+        final cPhone = customer['phone']?.toString() ?? '';
+        final cAddress = customer['address']?.toString() ?? '';
+        final totalAmount = item['totalAmount'] ?? 0;
+        final dateStr = item['scheduledDate']?.toString() ?? '';
+        final timeStr = item['scheduledTime']?.toString() ?? '';
+
+        return Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white.withOpacity(0.15),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: Colors.white.withOpacity(0.2)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        cName,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
+                      ),
+                      if (cPhone.isNotEmpty)
+                        Text(
+                          cPhone,
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 12,
+                          ),
+                        ),
+                    ],
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: status == 'accepted'
+                          ? Colors.green.withOpacity(0.25)
+                          : (status == 'rejected'
+                              ? Colors.red.withOpacity(0.25)
+                              : Colors.orange.withOpacity(0.25)),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      status.toUpperCase(),
+                      style: TextStyle(
+                        color: status == 'accepted'
+                            ? Colors.lightGreenAccent
+                            : (status == 'rejected'
+                                ? Colors.redAccent
+                                : Colors.orangeAccent),
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (cAddress.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.location_on_outlined,
+                      size: 13,
+                      color: Colors.white70,
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        cAddress,
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 10),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Scheduled: $dateStr $timeStr',
+                    style: const TextStyle(color: Colors.white70, fontSize: 12),
+                  ),
+                  Text(
+                    '₹$totalAmount',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                    ),
+                  ),
+                ],
+              ),
+              if (status == 'pending') ...[
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => controller.updateHomeInviteStatus(
+                          reqId,
+                          'rejected',
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.redAccent,
+                          side: const BorderSide(color: Colors.redAccent),
+                        ),
+                        child: const Text('Reject'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: () => controller.updateHomeInviteStatus(
+                          reqId,
+                          'accepted',
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: AppColors.purple700,
+                        ),
+                        child: const Text('Accept'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   Widget _buildBodyContent(
     BookingController controller,
     Map<String, List<BookingModel>> groupedBookings,
     List<String> dateKeys,
   ) {
+    if (_selectedMainTab == 'Requests') {
+      return _buildRequestsContent(controller);
+    }
+    if (_selectedMainTab == 'Home Invite') {
+      return _buildHomeInviteContent(controller);
+    }
     if (controller.isLoading) {
       return const Center(
         child: CircularProgressIndicator(color: Colors.white),

@@ -1,18 +1,35 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:intl/intl.dart';
+import 'package:salon_app/controller/auth_controller.dart';
 
+import 'package:salon_app/controller/review_controller.dart';
 import 'package:salon_app/controller/working_controller.dart';
+import 'package:salon_app/controller/order_controller.dart';
+import 'package:salon_app/controller/shop_controller.dart';
+import 'package:salon_app/controller/cart_controller.dart';
 import 'package:salon_app/view/ai_menter_screen.dart';
+import 'package:salon_app/controller/business_controller.dart';
 import 'package:salon_app/view/business_info.dart';
 import 'package:salon_app/view/calender_view.dart';
+import 'package:salon_app/view/cart_screen.dart';
 import 'package:salon_app/view/change_passwordsetting.dart';
 import 'package:salon_app/view/client_view.dart';
 import 'package:salon_app/view/login_screen.dart';
+import 'package:salon_app/view/order_management_screen.dart';
+import 'package:salon_app/view/shop_screen.dart';
 import 'package:salon_app/view/portfolieo_screeen.dart';
 import 'package:salon_app/view/profile_screen.dart';
+import 'package:salon_app/view/review_list_screen.dart';
 import 'package:salon_app/view/review_screen.dart';
 import 'package:salon_app/view/service_screen.dart';
 import 'package:salon_app/view/working_hour_view.dart';
+import 'package:salon_app/controller/support_controller.dart';
+import 'package:salon_app/view/support_tickets_screen.dart';
+import 'package:salon_app/controller/subscription_controller.dart';
+import 'package:salon_app/view/subscription_screen.dart';
+
+import 'package:salon_app/controller/profile_controller.dart';
 
 import 'package:salon_app/widgets/bottom_navigation.dart';
 import 'package:salon_app/view/home_view.dart'; // adjust path if HomeView lives elsewhere
@@ -26,6 +43,14 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   int _selectedTab = 5;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<ProfileController>().getProfile();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -62,7 +87,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
               Navigator.pushReplacement(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => const ServicesProductScreen(),
+                  builder: (_) => ChangeNotifierProvider(
+                    create: (_) => ShopController(),
+                    child: const ShopScreen(),
+                  ),
                 ),
               );
               break;
@@ -86,6 +114,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 children: [
                   // Header Card
                   _buildHeaderCard(),
+                  const SizedBox(height: 12),
+
+                  // Manage Section
+                  _buildManageCard(),
                   const SizedBox(height: 12),
 
                   // Account Section
@@ -124,6 +156,47 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           );
                         },
                       ),
+                      if ((context.watch<AuthController>().user?.role.toLowerCase() ?? 'owner') == 'owner')
+                        _buildSettingsItem(
+                          icon: Icons.monetization_on_outlined,
+                          iconColor: const Color(0xFFD97706),
+                          iconBgColor: const Color(0xFFFEF3C7),
+                          title: 'Subscription',
+                          subtitle: 'Manage your plan',
+                          hoverColor: const Color(0xFFFFFBEB),
+                          arrowColor: const Color(0xFFD97706),
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => ChangeNotifierProvider(
+                                  create: (_) => SubscriptionController(),
+                                  child: const SubscriptionScreen(),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      _buildSettingsItem(
+                        icon: Icons.headset_mic_outlined,
+                        iconColor: const Color(0xFF16A34A),
+                        iconBgColor: const Color(0xFFDCFCE7),
+                        title: 'Support',
+                        subtitle: 'Get help & support',
+                        hoverColor: const Color(0xFFF0FDF4),
+                        arrowColor: const Color(0xFF16A34A),
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => ChangeNotifierProvider(
+                                create: (_) => SupportController(),
+                                child: const SupportTicketsScreen(),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
                     ],
                   ),
                   const SizedBox(height: 12),
@@ -131,8 +204,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   // Business Section
                   _buildSectionCard(
                     title: 'Business',
-                    titleIcon: Icons.business_outlined,
+                    titleIcon: Icons.storefront_outlined,
                     children: [
+                      _buildSettingsItem(
+                        icon: Icons.storefront_rounded,
+                        iconColor: const Color(0xFFEC4899),
+                        iconBgColor: const Color(0xFFFCE7F3),
+                        title: 'Edit Business',
+                        subtitle: 'Business details & settings',
+                        hoverColor: const Color(0xFFFDF2F8),
+                        arrowColor: const Color(0xFFEC4899),
+                        onTap: () {
+                          context.read<BusinessController>().getBusinessProfile();
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const BusinessInfoScreen(isPink: true),
+                            ),
+                          );
+                        },
+                      ),
                       _buildSettingsItem(
                         icon: Icons.info_outline,
                         iconColor: const Color(0xFF2563EB),
@@ -142,10 +233,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         hoverColor: const Color(0xFFEFF6FF),
                         arrowColor: const Color(0xFF2563EB),
                         onTap: () {
+                          context.read<BusinessController>().getBusinessProfile();
                           Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (_) => BusinessInfoScreen(),
+                              builder: (_) => const BusinessInfoScreen(isPink: false),
                             ),
                           );
                         },
@@ -166,6 +258,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               builder: (_) => ReviewQRScreen(
                                 businessId: "123456",
                                 businessName: "Our Salon",
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                      _buildSettingsItem(
+                        icon: Icons.star_rate_rounded,
+                        iconColor: const Color(0xFFD97706),
+                        iconBgColor: const Color(0xFFFEF3C7),
+                        title: 'Customer Reviews',
+                        subtitle: 'Manage ratings & feedback',
+                        hoverColor: const Color(0xFFFFFBEB),
+                        arrowColor: const Color(0xFFD97706),
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => ChangeNotifierProvider(
+                                create: (_) => ReviewController(),
+                                child: const ReviewListScreen(),
                               ),
                             ),
                           );
@@ -304,6 +416,174 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  Widget _buildManageCard() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.06),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: const [
+              Icon(Icons.segment, color: Color(0xFFEC4899), size: 18),
+              SizedBox(width: 6),
+              Text(
+                'Manage',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF1F2937),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: _buildManageGridTile(
+                  title: 'Manage Orders',
+                  icon: Icons.assignment_outlined,
+                  iconColor: const Color(0xFFEA580C),
+                  iconBgColor: const Color(0xFFFFEDD5),
+                  cardBgColor: const Color(0xFFFFF7ED),
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => ChangeNotifierProvider(
+                          create: (_) => OrderController(),
+                          child: const OrderManagementScreen(),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _buildManageGridTile(
+                  title: 'My Shop',
+                  icon: Icons.shopping_bag_outlined,
+                  iconColor: const Color(0xFF9333EA),
+                  iconBgColor: const Color(0xFFF3E8FF),
+                  cardBgColor: const Color(0xFFFAF5FF),
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => ChangeNotifierProvider(
+                          create: (_) => ShopController(),
+                          child: const ShopScreen(),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: _buildManageGridTile(
+                  title: 'Services',
+                  icon: Icons.inbox_outlined,
+                  iconColor: const Color(0xFF2563EB),
+                  iconBgColor: const Color(0xFFDBEAFE),
+                  cardBgColor: const Color(0xFFEFF6FF),
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            const ServicesProductScreen(initialSelectedIndex: 5),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _buildManageGridTile(
+                  title: 'Cart',
+                  icon: Icons.shopping_cart_outlined,
+                  iconColor: const Color(0xFF16A34A),
+                  iconBgColor: const Color(0xFFDCFCE7),
+                  cardBgColor: const Color(0xFFF0FDF4),
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const CartScreen(),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildManageGridTile({
+    required String title,
+    required IconData icon,
+    required Color iconColor,
+    required Color iconBgColor,
+    required Color cardBgColor,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: cardBgColor,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: iconBgColor,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, color: iconColor, size: 20),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF1F2937),
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildSectionCard({
     required String title,
     IconData titleIcon = Icons.account_circle_outlined,
@@ -412,14 +692,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Widget _buildAboutCard() {
+    final authUser = context.watch<AuthController>().user;
+    final profileUser = context.watch<ProfileController>().profileModel;
+
+    final String? roleStr = (authUser?.role != null && authUser!.role.isNotEmpty)
+        ? authUser.role
+        : profileUser?.role;
+
+    final rawRole = (roleStr != null && roleStr.isNotEmpty) ? roleStr : 'owner';
+    final roleBadge = rawRole[0].toUpperCase() + rawRole.substring(1).toLowerCase();
+
+    String memberSince = 'N/A';
+    if (authUser?.parsedCreatedAt != null) {
+      memberSince = DateFormat('MMM yyyy').format(authUser!.parsedCreatedAt!);
+    } else if (authUser?.createdAt != null && authUser!.createdAt!.isNotEmpty) {
+      try {
+        final dt = DateTime.parse(authUser.createdAt!);
+        memberSince = DateFormat('MMM yyyy').format(dt);
+      } catch (_) {}
+    }
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFF9FAFB), Color(0xFFF3F4F6)],
-        ),
+        color: Colors.white,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Column(
@@ -442,9 +738,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 12),
           _buildAboutRow('Version', null, '1.0.0'),
           const SizedBox(height: 8),
-          _buildAboutRow('Account Type', 'owner', null),
+          _buildAboutRow('Account Type', roleBadge, null),
           const SizedBox(height: 8),
-          _buildAboutRow('Member Since', null, 'Jun 2026'),
+          _buildAboutRow('Member Since', null, memberSince),
         ],
       ),
     );

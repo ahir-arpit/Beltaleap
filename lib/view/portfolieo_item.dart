@@ -1,18 +1,11 @@
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:salon_app/model/portfolio_model.dart';
+import 'package:salon_app/services/api_services.dart';
+import 'package:salon_app/services/portfolio_service.dart';
 import 'package:salon_app/view/add_portfolieo_item.dart';
 import 'package:salon_app/view/portfolieo_screeen.dart';
-
-class PortfolioItem {
-  final String title;
-  final String category;
-  final String imageUrl;
-
-  PortfolioItem({
-    required this.title,
-    required this.category,
-    required this.imageUrl,
-  });
-}
+import 'package:salon_app/view/reel_player_modal.dart';
 
 class PortfolioScreen extends StatefulWidget {
   const PortfolioScreen({super.key});
@@ -23,7 +16,8 @@ class PortfolioScreen extends StatefulWidget {
 
 class _PortfolioPageState extends State<PortfolioScreen> {
   int _selectedNavIndex = 0;
-  String _selectedCategory = 'Other';
+  String _selectedSectionTab = 'Before / After';
+  String _selectedCategory = 'All';
 
   final List<String> _categories = const [
     'All',
@@ -36,13 +30,53 @@ class _PortfolioPageState extends State<PortfolioScreen> {
     'Other',
   ];
 
-  // Yahan apna real data daalna - abhi empty hai jaise original UI me tha
-  final List<PortfolioItem> _portfolioItems = [];
+  List<PortfolioItem> _portfolioItems = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPortfolioItems();
+  }
+
+  Future<void> _loadPortfolioItems() async {
+    try {
+      final items = await PortfolioService.getPortfolioItems();
+      if (mounted) {
+        setState(() {
+          _portfolioItems = items;
+        });
+      }
+    } catch (e) {
+      print("PORTFOLIO SCREEN FETCH ERR: $e");
+    }
+  }
+
+  String get _headerSubtitle {
+    final count = _filteredItems.length;
+    if (_selectedSectionTab == 'Bride Gallery') {
+      return '$count ${count == 1 ? "photo" : "photos"}';
+    } else if (_selectedSectionTab == 'Reels') {
+      return '$count ${count == 1 ? "reel" : "reels"}';
+    } else {
+      return '$count ${count == 1 ? "item" : "items"}';
+    }
+  }
 
   List<PortfolioItem> get _filteredItems {
-    if (_selectedCategory == 'All') return _portfolioItems;
-    return _portfolioItems
-        .where((item) => item.category == _selectedCategory)
+    List<PortfolioItem> list = _portfolioItems.where((x) {
+      if (_selectedSectionTab == 'Reels') {
+        return x.type == 'reel';
+      } else if (_selectedSectionTab == 'Bride Gallery') {
+        return x.type == 'single';
+      } else {
+        return x.type == 'before-after';
+      }
+    }).toList();
+
+    if (_selectedCategory == 'All') return list;
+    return list
+        .where((item) =>
+            item.category.toLowerCase() == _selectedCategory.toLowerCase())
         .toList();
   }
 
@@ -116,7 +150,7 @@ class _PortfolioPageState extends State<PortfolioScreen> {
                       ),
                     ),
                     Text(
-                      '${_portfolioItems.length} items',
+                      _headerSubtitle,
                       style: TextStyle(
                         fontSize: 12,
                         color: Colors.white.withOpacity(0.8),
@@ -139,9 +173,52 @@ class _PortfolioPageState extends State<PortfolioScreen> {
             ],
           ),
           const SizedBox(height: 10),
+          _buildSectionTabs(),
+          const SizedBox(height: 10),
           _buildCategoryChips(),
         ],
       ),
+    );
+  }
+
+  // ---------------- SECTION TABS (Before / After | Bride Gallery | Reels) ----------------
+  Widget _buildSectionTabs() {
+    final tabs = ['Before / After', 'Bride Gallery', 'Reels'];
+    return Row(
+      children: List.generate(tabs.length, (index) {
+        final tabName = tabs[index];
+        final isSelected = _selectedSectionTab == tabName;
+        return Expanded(
+          child: Padding(
+            padding: EdgeInsets.only(right: index < tabs.length - 1 ? 6 : 0),
+            child: GestureDetector(
+              onTap: () {
+                setState(() {
+                  _selectedSectionTab = tabName;
+                });
+              },
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? Colors.white
+                      : Colors.white.withOpacity(0.2),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  tabName,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: isSelected ? const Color(0xFF9333EA) : Colors.white,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      }),
     );
   }
 
@@ -164,16 +241,38 @@ class _PortfolioPageState extends State<PortfolioScreen> {
     );
   }
 
+  void _openAddDialog() {
+    showGeneralDialog(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Dismiss',
+      barrierColor: Colors.black.withOpacity(0.35),
+      transitionDuration: const Duration(milliseconds: 220),
+      pageBuilder: (ctx, anim1, anim2) {
+        return BackdropFilter(
+          filter: ui.ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+          child: AddPortfolioDialog(sectionTab: _selectedSectionTab),
+        );
+      },
+      transitionBuilder: (ctx, anim1, anim2, child) {
+        return FadeTransition(
+          opacity: anim1,
+          child: ScaleTransition(
+            scale: CurvedAnimation(parent: anim1, curve: Curves.easeOutBack),
+            child: child,
+          ),
+        );
+      },
+    );
+  }
+
   Widget _addButton() {
     return Material(
       color: Colors.white,
       borderRadius: BorderRadius.circular(10),
       child: InkWell(
         borderRadius: BorderRadius.circular(10),
-        onTap: () { 
-          Navigator.push(context, MaterialPageRoute(builder: (_)=> AddPortfolioDialog()) 
-          );
-        },
+        onTap: _openAddDialog,
         child: const Padding(
           padding: EdgeInsets.symmetric(horizontal: 12, vertical: 7),
           child: Row(
@@ -236,6 +335,29 @@ class _PortfolioPageState extends State<PortfolioScreen> {
 
   // ---------------- EMPTY STATE ----------------
   Widget _buildEmptyState() {
+    IconData icon = Icons.image_outlined;
+    Color primaryColor = const Color(0xFFA855F7);
+    Color bgColor = const Color(0xFFF3E8FF);
+    String title = 'No portfolio items';
+    String subtitle = 'Start building your portfolio';
+    String btnText = 'Add First Item';
+
+    if (_selectedSectionTab == 'Bride Gallery') {
+      icon = Icons.image_outlined;
+      primaryColor = const Color(0xFFEC4899);
+      bgColor = const Color(0xFFFCE7F3);
+      title = 'No bride photos';
+      subtitle = 'Upload beautiful bride shots';
+      btnText = 'Add First Photo';
+    } else if (_selectedSectionTab == 'Reels') {
+      icon = Icons.videocam_outlined;
+      primaryColor = const Color(0xFFA855F7);
+      bgColor = const Color(0xFFF3E8FF);
+      title = 'No reels yet';
+      subtitle = 'Upload short video reels';
+      btnText = 'Add First Reel';
+    }
+
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.symmetric(horizontal: 8),
@@ -249,38 +371,36 @@ class _PortfolioPageState extends State<PortfolioScreen> {
           Container(
             width: 64,
             height: 64,
-            decoration: const BoxDecoration(
-              color: Color(0xFFF3E8FF),
+            decoration: BoxDecoration(
+              color: bgColor,
               shape: BoxShape.circle,
             ),
             alignment: Alignment.center,
-            child: const Icon(
-              Icons.image_outlined,
+            child: Icon(
+              icon,
               size: 32,
-              color: Color(0xFFA855F7),
+              color: primaryColor,
             ),
           ),
           const SizedBox(height: 12),
-          const Text(
-            'No portfolio items',
-            style: TextStyle(
+          Text(
+            title,
+            style: const TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w600,
               color: Color(0xFF1F2937),
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
-            'Start building your portfolio',
-            style: TextStyle(fontSize: 14, color: Color(0xFF6B7280)),
+          Text(
+            subtitle,
+            style: const TextStyle(fontSize: 14, color: Color(0xFF6B7280)),
           ),
           const SizedBox(height: 16),
           ElevatedButton(
-            onPressed: () {
-              Navigator.push(context, MaterialPageRoute(builder: (_)=>AddPortfolioDialog()));
-            },
+            onPressed: _openAddDialog,
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFA855F7),
+              backgroundColor: primaryColor,
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
               shape: RoundedRectangleBorder(
@@ -288,9 +408,9 @@ class _PortfolioPageState extends State<PortfolioScreen> {
               ),
               elevation: 0,
             ),
-            child: const Text(
-              'Add First Item',
-              style: TextStyle(fontWeight: FontWeight.w600),
+            child: Text(
+              btnText,
+              style: const TextStyle(fontWeight: FontWeight.w600),
             ),
           ),
         ],
@@ -313,24 +433,94 @@ class _PortfolioPageState extends State<PortfolioScreen> {
       itemCount: _filteredItems.length,
       itemBuilder: (context, index) {
         final item = _filteredItems[index];
-        return ClipRRect(
-          borderRadius: BorderRadius.circular(16),
-          child: Container(
-            color: Colors.white,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Image.network(item.imageUrl, fit: BoxFit.cover),
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: Text(
-                    item.title,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
+        final isReel = item.type == 'reel';
+        final mediaUrl = item.displayMediaUrl;
+
+        return GestureDetector(
+          onTap: () {
+            showDialog(
+              context: context,
+              builder: (_) => ReelPlayerModal(
+                videoUrl: mediaUrl,
+                title: item.title,
+                category: item.category,
+              ),
+            );
+          },
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: Container(
+              color: Colors.white,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Stack(
+                      children: [
+                        Positioned.fill(
+                          child: mediaUrl.isNotEmpty
+                              ? Image.network(
+                                  mediaUrl,
+                                  fit: BoxFit.cover,
+                                  width: double.infinity,
+                                  errorBuilder: (context, error, stackTrace) {
+                                    return Container(
+                                      color: const Color(0xFFF3E8FF),
+                                      child: const Center(
+                                        child: Icon(Icons.image_outlined,
+                                            color: Color(0xFFA855F7), size: 32),
+                                      ),
+                                    );
+                                  },
+                                )
+                              : Container(
+                                  color: const Color(0xFFF3E8FF),
+                                  child: const Center(
+                                    child: Icon(Icons.image_outlined,
+                                        color: Color(0xFFA855F7), size: 32),
+                                  ),
+                                ),
+                        ),
+                        if (isReel)
+                          Center(
+                            child: Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withOpacity(0.5),
+                                shape: BoxShape.circle,
+                                border: Border.all(color: Colors.white70),
+                              ),
+                              child: const Icon(
+                                Icons.play_arrow_rounded,
+                                color: Colors.white,
+                                size: 28,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                  Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            item.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                        if (isReel)
+                          const Icon(Icons.videocam,
+                              size: 14, color: Color(0xFFA855F7)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         );

@@ -4,7 +4,8 @@ import '../controller/business_controller.dart';
 import '../model/business_model.dart';
 
 class BusinessInfoScreen extends StatefulWidget {
-  const BusinessInfoScreen({super.key});
+  final bool isPink;
+  const BusinessInfoScreen({super.key, this.isPink = false});
 
   @override
   State<BusinessInfoScreen> createState() => _BusinessInfoScreenState();
@@ -12,16 +13,17 @@ class BusinessInfoScreen extends StatefulWidget {
 
 class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
   final _formKey = GlobalKey<FormState>();
-  
+
   // Business Details Controllers
   late TextEditingController _businessNameController;
+  late TextEditingController _foundedDateController;
   late TextEditingController _descriptionController;
-  
+
   // Contact Controllers
   late TextEditingController _phoneController;
   late TextEditingController _emailController;
   late TextEditingController _websiteController;
-  
+
   // Address Controllers
   late TextEditingController _streetController;
   late TextEditingController _cityController;
@@ -29,34 +31,124 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
   late TextEditingController _zipCodeController;
   late TextEditingController _countryController;
 
+  // Social Media Controllers
+  late TextEditingController _facebookController;
+  late TextEditingController _instagramController;
+  late TextEditingController _twitterController;
+  late TextEditingController _linkedinController;
+
+  // Working Hours State
+  final Map<String, Map<String, dynamic>> _workingHours = {
+    'monday': {'closed': false, 'open': '09:00', 'close': '18:00'},
+    'tuesday': {'closed': false, 'open': '09:00', 'close': '18:00'},
+    'wednesday': {'closed': false, 'open': '09:00', 'close': '18:00'},
+    'thursday': {'closed': false, 'open': '09:00', 'close': '18:00'},
+    'friday': {'closed': false, 'open': '09:00', 'close': '18:00'},
+    'saturday': {'closed': false, 'open': '10:00', 'close': '16:00'},
+    'sunday': {'closed': true, 'open': '09:00', 'close': '18:00'},
+  };
+
+  bool _initializedWithData = false;
+
+  Color get _primaryColor =>
+      widget.isPink ? const Color(0xFFEC4899) : const Color(0xFF2563EB);
+
+  Color get _iconBgColor =>
+      widget.isPink ? const Color(0xFFFCE7F3) : const Color(0xFFDBEAFE);
+
   @override
   void initState() {
     super.initState();
+    _initControllers();
     final business = context.read<BusinessController>().businessModel;
-    _initializeControllers(business);
+    if (business != null) {
+      _populateControllers(business);
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctrl = context.read<BusinessController>();
+      if (ctrl.businessModel != null) {
+        _populateControllers(ctrl.businessModel);
+      } else {
+        ctrl.getBusinessProfile().then((_) {
+          if (mounted && ctrl.businessModel != null) {
+            setState(() {
+              _populateControllers(ctrl.businessModel);
+            });
+          }
+        });
+      }
+    });
   }
 
-  void _initializeControllers(BusinessModel? business) {
-    // Business Details
-    _businessNameController = TextEditingController(text: business?.businessName ?? '');
-    _descriptionController = TextEditingController(text: ''); // Add if you have description field
-    
-    // Contact Information
-    _phoneController = TextEditingController(text: business?.businessContact?.phone ?? '');
-    _emailController = TextEditingController(text: business?.businessContact?.email ?? '');
-    _websiteController = TextEditingController(text: business?.businessContact?.website ?? '');
-    
-    // Address
-    _streetController = TextEditingController(text: business?.address?.street ?? '');
-    _cityController = TextEditingController(text: business?.address?.city ?? '');
-    _stateController = TextEditingController(text: business?.address?.state ?? '');
-    _zipCodeController = TextEditingController(text: business?.address?.zipCode ?? '');
-    _countryController = TextEditingController(text: business?.address?.country ?? 'India');
+  void _initControllers() {
+    _businessNameController = TextEditingController();
+    _foundedDateController = TextEditingController();
+    _descriptionController = TextEditingController();
+
+    _phoneController = TextEditingController();
+    _emailController = TextEditingController();
+    _websiteController = TextEditingController();
+
+    _streetController = TextEditingController();
+    _cityController = TextEditingController();
+    _stateController = TextEditingController();
+    _zipCodeController = TextEditingController();
+    _countryController = TextEditingController(text: 'India');
+
+    _facebookController = TextEditingController();
+    _instagramController = TextEditingController();
+    _twitterController = TextEditingController();
+    _linkedinController = TextEditingController();
+  }
+
+  void _populateControllers(BusinessModel? business) {
+    if (business == null) return;
+    _businessNameController.text = business.businessName ?? '';
+    _phoneController.text = business.businessContact?.phone ?? '';
+    _emailController.text = business.businessContact?.email ?? '';
+    _websiteController.text = business.businessContact?.website ?? '';
+
+    _streetController.text = business.address?.street ?? '';
+    _cityController.text = business.address?.city ?? '';
+    _stateController.text = business.address?.state ?? '';
+    _zipCodeController.text = business.address?.zipCode ?? '';
+    _countryController.text = business.address?.country ?? 'India';
+
+    if (business.socialMedia != null) {
+      _facebookController.text = business.socialMedia?.facebook ?? '';
+      _instagramController.text = business.socialMedia?.instagram ?? '';
+      _twitterController.text = business.socialMedia?.twitter ?? '';
+      _linkedinController.text = business.socialMedia?.linkedin ?? '';
+    }
+
+    if (business.businessHours != null) {
+      final hours = business.businessHours!;
+      void populateDay(String dayKey, DayHours? dayHours) {
+        if (dayHours != null) {
+          _workingHours[dayKey] = {
+            'closed': dayHours.closed ?? false,
+            'open': dayHours.openTime ?? '09:00',
+            'close': dayHours.closeTime ?? '18:00',
+          };
+        }
+      }
+
+      populateDay('monday', hours.monday);
+      populateDay('tuesday', hours.tuesday);
+      populateDay('wednesday', hours.wednesday);
+      populateDay('thursday', hours.thursday);
+      populateDay('friday', hours.friday);
+      populateDay('saturday', hours.saturday);
+      populateDay('sunday', hours.sunday);
+    }
+
+    _initializedWithData = true;
   }
 
   @override
   void dispose() {
     _businessNameController.dispose();
+    _foundedDateController.dispose();
     _descriptionController.dispose();
     _phoneController.dispose();
     _emailController.dispose();
@@ -66,13 +158,22 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
     _stateController.dispose();
     _zipCodeController.dispose();
     _countryController.dispose();
+    _facebookController.dispose();
+    _instagramController.dispose();
+    _twitterController.dispose();
+    _linkedinController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final businessController = context.watch<BusinessController>();
-    
+
+    if (businessController.businessModel != null &&
+        (!_initializedWithData || _businessNameController.text.isEmpty)) {
+      _populateControllers(businessController.businessModel);
+    }
+
     return Scaffold(
       backgroundColor: Colors.white,
       body: Center(
@@ -83,8 +184,8 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
             borderRadius: BorderRadius.circular(16),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.2),
-                blurRadius: 10,
+                color: Colors.black.withValues(alpha: 0.15),
+                blurRadius: 12,
                 offset: const Offset(0, 5),
               ),
             ],
@@ -94,21 +195,36 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
             children: [
               _buildHeader(),
               Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      children: [
-                        _buildBusinessDetailsSection(),
-                        const SizedBox(height: 16),
-                        _buildContactSection(),
-                        const SizedBox(height: 16),
-                        _buildAddressSection(),
-                      ],
-                    ),
-                  ),
-                ),
+                child: businessController.isLoading &&
+                        businessController.businessModel == null
+                    ? const Center(child: CircularProgressIndicator())
+                    : SingleChildScrollView(
+                        padding: const EdgeInsets.all(16),
+                        child: Form(
+                          key: _formKey,
+                          child: Column(
+                            children: [
+                              if (widget.isPink) ...[
+                                _buildBannerSection(),
+                                const SizedBox(height: 16),
+                                _buildProfilePhotoSection(),
+                                const SizedBox(height: 16),
+                              ],
+                              _buildBusinessDetailsSection(),
+                              const SizedBox(height: 16),
+                              _buildContactSection(),
+                              const SizedBox(height: 16),
+                              _buildAddressSection(),
+                              if (widget.isPink) ...[
+                                const SizedBox(height: 16),
+                                _buildWorkingHoursSection(),
+                                const SizedBox(height: 16),
+                                _buildSocialMediaSection(),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
               ),
               _buildButtons(businessController),
             ],
@@ -118,6 +234,7 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
     );
   }
 
+  // ── 1. HEADER ──────────────────────────────────────────────
   Widget _buildHeader() {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -130,29 +247,33 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF752FED), Color(0xFF9125BF)],
-              ),
+              color: _iconBgColor,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const Icon(Icons.business, size: 20, color: Colors.white),
+            child: Icon(
+              widget.isPink ? Icons.storefront : Icons.business,
+              size: 20,
+              color: _primaryColor,
+            ),
           ),
           const SizedBox(width: 12),
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Business Information',
-                  style: TextStyle(
+                  widget.isPink ? 'Business Settings' : 'Business Information',
+                  style: const TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
                     color: Color(0xFF1F2937),
                   ),
                 ),
                 Text(
-                  'Update your salon details',
-                  style: TextStyle(
+                  widget.isPink
+                      ? 'View and edit business details'
+                      : 'Update your salon details',
+                  style: const TextStyle(
                     fontSize: 12,
                     color: Color(0xFF6B7280),
                   ),
@@ -175,217 +296,144 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
     );
   }
 
-  Widget _buildBusinessDetailsSection() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.shade100,
-            blurRadius: 4,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+  // ── 2. BANNER IMAGE SECTION ──────────────────────────────────
+  Widget _buildBannerSection() {
+    return _buildCardWrapper(
+      title: 'Banner Image',
+      titleIcon: Icons.image_outlined,
+      titleIconColor: _primaryColor,
+      child: Row(
         children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF752FED), Color(0xFF9125BF)],
-                  ),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(Icons.store, size: 16, color: Colors.white),
-              ),
-              const SizedBox(width: 12),
-              const Text(
-                'Business Details',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF1F2937),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          TextFormField(
-            controller: _businessNameController,
-            decoration: InputDecoration(
-              labelText: 'Business Name',
-              labelStyle: const TextStyle(fontSize: 14, color: Color(0xFF6B7280)),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: Colors.grey.shade300),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: Colors.grey.shade300),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: Color(0xFF752FED), width: 2),
-              ),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              prefixIcon: const Icon(Icons.business_outlined, size: 20, color: Color(0xFF752FED)),
+          Container(
+            width: 100,
+            height: 60,
+            decoration: BoxDecoration(
+              color: Colors.grey.shade200,
+              borderRadius: BorderRadius.circular(8),
             ),
-            style: const TextStyle(fontSize: 14),
-            validator: (value) {
-              if (value == null || value.isEmpty) {
-                return 'Please enter business name';
-              }
-              return null;
-            },
-          ),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: _descriptionController,
-            decoration: InputDecoration(
-              labelText: 'Description (Optional)',
-              labelStyle: const TextStyle(fontSize: 14, color: Color(0xFF6B7280)),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: Colors.grey.shade300),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: Colors.grey.shade300),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: Color(0xFF752FED), width: 2),
-              ),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              prefixIcon: const Icon(Icons.description_outlined, size: 20, color: Color(0xFF752FED)),
-              alignLabelWithHint: true,
+            child: const Center(
+              child: Icon(Icons.image, color: Colors.grey),
             ),
-            maxLines: 3,
-            style: const TextStyle(fontSize: 14),
+          ),
+          const SizedBox(width: 16),
+          ElevatedButton.icon(
+            onPressed: () {},
+            icon: const Icon(Icons.upload_file, size: 16),
+            label: const Text('Choose Banner', style: TextStyle(fontSize: 12)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _iconBgColor,
+              foregroundColor: _primaryColor,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildContactSection() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.shade100,
-            blurRadius: 4,
-            offset: const Offset(0, 2),
+  // ── 3. PROFILE PHOTO SECTION ────────────────────────────────
+  Widget _buildProfilePhotoSection() {
+    return _buildCardWrapper(
+      title: 'Business Profile Photo',
+      titleIcon: Icons.account_box_outlined,
+      titleIconColor: _primaryColor,
+      child: Row(
+        children: [
+          Container(
+            width: 60,
+            height: 60,
+            decoration: BoxDecoration(
+              color: Colors.grey.shade200,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: const Center(
+              child: Icon(Icons.store, color: Colors.grey),
+            ),
+          ),
+          const SizedBox(width: 16),
+          ElevatedButton.icon(
+            onPressed: () {},
+            icon: const Icon(Icons.upload_file, size: 16),
+            label: const Text('Choose Image', style: TextStyle(fontSize: 12)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _iconBgColor,
+              foregroundColor: _primaryColor,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
           ),
         ],
       ),
+    );
+  }
+
+  // ── 4. BUSINESS DETAILS ─────────────────────────────────────
+  Widget _buildBusinessDetailsSection() {
+    return _buildCardWrapper(
+      title: 'Business Details',
+      titleIcon: Icons.business_outlined,
+      titleIconColor: _primaryColor,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildInput(_businessNameController, 'Business Name', 'yadav ji'),
+          const SizedBox(height: 12),
+          _buildInput(
+            _foundedDateController,
+            'Founded Date',
+            'dd-mm-yyyy',
+            suffixIcon: Icons.calendar_today_outlined,
+          ),
+          const SizedBox(height: 12),
+          _buildInput(
+            _descriptionController,
+            'Description',
+            'Describe your business...',
+            maxLines: 3,
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ── 5. CONTACT INFORMATION ──────────────────────────────────
+  Widget _buildContactSection() {
+    return _buildCardWrapper(
+      title: 'Contact Information',
+      titleIcon: Icons.phone_outlined,
+      titleIconColor: _primaryColor,
+      child: Column(
         children: [
           Row(
             children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF752FED), Color(0xFF9125BF)],
-                  ),
-                  borderRadius: BorderRadius.circular(10),
+              Expanded(
+                child: _buildInput(
+                  _phoneController,
+                  'Business Phone',
+                  '85697456316',
+                  keyboardType: TextInputType.phone,
                 ),
-                child: const Icon(Icons.contact_phone, size: 16, color: Colors.white),
               ),
               const SizedBox(width: 12),
-              const Text(
-                'Contact Information',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF1F2937),
+              Expanded(
+                child: _buildInput(
+                  _emailController,
+                  'Business Email',
+                  'arpityadav3426@gmail.com',
+                  keyboardType: TextInputType.emailAddress,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 20),
-          TextFormField(
-            controller: _phoneController,
-            decoration: InputDecoration(
-              labelText: 'Business Phone',
-              labelStyle: const TextStyle(fontSize: 14, color: Color(0xFF6B7280)),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: Colors.grey.shade300),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: Colors.grey.shade300),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: Color(0xFF752FED), width: 2),
-              ),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              prefixIcon: const Icon(Icons.phone_outlined, size: 20, color: Color(0xFF752FED)),
-            ),
-            style: const TextStyle(fontSize: 14),
-            keyboardType: TextInputType.phone,
-          ),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: _emailController,
-            decoration: InputDecoration(
-              labelText: 'Business Email',
-              labelStyle: const TextStyle(fontSize: 14, color: Color(0xFF6B7280)),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: Colors.grey.shade300),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: Colors.grey.shade300),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: Color(0xFF752FED), width: 2),
-              ),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              prefixIcon: const Icon(Icons.email_outlined, size: 20, color: Color(0xFF752FED)),
-            ),
-            style: const TextStyle(fontSize: 14),
-            keyboardType: TextInputType.emailAddress,
-          ),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: _websiteController,
-            decoration: InputDecoration(
-              labelText: 'Website (Optional)',
-              labelStyle: const TextStyle(fontSize: 14, color: Color(0xFF6B7280)),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: Colors.grey.shade300),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: Colors.grey.shade300),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: Color(0xFF752FED), width: 2),
-              ),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              prefixIcon: const Icon(Icons.language_outlined, size: 20, color: Color(0xFF752FED)),
-            ),
-            style: const TextStyle(fontSize: 14),
+          const SizedBox(height: 12),
+          _buildInput(
+            _websiteController,
+            'Website',
+            'https://www.yourbusiness.com',
             keyboardType: TextInputType.url,
           ),
         ],
@@ -393,8 +441,213 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
     );
   }
 
+  // ── 6. ADDRESS SECTION ──────────────────────────────────────
   Widget _buildAddressSection() {
+    return _buildCardWrapper(
+      title: 'Address',
+      titleIcon: Icons.location_on_outlined,
+      titleIconColor: _primaryColor,
+      child: Column(
+        children: [
+          _buildInput(_streetController, 'Street Address', 'Amroha'),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(child: _buildInput(_cityController, 'City', 'Amroha')),
+              const SizedBox(width: 8),
+              Expanded(child: _buildInput(_stateController, 'State', 'UP')),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _buildInput(
+                  _zipCodeController,
+                  'ZIP Code',
+                  '244221',
+                  keyboardType: TextInputType.number,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ── 7. WORKING HOURS SECTION ────────────────────────────────
+  Widget _buildWorkingHoursSection() {
+    const days = [
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday',
+    ];
+
+    return _buildCardWrapper(
+      title: 'Working Hours',
+      titleIcon: Icons.access_time,
+      titleIconColor: const Color(0xFF16A34A),
+      child: Column(
+        children: days.map((day) {
+          final key = day.toLowerCase();
+          final data = _workingHours[key] ?? {'closed': false, 'open': '09:00', 'close': '18:00'};
+          final bool isClosed = data['closed'] == true;
+
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 80,
+                  child: Text(
+                    day,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: Color(0xFF374151),
+                    ),
+                  ),
+                ),
+                Checkbox(
+                  value: isClosed,
+                  onChanged: (val) {
+                    setState(() {
+                      data['closed'] = val ?? false;
+                    });
+                  },
+                  activeColor: _primaryColor,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                const Text(
+                  'Closed',
+                  style: TextStyle(fontSize: 12, color: Color(0xFF6B7280)),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Opacity(
+                    opacity: isClosed ? 0.4 : 1.0,
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                            decoration: BoxDecoration(
+                              border: Border.all(color: Colors.grey.shade300),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  data['open'] ?? '09:00',
+                                  style: const TextStyle(fontSize: 12),
+                                ),
+                                const Icon(Icons.unfold_more, size: 14, color: Colors.grey),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 4),
+                          child: Text('to', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                        ),
+                        Expanded(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                            decoration: BoxDecoration(
+                              border: Border.all(color: Colors.grey.shade300),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  data['close'] ?? '18:00',
+                                  style: const TextStyle(fontSize: 12),
+                                ),
+                                const Icon(Icons.unfold_more, size: 14, color: Colors.grey),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  // ── 8. SOCIAL MEDIA SECTION ─────────────────────────────────
+  Widget _buildSocialMediaSection() {
+    return _buildCardWrapper(
+      title: 'Social Media',
+      titleIcon: Icons.public,
+      titleIconColor: _primaryColor,
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: _buildInput(
+                  _facebookController,
+                  'Facebook',
+                  'Facebook URL',
+                  keyboardType: TextInputType.url,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _buildInput(
+                  _instagramController,
+                  'Instagram',
+                  'Instagram URL',
+                  keyboardType: TextInputType.url,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: _buildInput(
+                  _twitterController,
+                  'Twitter',
+                  'Twitter URL',
+                  keyboardType: TextInputType.url,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _buildInput(
+                  _linkedinController,
+                  'LinkedIn',
+                  'LinkedIn URL',
+                  keyboardType: TextInputType.url,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ── HELPER WIDGETS ──────────────────────────────────────────
+  Widget _buildCardWrapper({
+    required String title,
+    required IconData titleIcon,
+    required Color titleIconColor,
+    required Widget child,
+  }) {
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -413,162 +666,77 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
         children: [
           Row(
             children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF752FED), Color(0xFF9125BF)],
-                  ),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(Icons.location_on, size: 16, color: Colors.white),
-              ),
-              const SizedBox(width: 12),
-              const Text(
-                'Address',
-                style: TextStyle(
-                  fontSize: 16,
+              Icon(titleIcon, size: 18, color: titleIconColor),
+              const SizedBox(width: 8),
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 15,
                   fontWeight: FontWeight.bold,
                   color: Color(0xFF1F2937),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 20),
-          TextFormField(
-            controller: _streetController,
-            decoration: InputDecoration(
-              labelText: 'Street Address',
-              labelStyle: const TextStyle(fontSize: 14, color: Color(0xFF6B7280)),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: Colors.grey.shade300),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: Colors.grey.shade300),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: Color(0xFF752FED), width: 2),
-              ),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              prefixIcon: const Icon(Icons.home_outlined, size: 20, color: Color(0xFF752FED)),
-            ),
-            style: const TextStyle(fontSize: 14),
-          ),
           const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: TextFormField(
-                  controller: _cityController,
-                  decoration: InputDecoration(
-                    labelText: 'City',
-                    labelStyle: const TextStyle(fontSize: 14, color: Color(0xFF6B7280)),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: Colors.grey.shade300),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: Colors.grey.shade300),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: Color(0xFF752FED), width: 2),
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                    prefixIcon: const Icon(Icons.location_city_outlined, size: 20, color: Color(0xFF752FED)),
-                  ),
-                  style: const TextStyle(fontSize: 14),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: TextFormField(
-                  controller: _stateController,
-                  decoration: InputDecoration(
-                    labelText: 'State',
-                    labelStyle: const TextStyle(fontSize: 14, color: Color(0xFF6B7280)),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: Colors.grey.shade300),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: Colors.grey.shade300),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: Color(0xFF752FED), width: 2),
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                  ),
-                  style: const TextStyle(fontSize: 14),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: TextFormField(
-                  controller: _zipCodeController,
-                  decoration: InputDecoration(
-                    labelText: 'ZIP Code',
-                    labelStyle: const TextStyle(fontSize: 14, color: Color(0xFF6B7280)),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: Colors.grey.shade300),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: Colors.grey.shade300),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: Color(0xFF752FED), width: 2),
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                    prefixIcon: const Icon(Icons.local_post_office_outlined, size: 20, color: Color(0xFF752FED)),
-                  ),
-                  style: const TextStyle(fontSize: 14),
-                  keyboardType: TextInputType.number,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: TextFormField(
-                  controller: _countryController,
-                  decoration: InputDecoration(
-                    labelText: 'Country',
-                    labelStyle: const TextStyle(fontSize: 14, color: Color(0xFF6B7280)),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: Colors.grey.shade300),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: Colors.grey.shade300),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: Color(0xFF752FED), width: 2),
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                  ),
-                  style: const TextStyle(fontSize: 14),
-                ),
-              ),
-            ],
-          ),
+          child,
         ],
       ),
     );
   }
 
+  Widget _buildInput(
+    TextEditingController controller,
+    String labelText,
+    String hintText, {
+    IconData? suffixIcon,
+    int maxLines = 1,
+    TextInputType keyboardType = TextInputType.text,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          labelText,
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: Color(0xFF374151),
+          ),
+        ),
+        const SizedBox(height: 6),
+        TextFormField(
+          controller: controller,
+          maxLines: maxLines,
+          keyboardType: keyboardType,
+          style: const TextStyle(fontSize: 13),
+          decoration: InputDecoration(
+            hintText: hintText,
+            hintStyle: TextStyle(fontSize: 13, color: Colors.grey.shade400),
+            suffixIcon: suffixIcon != null
+                ? Icon(suffixIcon, size: 18, color: Colors.grey)
+                : null,
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: BorderSide(color: Colors.grey.shade300),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: BorderSide(color: Colors.grey.shade300),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: BorderSide(color: _primaryColor, width: 1.5),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ── FOOTER BUTTONS ─────────────────────────────────────────
   Widget _buildButtons(BusinessController controller) {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -585,18 +753,22 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
-                side: BorderSide(color: Colors.grey.shade400),
+                side: BorderSide(color: Colors.grey.shade300),
                 foregroundColor: const Color(0xFF6B7280),
               ),
-              child: const Text('Cancel', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+              child: Text(
+                widget.isPink ? 'Close' : 'Cancel',
+                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+              ),
             ),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: ElevatedButton(
-              onPressed: controller.isSaving ? null : () => _saveBusinessInfo(controller),
+              onPressed:
+                  controller.isSaving ? null : () => _saveBusinessInfo(controller),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF752FED),
+                backgroundColor: _primaryColor,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 shape: RoundedRectangleBorder(
@@ -617,9 +789,15 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
                   : const Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.save, size: 18),
-                        SizedBox(width: 8),
-                        Text('Save Changes', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                        Icon(Icons.check, size: 18),
+                        SizedBox(width: 6),
+                        Text(
+                          'Save Changes',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ],
                     ),
             ),
@@ -631,38 +809,63 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
 
   Future<void> _saveBusinessInfo(BusinessController controller) async {
     if (_formKey.currentState!.validate()) {
+      DayHours makeDayHours(String dayKey) {
+        final d = _workingHours[dayKey] ??
+            {'closed': false, 'open': '09:00', 'close': '18:00'};
+        return DayHours(
+          closed: d['closed'] == true,
+          openTime: d['open'] ?? '09:00',
+          closeTime: d['close'] ?? '18:00',
+        );
+      }
+
       final updatedBusiness = BusinessModel(
         id: controller.businessModel?.id,
-        businessName: _businessNameController.text,
+        businessName: _businessNameController.text.trim(),
         businessContact: BusinessContact(
-          phone: _phoneController.text,
-          email: _emailController.text,
-          website: _websiteController.text,
+          phone: _phoneController.text.trim(),
+          email: _emailController.text.trim(),
+          website: _websiteController.text.trim(),
         ),
         address: Address(
-          street: _streetController.text,
-          city: _cityController.text,
-          state: _stateController.text,
-          zipCode: _zipCodeController.text,
-          country: _countryController.text,
+          street: _streetController.text.trim(),
+          city: _cityController.text.trim(),
+          state: _stateController.text.trim(),
+          zipCode: _zipCodeController.text.trim(),
+          country: _countryController.text.trim(),
+        ),
+        businessHours: BusinessHours(
+          monday: makeDayHours('monday'),
+          tuesday: makeDayHours('tuesday'),
+          wednesday: makeDayHours('wednesday'),
+          thursday: makeDayHours('thursday'),
+          friday: makeDayHours('friday'),
+          saturday: makeDayHours('saturday'),
+          sunday: makeDayHours('sunday'),
+        ),
+        socialMedia: SocialMedia(
+          facebook: _facebookController.text.trim(),
+          instagram: _instagramController.text.trim(),
+          twitter: _twitterController.text.trim(),
+          linkedin: _linkedinController.text.trim(),
         ),
         owner: controller.businessModel?.owner,
-        businessHours: controller.businessModel?.businessHours,
-        socialMedia: controller.businessModel?.socialMedia,
         isActive: controller.businessModel?.isActive,
         createdAt: controller.businessModel?.createdAt,
         updatedAt: DateTime.now().toIso8601String(),
       );
 
       final success = await controller.updateBusinessProfile(updatedBusiness);
-      
+
       if (success && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: const Text('Business info updated successfully'),
-            backgroundColor: Colors.green.shade600,
+            content: const Text('Business settings updated successfully'),
+            backgroundColor: const Color(0xFF16A34A),
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
           ),
         );
         Navigator.pop(context);
@@ -672,7 +875,9 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
             content: Text(controller.errorMessage ?? 'Failed to update'),
             backgroundColor: Colors.red.shade600,
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
           ),
         );
       }

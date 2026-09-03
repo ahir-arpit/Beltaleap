@@ -3,6 +3,12 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:salon_app/controller/client_infocontroller.dart';
 import 'package:salon_app/model/client_model.dart';
+import 'package:salon_app/view/add_client.dart';
+import 'package:salon_app/view/booking_view.dart';
+import 'package:salon_app/view/client_billings_screen.dart';
+import 'package:salon_app/view/create_invoice.dart';
+import 'package:salon_app/view/schedule_booking_view.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 
 class ClientInfoScreen extends StatefulWidget {
@@ -30,6 +36,28 @@ class _ClientInfoScreenState extends State<ClientInfoScreen> {
   void dispose() {
     _controller.dispose();
     super.dispose();
+  }
+
+  Future<void> _makeCall(String phone) async {
+    if (phone.trim().isEmpty) return;
+    final uri = Uri.parse('tel:${phone.trim()}');
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri);
+    }
+  }
+
+  Future<void> _sendMessage(String phone) async {
+    if (phone.trim().isEmpty) return;
+    final cleanPhone = phone.replaceAll(RegExp(r'\D'), '');
+    final waUri = Uri.parse('https://wa.me/$cleanPhone');
+    if (await canLaunchUrl(waUri)) {
+      await launchUrl(waUri, mode: LaunchMode.externalApplication);
+    } else {
+      final smsUri = Uri.parse('sms:${phone.trim()}');
+      if (await canLaunchUrl(smsUri)) {
+        await launchUrl(smsUri);
+      }
+    }
   }
 
   @override
@@ -78,7 +106,7 @@ class _ClientInfoScreenState extends State<ClientInfoScreen> {
     final client = ctrl.client!;
     return Column(
       children: [
-        _buildHeader(client),
+        _buildHeader(client, ctrl),
         Expanded(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(12),
@@ -96,13 +124,13 @@ class _ClientInfoScreenState extends State<ClientInfoScreen> {
             ),
           ),
         ),
-        _buildBottomButtons(),
+        _buildBottomButtons(ctrl),
       ],
     );
   }
 
   // ── Header ────────────────────────────────────────────────
-  Widget _buildHeader(ClientModel client) {
+  Widget _buildHeader(ClientModel client, ClientInfoController ctrl) {
     return Container(
       color: const Color(0xFF9B3FD4),
       child: SafeArea(
@@ -129,8 +157,16 @@ class _ClientInfoScreenState extends State<ClientInfoScreen> {
                     ),
                   ),
                   GestureDetector(
-                    onTap: () {
-                      // TODO: navigate to edit client
+                    onTap: () async {
+                      final updated = await Navigator.push<bool>(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => AddClientScreen(client: client),
+                        ),
+                      );
+                      if (updated == true && mounted) {
+                        _controller.loadClient(widget.clientId);
+                      }
                     },
                     child: const Icon(Icons.edit_outlined,
                         color: Colors.white),
@@ -139,7 +175,7 @@ class _ClientInfoScreenState extends State<ClientInfoScreen> {
               ),
               const SizedBox(height: 16),
 
-              // Avatar + Name + Badge + Phone
+              // Avatar + Name + Badge + Phone + Email
               Row(
                 children: [
                   CircleAvatar(
@@ -155,47 +191,65 @@ class _ClientInfoScreenState extends State<ClientInfoScreen> {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Text(
-                            client.name,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: Colors.pink.shade400,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Text(
-                              client.displayStatus,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                client.name.isEmpty ? 'Client' : client.name,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                                overflow: TextOverflow.ellipsis,
                               ),
+                            ),
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: client.statusColor,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                client.displayStatus,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (client.phone.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            client.phone,
+                            style: TextStyle(
+                              color: Colors.white.withOpacity(0.85),
+                              fontSize: 13,
                             ),
                           ),
                         ],
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        client.phone,
-                        style: TextStyle(
-                          color: Colors.white.withOpacity(0.8),
-                          fontSize: 13,
-                        ),
-                      ),
-                    ],
+                        if (client.email.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            client.email,
+                            style: TextStyle(
+                              color: Colors.white.withOpacity(0.85),
+                              fontSize: 12,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -206,9 +260,7 @@ class _ClientInfoScreenState extends State<ClientInfoScreen> {
                 children: [
                   Expanded(
                     child: OutlinedButton.icon(
-                      onPressed: () {
-                        // TODO: launch phone
-                      },
+                      onPressed: () => _makeCall(client.phone),
                       icon: const Icon(Icons.phone_outlined,
                           size: 16, color: Colors.white),
                       label: const Text('Call',
@@ -225,9 +277,7 @@ class _ClientInfoScreenState extends State<ClientInfoScreen> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: OutlinedButton.icon(
-                      onPressed: () {
-                        // TODO: launch WhatsApp/SMS
-                      },
+                      onPressed: () => _sendMessage(client.phone),
                       icon: const Icon(Icons.message_outlined,
                           size: 16, color: Colors.white),
                       label: const Text('Message',
@@ -251,7 +301,7 @@ class _ClientInfoScreenState extends State<ClientInfoScreen> {
                   _statItem('${client.totalVisits}', 'Visits'),
                   _divider(),
                   _statItem(
-                      '₹${client.totalSpent.toStringAsFixed(0)}', 'Spent'),
+                      '₹${ctrl.totalSpent.toStringAsFixed(0)}', 'Spent'),
                   _divider(),
                   _statItem('${client.referrals}', 'Referrals'),
                 ],
@@ -305,7 +355,12 @@ class _ClientInfoScreenState extends State<ClientInfoScreen> {
               ),
               GestureDetector(
                 onTap: () {
-                  // TODO: book appointment
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const BookingView(initialSelectedIndex: 0),
+                    ),
+                  );
                 },
                 child: const Text('+ Book',
                     style: TextStyle(
@@ -327,8 +382,30 @@ class _ClientInfoScreenState extends State<ClientInfoScreen> {
               child: Text('No appointments yet',
                   style: TextStyle(color: Colors.grey, fontSize: 12)),
             )
-          else
+          else ...[
             ...ctrl.appointments.map((appt) => _appointmentItem(appt)),
+            const SizedBox(height: 12),
+            Center(
+              child: GestureDetector(
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const BookingView(initialSelectedIndex: 0),
+                    ),
+                  );
+                },
+                child: Text(
+                  'View All Appointments (${ctrl.appointments.length}) >',
+                  style: const TextStyle(
+                    color: Colors.purple,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -336,23 +413,52 @@ class _ClientInfoScreenState extends State<ClientInfoScreen> {
 
   Widget _appointmentItem(Map<String, dynamic> appt) {
     // Safely read fields from raw JSON
-    final serviceName = appt['serviceName']
-            ?? appt['service']?['name']
-            ?? appt['title']
-            ?? 'Service';
+    String serviceName = 'Service';
+    if (appt['serviceName'] != null && appt['serviceName'].toString().isNotEmpty) {
+      serviceName = appt['serviceName'].toString();
+    } else if (appt['service'] is Map && appt['service']['name'] != null) {
+      serviceName = appt['service']['name'].toString();
+    } else if (appt['service'] is String && appt['service'].toString().isNotEmpty) {
+      serviceName = appt['service'].toString();
+    } else if (appt['services'] is List && appt['services'].isNotEmpty) {
+      final s = appt['services'][0];
+      if (s is Map && s['name'] != null) {
+        serviceName = s['name'].toString();
+      } else if (s is String) {
+        serviceName = s;
+      }
+    } else if (appt['serviceId'] is Map && appt['serviceId']['name'] != null) {
+      serviceName = appt['serviceId']['name'].toString();
+    } else if (appt['title'] != null && appt['title'].toString().isNotEmpty) {
+      serviceName = appt['title'].toString();
+    }
 
-    final status = appt['status'] ?? 'Upcoming';
+    String rawStatus = appt['status']?.toString() ?? 'Upcoming';
+    String status = rawStatus;
+    if (rawStatus.toLowerCase() == 'scheduled' || rawStatus.toLowerCase() == 'upcoming') {
+      status = 'Upcoming';
+    } else if (rawStatus.isNotEmpty) {
+      status = rawStatus[0].toUpperCase() + rawStatus.substring(1);
+    }
 
     String dateLabel = '';
-    if (appt['date'] != null) {
-      final dt = DateTime.tryParse(appt['date'].toString());
+    final rawDate = appt['date'] ?? appt['bookingDate'] ?? appt['createdAt'];
+    if (rawDate != null) {
+      final dt = DateTime.tryParse(rawDate.toString());
       if (dt != null) {
         const months = [
           '', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
           'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
         ];
-        dateLabel = '${months[dt.month]} ${dt.day}, ${dt.year}';
+        final yearStr = dt.year.toString();
+        final yearShort = yearStr.length >= 4 ? yearStr.substring(2) : yearStr;
+        dateLabel = '${months[dt.month]} ${dt.day}, $yearShort';
       }
+    }
+
+    final timeLabel = (appt['time'] ?? appt['startTime'] ?? appt['slot'])?.toString() ?? '';
+    if (timeLabel.isNotEmpty) {
+      dateLabel = dateLabel.isNotEmpty ? '$dateLabel • $timeLabel' : timeLabel;
     }
 
     return Container(
@@ -380,17 +486,24 @@ class _ClientInfoScreenState extends State<ClientInfoScreen> {
           ),
           Container(
             padding: const EdgeInsets.symmetric(
-                horizontal: 8, vertical: 3),
+                horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
-              color: Colors.purple,
-              borderRadius: BorderRadius.circular(8),
+              color: const Color(0xFFA855F7), // Purple pill matching web
+              borderRadius: BorderRadius.circular(12),
             ),
-            child: Text(
-              status,
-              style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  status,
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(width: 4),
+                const Icon(Icons.sync, size: 11, color: Colors.white),
+              ],
             ),
           ),
         ],
@@ -417,8 +530,16 @@ class _ClientInfoScreenState extends State<ClientInfoScreen> {
                 ],
               ),
               GestureDetector(
-                onTap: () {
-                  // TODO: create bill
+                onTap: () async {
+                  await Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => CreateInvoiceView(client: ctrl.client),
+                    ),
+                  );
+                  if (context.mounted) {
+                    ctrl.loadInvoices(widget.clientId);
+                  }
                 },
                 child: const Text('+ Bill',
                     style: TextStyle(
@@ -440,34 +561,148 @@ class _ClientInfoScreenState extends State<ClientInfoScreen> {
               child: Text('No bills yet',
                   style: TextStyle(color: Colors.grey, fontSize: 12)),
             )
-          else
-            ...ctrl.invoices.map((inv) => _invoiceItem(inv)),
+          else ...[
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: ctrl.invoices.length > 3 ? 210 : double.infinity,
+              ),
+              child: SingleChildScrollView(
+                physics: ctrl.invoices.length > 3
+                    ? const BouncingScrollPhysics()
+                    : const NeverScrollableScrollPhysics(),
+                child: Column(
+                  children: ctrl.invoices.map((inv) => _invoiceItem(inv)).toList(),
+                ),
+              ),
+            ),
+            if (ctrl.invoices.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Center(
+                child: GestureDetector(
+                  onTap: () {
+                    if (ctrl.client != null) {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => ClientBillingsScreen(client: ctrl.client!),
+                        ),
+                      );
+                    }
+                  },
+                  child: Text(
+                    'View All Billings (${ctrl.invoices.length}) >',
+                    style: const TextStyle(
+                      color: Colors.green,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
         ],
       ),
     );
   }
 
   Widget _invoiceItem(Map<String, dynamic> inv) {
-    final name = inv['service'] ?? inv['title'] ?? 'Invoice';
-    final amount = inv['amount'] ?? inv['total'] ?? 0;
+    String invNum = inv['invoiceNumber']?.toString() ??
+        inv['invoice_number']?.toString() ??
+        (inv['_id'] != null ? '#${inv['_id'].toString().substring(0, 6)}' : '#INV');
+
+    if (!invNum.startsWith('#')) {
+      invNum = '#$invNum';
+    }
+
+    String dateStr = '';
+    final rawDate = inv['date'] ?? inv['createdAt'];
+    if (rawDate != null) {
+      final dt = DateTime.tryParse(rawDate.toString());
+      if (dt != null) {
+        const months = [
+          '', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+          'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+        ];
+        dateStr = '${months[dt.month]} ${dt.day}, ${dt.year}';
+      } else {
+        dateStr = rawDate.toString().split('T')[0];
+      }
+    }
+
+    final amount = inv['total'] ?? inv['totalAmount'] ?? inv['amount'] ?? 0;
+    final rawStatus = (inv['paymentStatus'] ?? inv['status'] ?? 'Pending').toString();
+    final isPaid = rawStatus.toLowerCase() == 'paid';
+    final status = isPaid ? 'Paid' : (rawStatus.isNotEmpty ? rawStatus[0].toUpperCase() + rawStatus.substring(1) : 'Pending');
+
     return Container(
       margin: const EdgeInsets.only(top: 8),
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: Colors.green.shade50,
+        color: const Color(0xFFF9FAFB),
         borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0xFFF3F4F6)),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(name,
-              style: const TextStyle(
-                  fontSize: 13, fontWeight: FontWeight.w600)),
-          Text('₹$amount',
-              style: const TextStyle(
-                  color: Colors.green,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                invNum,
+                style: const TextStyle(
+                  fontSize: 13,
                   fontWeight: FontWeight.bold,
-                  fontSize: 13)),
+                  color: Color(0xFF1F2937),
+                ),
+              ),
+              if (dateStr.isNotEmpty)
+                Text(
+                  dateStr,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: Colors.grey,
+                  ),
+                ),
+            ],
+          ),
+          Row(
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    '₹$amount',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                      color: Color(0xFF111827),
+                    ),
+                  ),
+                  Text(
+                    status,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: isPaid ? const Color(0xFF10B981) : Colors.orange,
+                    ),
+                  ),
+                ],
+              ),
+              if (isPaid) ...[
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.all(3),
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFE8F5E9),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.sync, size: 10, color: Color(0xFF10B981)),
+                ),
+              ],
+            ],
+          ),
         ],
       ),
     );
@@ -630,7 +865,7 @@ class _ClientInfoScreenState extends State<ClientInfoScreen> {
   }
 
   // ── Bottom buttons ────────────────────────────────────────
-  Widget _buildBottomButtons() {
+  Widget _buildBottomButtons(ClientInfoController ctrl) {
     return Container(
       color: const Color(0xFFB57BEE),
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -639,7 +874,14 @@ class _ClientInfoScreenState extends State<ClientInfoScreen> {
           Expanded(
             child: ElevatedButton.icon(
               onPressed: () {
-                // TODO: navigate to book appointment
+                if (ctrl.client != null) {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => ScheduleBookingView(client: ctrl.client),
+                    ),
+                  );
+                }
               },
               icon: const Icon(Icons.calendar_today, size: 18),
               label: const Text('Book',
@@ -657,7 +899,14 @@ class _ClientInfoScreenState extends State<ClientInfoScreen> {
           Expanded(
             child: ElevatedButton.icon(
               onPressed: () {
-                // TODO: navigate to create bill
+                if (ctrl.client != null) {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => CreateInvoiceView(client: ctrl.client),
+                    ),
+                  );
+                }
               },
               icon: const Icon(Icons.currency_rupee, size: 18),
               label: const Text('Bill',

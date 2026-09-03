@@ -10,6 +10,8 @@ import 'package:salon_app/view/client_info.dart';
 import 'package:salon_app/view/promote_view.dart';
 import 'package:salon_app/view/service_screen.dart';
 import 'package:salon_app/view/setting_scrreen.dart';
+import 'package:salon_app/view/shop_screen.dart';
+import 'package:salon_app/controller/shop_controller.dart';
 import 'package:salon_app/widgets/bottom_navigation.dart';
 import 'package:salon_app/view/add_client.dart';
 import 'package:salon_app/view/home_view.dart'; // adjust path if HomeView lives elsewhere
@@ -86,7 +88,12 @@ class _ClientsViewState extends State<ClientsView> {
             case 4:
               Navigator.pushReplacement(
                 context,
-                MaterialPageRoute(builder: (_) => const ServicesProductScreen()),
+                MaterialPageRoute(
+                  builder: (_) => ChangeNotifierProvider(
+                    create: (_) => ShopController(),
+                    child: const ShopScreen(),
+                  ),
+                ),
               );
               break;
             case 5:
@@ -474,7 +481,7 @@ class _ClientCard extends StatelessWidget {
                           vertical: 2,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.blue.withOpacity(0.6),
+                          color: client.statusColor,
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Text(

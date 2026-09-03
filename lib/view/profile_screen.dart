@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:salon_app/controller/auth_controller.dart';
 import 'package:salon_app/controller/profile_controller.dart';
 import 'package:salon_app/view/portfolieo_item.dart';
 import 'package:salon_app/view/portfolieo_screeen.dart';
 
-import 'package:salon_app/view/profile_edit.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:salon_app/services/api_services.dart';
+import 'package:salon_app/view/edit_profile_screen.dart';
+
+import 'package:salon_app/view/profile_card_fixed.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -41,7 +46,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const SizedBox(height: 10),
               _buildContactCard(controller),
               const SizedBox(height: 10),
-              _buildPortfolioCard(),
+              _buildPortfolioCard(controller),
             ],
           ),
         ),
@@ -51,128 +56,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   // ─── Profile Header Card ───────────────────────────────────────────────────
   Widget _buildProfileCard(ProfileController controller) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: _gradientColors,
-        ),
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.15),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          // Avatar
-          Container(
-            width: 80,
-            height: 80,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: Colors.white.withOpacity(0.2),
-              border: Border.all(
-                color: Colors.white.withOpacity(0.3),
-                width: 2,
-              ),
-            ),
-            child: Center(
-              child: Text(
-                controller.profileModel?.name?.isNotEmpty == true
-                    ? controller.profileModel!.name![0].toUpperCase()
-                    : 'U',
-                style: const TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
+    final authUser = context.watch<AuthController>().user;
+    final p = controller.profileModel;
+    final map = {
+      'name': (p?.name != null && p!.name!.trim().isNotEmpty) ? p.name : (authUser?.name ?? 'No Name'),
+      'email': (p?.email != null && p!.email!.trim().isNotEmpty) ? p.email : (authUser?.email ?? 'No Email'),
+      'phone': (p?.phone != null && p!.phone!.trim().isNotEmpty) ? p.phone : (authUser?.phone ?? 'No Phone'),
+      'profileImage': p?.profileImage ?? authUser?.avatarUrl,
+      'bannerImage': p?.bannerImage,
+      'businessName': p?.businessName ?? 'Beauty Services',
+      'location': p?.location ?? 'Location',
+    };
 
-          // Name
-          Text(
-            controller.profileModel?.name ?? 'No Name',
-            style: const TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: Colors.white,
-            ),
+    return ProfileCardFixed(
+      apiBaseUrl: 'https://beautyleap.onrender.com',
+      profile: map,
+      onShare: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => const PortfolioQRScreen(),
           ),
-          const SizedBox(height: 4),
-
-          // Email & Phone
-          Text(
-            controller.profileModel?.email ?? 'No Email',
-            style: TextStyle(
-              fontSize: 13,
-              color: Colors.white.withOpacity(0.8),
-            ),
-          ),
-          Text(
-            controller.profileModel?.phone ?? 'No Phone',
-            style: TextStyle(
-              fontSize: 13,
-              color: Colors.white.withOpacity(0.8),
-            ),
-          ),
-          const SizedBox(height: 10),
-
-          // Tags
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              _buildTag('Beauty Services'),
-              const SizedBox(width: 8),
-              _buildTag('Location'),
-            ],
-          ),
-          const SizedBox(height: 12),
-
-          // Share & Edit buttons
-          Row(
-            children: [
-              // ✅ Share → navigates to PortfolioQRScreen
-              Expanded(
-                child: _buildActionButton(
-                  icon: Icons.share,
-                  label: 'Share',
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const PortfolioQRScreen(),
-                      ),
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(width: 10),
-              // ✅ Edit → navigates to ProfileView
-              Expanded(
-                child: _buildActionButton(
-                  icon: Icons.edit,
-                  label: 'Edit',
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => ProfileView()),
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+        );
+      },
+      onEdit: () => _openEditProfileScreen(controller),
     );
   }
 
@@ -384,7 +291,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   // ─── Portfolio Card ────────────────────────────────────────────────────────
-  Widget _buildPortfolioCard() {
+  Widget _buildPortfolioCard(ProfileController controller) {
+    final items = controller.portfolioItems;
+
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -393,6 +302,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         border: Border.all(color: const Color(0xFFEDE9FE), width: 1),
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -422,12 +332,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                 ],
               ),
-              // ✅ View All → navigates to PortfolioQRScreen
+              // ✅ View All → navigates to PortfolioScreen
               GestureDetector(
                 onTap: () {
                   Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (_) => PortfolioScreen()),
+                    MaterialPageRoute(builder: (_) => const PortfolioScreen()),
                   );
                 },
                 child: const Row(
@@ -451,69 +361,254 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ],
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 28),
-            child: Column(
-              children: [
-                Container(
-                  width: 64,
-                  height: 64,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFF3E8FF),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.image_outlined,
-                    color: Color(0xFFA855F7),
-                    size: 32,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  'No portfolio items yet',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF1F2937),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Start building your portfolio',
-                  style: TextStyle(fontSize: 11, color: Color(0xFF6B7280)),
-                ),
-                const SizedBox(height: 12),
-                ElevatedButton(
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => PortfolioScreen(),
+          const SizedBox(height: 12),
+
+          if (items.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 28),
+              child: Center(
+                child: Column(
+                  children: [
+                    Container(
+                      width: 64,
+                      height: 64,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFF3E8FF),
+                        shape: BoxShape.circle,
                       ),
-                    );
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFA855F7),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 10,
+                      child: const Icon(
+                        Icons.image_outlined,
+                        color: Color(0xFFA855F7),
+                        size: 32,
+                      ),
                     ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'No portfolio items yet',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF1F2937),
+                      ),
                     ),
-                    elevation: 0,
-                  ),
-                  child: const Text(
-                    'Add Portfolio Items',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                  ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Start building your portfolio',
+                      style: TextStyle(fontSize: 11, color: Color(0xFF6B7280)),
+                    ),
+                    const SizedBox(height: 12),
+                    ElevatedButton(
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const PortfolioScreen(),
+                          ),
+                        );
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFA855F7),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 10,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        elevation: 0,
+                      ),
+                      child: const Text(
+                        'Add Portfolio Items',
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
+            )
+          else ...[
+            const Text(
+              'BEFORE / AFTER',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF6B7280),
+                letterSpacing: 0.5,
+              ),
             ),
-          ),
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 140,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                itemCount: items.length,
+                itemBuilder: (context, idx) {
+                  final item = items[idx];
+                  final String? beforeUrl = item.beforeImage != null
+                      ? (item.beforeImage!.startsWith('http')
+                          ? item.beforeImage!
+                          : 'https://beautyleap.onrender.com${item.beforeImage!}')
+                      : null;
+                  final String? afterUrl = item.afterImage != null
+                      ? (item.afterImage!.startsWith('http')
+                          ? item.afterImage!
+                          : 'https://beautyleap.onrender.com${item.afterImage!}')
+                      : null;
+                  final String? singleUrl = item.singleImage != null
+                      ? (item.singleImage!.startsWith('http')
+                          ? item.singleImage!
+                          : 'https://beautyleap.onrender.com${item.singleImage!}')
+                      : null;
+
+                  return Container(
+                    width: 170,
+                    margin: const EdgeInsets.only(right: 10),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(10),
+                      color: const Color(0xFF9333EA),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Container(
+                            color: Colors.grey[200],
+                            child: item.type == 'before-after' && (beforeUrl != null || afterUrl != null)
+                                ? Row(
+                                    children: [
+                                      if (beforeUrl != null)
+                                        Expanded(
+                                          child: Stack(
+                                            fit: StackFit.expand,
+                                            children: [
+                                              Image.network(
+                                                beforeUrl,
+                                                fit: BoxFit.cover,
+                                                errorBuilder: (_, __, ___) => const Icon(Icons.image, color: Colors.grey),
+                                              ),
+                                              Positioned(
+                                                top: 4,
+                                                left: 4,
+                                                child: Container(
+                                                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                                                  color: Colors.blue.withOpacity(0.8),
+                                                  child: const Text('Before', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold)),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      if (afterUrl != null)
+                                        Expanded(
+                                          child: Stack(
+                                            fit: StackFit.expand,
+                                            children: [
+                                              Image.network(
+                                                afterUrl,
+                                                fit: BoxFit.cover,
+                                                errorBuilder: (_, __, ___) => const Icon(Icons.image, color: Colors.grey),
+                                              ),
+                                              Positioned(
+                                                top: 4,
+                                                right: 4,
+                                                child: Container(
+                                                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                                                  color: Colors.green.withOpacity(0.8),
+                                                  child: const Text('After', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold)),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                    ],
+                                  )
+                                : (singleUrl != null
+                                    ? Image.network(
+                                        singleUrl,
+                                        fit: BoxFit.cover,
+                                        width: double.infinity,
+                                        errorBuilder: (_, __, ___) => const Icon(Icons.image, color: Colors.grey),
+                                      )
+                                    : const Center(child: Icon(Icons.image, color: Colors.grey))),
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.all(8.0),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                item.title,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              Text(
+                                item.category,
+                                style: TextStyle(
+                                  color: Colors.white.withOpacity(0.8),
+                                  fontSize: 10,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
         ],
       ),
     );
+  }
+
+  // ─── Edit Profile Screen Navigation ───────────────────────────────────────
+  Future<void> _openEditProfileScreen(ProfileController controller) async {
+    final authUser = context.read<AuthController>().user;
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString('token') ?? '';
+    Map<String, dynamic> merged = {};
+
+    try {
+      final data = await ApiService.getProfile();
+      if (data is Map<String, dynamic>) {
+        merged = Map<String, dynamic>.from(data);
+      }
+    } catch (_) {}
+
+    merged['name'] ??= controller.profileModel?.name ?? authUser?.name;
+    merged['email'] ??= controller.profileModel?.email ?? authUser?.email;
+    merged['phone'] ??= controller.profileModel?.phone ?? authUser?.phone;
+    merged['profileImage'] ??= controller.profileModel?.profileImage ?? authUser?.avatarUrl;
+    merged['bannerImage'] ??= controller.profileModel?.bannerImage;
+    merged['businessImage'] ??= controller.profileModel?.businessImage;
+
+    if (!mounted) return;
+
+    final updatedResult = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => EditProfileScreen(
+          apiBaseUrl: 'https://beautyleap.onrender.com',
+          authToken: token,
+          existingProfile: merged,
+        ),
+      ),
+    );
+
+    if (updatedResult != null && mounted) {
+      if (updatedResult is Map<String, dynamic>) {
+        controller.updateProfileFromMap(updatedResult);
+      }
+    }
   }
 }

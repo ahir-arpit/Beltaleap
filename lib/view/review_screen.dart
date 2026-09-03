@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:salon_app/controller/review_controller.dart';
+import 'package:salon_app/view/review_list_screen.dart';
 import 'package:share_plus/share_plus.dart';
 
 class ReviewQRScreen extends StatelessWidget {
@@ -266,32 +269,64 @@ Thank you for your support! 🙏
   }
 
   Widget _buildShareButtons(BuildContext context) {
-    return Row(
+    return Column(
       children: [
-        Expanded(
-          child: OutlinedButton.icon(
-            onPressed: () => _copyToClipboard(context),
-            icon: const Icon(Icons.copy, size: 18),
-            label: const Text('Copy URL'),
-            style: OutlinedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              foregroundColor: Colors.grey.shade700,
-              side: BorderSide(color: Colors.grey.shade200),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => _copyToClipboard(context),
+                icon: const Icon(Icons.copy, size: 18),
+                label: const Text('Copy URL'),
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  foregroundColor: Colors.grey.shade700,
+                  side: BorderSide(color: Colors.grey.shade200),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
               ),
             ),
-          ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: ElevatedButton.icon(
+                onPressed: () => _shareUrl(context),
+                icon: const Icon(Icons.share, size: 18),
+                label: const Text('Share'),
+                style: ElevatedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  backgroundColor: const Color(0xFF6366F1),
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
-        const SizedBox(width: 12),
-        Expanded(
+        const SizedBox(height: 12),
+        SizedBox(
+          width: double.infinity,
           child: ElevatedButton.icon(
-            onPressed: () => _shareUrl(context),
-            icon: const Icon(Icons.share, size: 18),
-            label: const Text('Share'),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => ChangeNotifierProvider(
+                    create: (_) => ReviewController(),
+                    child: const ReviewListScreen(),
+                  ),
+                ),
+              );
+            },
+            icon: const Icon(Icons.star, color: Colors.amber, size: 18),
+            label: const Text('View All Ratings & Reviews'),
             style: ElevatedButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 14),
-              backgroundColor: const Color(0xFF6366F1),
+              backgroundColor: const Color(0xFF7C3AED),
               foregroundColor: Colors.white,
               elevation: 0,
               shape: RoundedRectangleBorder(

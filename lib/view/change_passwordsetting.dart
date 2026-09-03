@@ -99,6 +99,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                     TextField(
                       controller: currentController,
                       obscureText: hideCurrent,
+                      onChanged: (_) => setState(() {}),
                       decoration: InputDecoration(
                         labelText: "Current Password",
                         border: OutlineInputBorder(
@@ -123,6 +124,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                     TextField(
                       controller: newController,
                       obscureText: hideNew,
+                      onChanged: (_) => setState(() {}),
                       decoration: InputDecoration(
                         labelText: "New Password",
                         border: OutlineInputBorder(
@@ -147,6 +149,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                     TextField(
                       controller: confirmController,
                       obscureText: hideConfirm,
+                      onChanged: (_) => setState(() {}),
                       decoration: InputDecoration(
                         labelText: "Confirm Password",
                         border: OutlineInputBorder(
@@ -169,22 +172,46 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
 
                     // Password Requirements Box
                     Container(
-                      padding: const EdgeInsets.all(15),
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: Colors.purple.shade50,
-                        borderRadius: BorderRadius.circular(20),
+                        color: const Color(0xFFFDF2F8),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: const Color(0xFFFCE7F3)),
                       ),
-                      child: const Column(
+                      child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            "Password Requirements",
-                            style: TextStyle(fontWeight: FontWeight.bold),
+                          const Row(
+                            children: [
+                              Icon(Icons.shield_outlined, size: 16, color: Color(0xFF752FED)),
+                              SizedBox(width: 8),
+                              Text(
+                                "Password Requirements",
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13,
+                                  color: Color(0xFF1F2937),
+                                ),
+                              ),
+                            ],
                           ),
-                          SizedBox(height: 10),
-                          Text("• At least 6 characters"),
-                          Text("• Passwords match"),
-                          Text("• Different from current password"),
+                          const SizedBox(height: 10),
+                          _buildRequirementItem(
+                            "At least 6 characters",
+                            newController.text.length >= 6,
+                          ),
+                          _buildRequirementItem(
+                            "Passwords match",
+                            newController.text.isNotEmpty &&
+                                newController.text == confirmController.text,
+                          ),
+                          _buildRequirementItem(
+                            "Different from current password",
+                            newController.text.isNotEmpty &&
+                                currentController.text.isNotEmpty &&
+                                newController.text != currentController.text,
+                          ),
                         ],
                       ),
                     ),
@@ -199,35 +226,25 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                         onPressed: controller.isLoading
                             ? null
                             : () async {
-                                await context
-                                    .read<UpdatePasswordController>()
-                                    .updatePassword(
-                                      currentPassword:
-                                          currentController.text.trim(),
-                                      newPassword: newController.text.trim(),
-                                      confirmPassword:
-                                          confirmController.text.trim(),
-                                    );
+                                final pwdCtrl = context.read<UpdatePasswordController>();
+                                final messenger = ScaffoldMessenger.of(context);
+                                await pwdCtrl.updatePassword(
+                                  currentPassword: currentController.text.trim(),
+                                  newPassword: newController.text.trim(),
+                                  confirmPassword: confirmController.text.trim(),
+                                );
 
-                                if (!mounted) return;
-
-                                // ✅ Use local variable — avoid using context.read after await
-                                final updated = context
-                                    .read<UpdatePasswordController>();
-
-                                if (updated.successMessage != null) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
+                                if (pwdCtrl.successMessage != null) {
+                                  messenger.showSnackBar(
                                     SnackBar(
-                                      content: Text(updated.successMessage!),
+                                      content: Text(pwdCtrl.successMessage!),
                                       backgroundColor: Colors.green,
                                     ),
                                   );
-                                }
-
-                                if (updated.errorMessage != null) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
+                                } else if (pwdCtrl.errorMessage != null) {
+                                  messenger.showSnackBar(
                                     SnackBar(
-                                      content: Text(updated.errorMessage!),
+                                      content: Text(pwdCtrl.errorMessage!),
                                       backgroundColor: Colors.red,
                                     ),
                                   );
@@ -263,6 +280,30 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildRequirementItem(String text, bool isMet) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        children: [
+          Icon(
+            isMet ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+            size: 14,
+            color: isMet ? Colors.green.shade600 : const Color(0xFF9CA3AF),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            text,
+            style: TextStyle(
+              fontSize: 12,
+              color: isMet ? Colors.green.shade700 : const Color(0xFF6B7280),
+              fontWeight: isMet ? FontWeight.w600 : FontWeight.normal,
+            ),
+          ),
+        ],
       ),
     );
   }

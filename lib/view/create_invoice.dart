@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:salon_app/controller/client_controller.dart';
+import 'package:salon_app/controller/client_infocontroller.dart';
 import 'package:salon_app/controller/service_controller.dart';
 import 'package:salon_app/model/client_model.dart';
 import 'package:salon_app/model/service_model.dart';
+import 'package:salon_app/services/api_services.dart';
 
 
 
@@ -18,7 +20,8 @@ class _InvoiceItem {
 
 
 class CreateInvoiceView extends StatefulWidget {
-  const CreateInvoiceView({super.key});
+  final ClientModel? client;
+  const CreateInvoiceView({super.key, this.client});
 
   @override
   State<CreateInvoiceView> createState() => _CreateInvoiceViewState();
@@ -57,6 +60,8 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
   // Payment status — matches your API values
   String _paymentStatus = 'Pending';
 
+  bool _isSubmitting = false;
+
   // ── Computed Totals ──────────────────────────────────────────────────────────
 
   // Sum of all item prices × quantity
@@ -90,7 +95,7 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
         ? _selectedClient != null
         : _clientNameCtrl.text.trim().isNotEmpty &&
           _clientPhoneCtrl.text.trim().isNotEmpty;
-    return clientValid && _invoiceItems.isNotEmpty;
+    return clientValid && _invoiceItems.isNotEmpty && !_isSubmitting;
   }
 
   // ── Lifecycle ────────────────────────────────────────────────────────────────
@@ -98,11 +103,18 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
   @override
   void initState() {
     super.initState();
+    if (widget.client != null) {
+      _selectedClient = widget.client;
+      _isExistingTab = true;
+    }
     // ✅ ClientController.loadClients() — fetch existing clients on screen open
     // ✅ ServicesProductsController.fetchItems() — fetch services list
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<ClientController>().loadClients();
       context.read<ServicesProductsController>().fetchItems();
+      if (_selectedClient != null) {
+        context.read<ClientInfoController>().loadInvoices(_selectedClient!.id);
+      }
     });
   }
 
@@ -119,34 +131,84 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
   
 
   Future<void> _generateInvoice() async {
-    if (!_canGenerate) return;
+    if (!_canGenerate || _isSubmitting) return;
 
-    if (!_isExistingTab) {
-      // STEP 2: New Client — create client first via ClientController.addClient()
-      await context.read<ClientController>().addClient(
-        name:  _clientNameCtrl.text.trim(),
-        phone: _clientPhoneCtrl.text.trim(),
-      );
+    setState(() => _isSubmitting = true);
+
+    try {
+      String clientId = '';
+      if (_isExistingTab) {
+        clientId = _selectedClient?.id ?? '';
+      } else {
+        // STEP 2: New Client — create client first via ClientController.addClient()
+        await context.read<ClientController>().addClient(
+          name: _clientNameCtrl.text.trim(),
+          phone: _clientPhoneCtrl.text.trim(),
+        );
+        final clients = context.read<ClientController>().clients;
+        if (clients.isNotEmpty) {
+          clientId = clients.last.id;
+        }
+      }
+
+      if (clientId.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Please select or create a client first')),
+        );
+        return;
+      }
+
+      final statusStr = _paymentStatus.toLowerCase(); // 'paid' | 'partial' | 'pending'
+      final gstVal = double.tryParse(_gstCtrl.text) ?? 0.0;
+      final discountVal = double.tryParse(_discountCtrl.text) ?? 0.0;
+
+      final Map<String, dynamic> body = {
+        'client': clientId,
+        'items': _invoiceItems.map((i) {
+          final isShopProduct = i.service.type.toLowerCase().contains('shop') ||
+              i.service.type.toLowerCase().contains('product');
+          return {
+            'service': i.service.id,
+            'quantity': i.quantity,
+            'type': isShopProduct ? 'shop-product' : 'service',
+          };
+        }).toList(),
+        'discountType': _isPercentDiscount ? 'percentage' : 'fixed',
+        'discountValue': discountVal,
+        'paymentStatus': statusStr,
+        'amountPaid': statusStr == 'paid'
+            ? _totalAmount
+            : (statusStr == 'partial' ? _totalAmount * 0.5 : 0.0),
+        'paymentMethod': 'cash',
+        'gstRate': gstVal,
+      };
+
+      await ApiService.createInvoice(body);
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Invoice generated successfully!'),
+            backgroundColor: Colors.green,
+          ),
+        );
+        Navigator.pop(context, true);
+      }
+    } catch (e) {
+      if (mounted) {
+        final errStr = e.toString().replaceFirst("Exception: ", "");
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error: $errStr'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
     }
-
-    // ✅ TODO: Call your InvoiceController or ApiService to submit invoice
-    // ApiService.createInvoice({
-    //   'client_id': _selectedClient?.id ?? newlyCreatedId,
-    //   'items': _invoiceItems.map((i) => {
-    //     'service_id': i.service.id,
-    //     'quantity': i.quantity,
-    //     'price': i.service.price,
-    //   }).toList(),
-    //   'discount': double.tryParse(_discountCtrl.text) ?? 0,
-    //   'discount_type': _isPercentDiscount ? 'percent' : 'flat',
-    //   'gst': double.tryParse(_gstCtrl.text) ?? 0,
-    //   'payment_status': _paymentStatus,
-    //   'total': _totalAmount,
-    // });
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Invoice generated!')),
-    );
   }
 
   // ── Build ────────────────────────────────────────────────────────────────────
@@ -347,7 +409,7 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
               },
             ),
 
-            // ✅ Show selected client chip
+            // ✅ Show selected client chip + Payment Summary
             if (_selectedClient != null) ...[
               const SizedBox(height: 8),
               Container(
@@ -364,7 +426,7 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
                     Expanded(
                       child: Text(
                         // ✅ ClientModel.name + ClientModel.phone
-                        '${_selectedClient!.name}  •  ${_selectedClient!.phone}',
+                        '${_selectedClient!.name}${_selectedClient!.phone.isNotEmpty ? '  •  ${_selectedClient!.phone}' : ''}',
                         style: const TextStyle(
                             color: Colors.white,
                             fontSize: 13,
@@ -379,6 +441,8 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
                   ],
                 ),
               ),
+              const SizedBox(height: 8),
+              _buildPaymentSummaryCard(_selectedClient!),
             ],
 
             // ✅ ClientController.clients — dropdown results while typing
@@ -482,6 +546,82 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
           ],
         ],
       ),
+    );
+  }
+
+  // ── Payment Summary Box ──────────────────────────────────────────
+  Widget _buildPaymentSummaryCard(ClientModel client) {
+    return Consumer<ClientInfoController>(
+      builder: (context, ctrl, _) {
+        final invoices = ctrl.invoices;
+
+        double totalBilled = 0.0;
+        double totalPaid = 0.0;
+
+        for (final inv in invoices) {
+          final status = (inv['paymentStatus'] ?? inv['status'] ?? '').toString().toLowerCase();
+          final tot = double.tryParse((inv['total'] ?? inv['totalAmount'] ?? inv['amount'] ?? 0).toString()) ?? 0.0;
+          final paid = double.tryParse((inv['amountPaid'] ?? (status == 'paid' ? tot : 0)).toString()) ?? 0.0;
+
+          totalBilled += tot;
+          totalPaid += paid;
+        }
+
+        final double pendingAmount = (totalBilled - totalPaid).clamp(0.0, double.infinity);
+
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFFFBEB),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: const Color(0xFFFDE68A)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: const [
+                  Icon(Icons.monetization_on_outlined, size: 16, color: Color(0xFFB45309)),
+                  SizedBox(width: 6),
+                  Text(
+                    'Payment Summary',
+                    style: TextStyle(
+                      color: Color(0xFFB45309),
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text('Total Billed:', style: TextStyle(fontSize: 12, color: Color(0xFFB45309))),
+                  Text('₹${totalBilled.toStringAsFixed(0)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFFB45309))),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text('Total Paid:', style: TextStyle(fontSize: 12, color: Color(0xFF16A34A))),
+                  Text('₹${totalPaid.toStringAsFixed(0)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF16A34A))),
+                ],
+              ),
+              const Divider(height: 12, color: Color(0xFFFDE68A)),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text('Pending Amount:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFFDC2626))),
+                  Text('₹${pendingAmount.toStringAsFixed(0)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFFDC2626))),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 

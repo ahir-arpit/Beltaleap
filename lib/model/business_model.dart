@@ -28,14 +28,16 @@ class BusinessModel {
   factory BusinessModel.fromJson(Map<String, dynamic> json) {
     return BusinessModel(
       id: json['_id'],
-      businessName: json['businessName'],
+      businessName: json['businessName'] ?? json['name'],
       owner: json['owner'] != null ? Owner.fromJson(json['owner']) : null,
       businessContact: json['businessContact'] != null 
           ? BusinessContact.fromJson(json['businessContact']) 
           : null,
       address: json['address'] != null 
           ? Address.fromJson(json['address']) 
-          : null,
+          : (json['businessAddress'] != null 
+              ? Address.fromJson(json['businessAddress']) 
+              : null),
       businessHours: json['businessHours'] != null 
           ? BusinessHours.fromJson(json['businessHours']) 
           : null,
@@ -198,12 +200,24 @@ class DayHours {
 
   DayHours({this.closed, this.openTime, this.closeTime});
 
-  factory DayHours.fromJson(Map<String, dynamic> json) {
-    return DayHours(
-      closed: json['closed'],
-      openTime: json['openTime'],
-      closeTime: json['closeTime'],
-    );
+  factory DayHours.fromJson(dynamic json) {
+    if (json is String) {
+      if (json.toLowerCase() == 'closed') {
+        return DayHours(closed: true, openTime: '09:00', closeTime: '18:00');
+      }
+      final parts = json.split('-');
+      if (parts.length == 2) {
+        return DayHours(closed: false, openTime: parts[0], closeTime: parts[1]);
+      }
+      return DayHours(closed: false, openTime: '09:00', closeTime: '18:00');
+    } else if (json is Map<String, dynamic>) {
+      return DayHours(
+        closed: json['closed'],
+        openTime: json['openTime'],
+        closeTime: json['closeTime'],
+      );
+    }
+    return DayHours(closed: false, openTime: '09:00', closeTime: '18:00');
   }
 
   Map<String, dynamic> toJson() {

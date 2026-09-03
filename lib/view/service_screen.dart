@@ -2,11 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:salon_app/controller/service_controller.dart';
 import 'package:salon_app/model/service_model.dart';
 import 'package:salon_app/view/add_service.dart';
-import 'package:salon_app/view/ai_menter_screen.dart';
-import 'package:salon_app/view/calender_view.dart';
-import 'package:salon_app/view/setting_scrreen.dart';
-import 'package:salon_app/widgets/bottom_navigation.dart';
-import 'package:salon_app/view/home_view.dart'; // adjust path if HomeView lives elsewhere
 
 class ServicesProductScreen extends StatefulWidget {
   final int initialSelectedIndex;
@@ -20,13 +15,10 @@ class ServicesProductScreen extends StatefulWidget {
 class _ServiceScreenState extends State<ServicesProductScreen> {
   final ServicesProductsController _controller = ServicesProductsController();
   final TextEditingController _searchController = TextEditingController();
-  late int _selectedTab;
 
   @override
   void initState() {
     super.initState();
-
-    _selectedTab = widget.initialSelectedIndex;
 
     _controller.fetchItems();
 
@@ -66,52 +58,6 @@ class _ServiceScreenState extends State<ServicesProductScreen> {
             Expanded(child: _buildItemList()),
           ],
         ),
-      ),
-      bottomNavigationBar: BottomNav(
-        selectedIndex: _selectedTab,
-
-        onTap: (i) {
-          switch (i) {
-            case 0:
-              Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(builder: (_) => const HomeView()),
-              );
-              break;
-            case 1:
-              Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(builder: (_) => const CalendarView()),
-              );
-              break;
-            case 2:
-              Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(builder: (_) => const CalendarView()),
-              );
-              break;
-            case 3:
-              Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(builder: (_) => const AiMentorScreen(initialSelectedIndex: 3,)),
-              );
-              break;
-            case 4:
-              Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const ServicesProductScreen(),
-                ),
-              );
-              break;
-            case 5:
-              Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(builder: (_) => const SettingsScreen()),
-              );
-              break;
-          }
-        },
       ),
     );
   }

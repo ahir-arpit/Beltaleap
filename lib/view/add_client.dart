@@ -3,10 +3,12 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:salon_app/controller/client_controller.dart';
+import 'package:salon_app/model/client_model.dart';
 import 'package:salon_app/utils/app_colours.dart';
 
 class AddClientScreen extends StatefulWidget {
-  const AddClientScreen({super.key});
+  final ClientModel? client;
+  const AddClientScreen({super.key, this.client});
 
   @override
   State<AddClientScreen> createState() => _AddClientScreenState();
@@ -40,6 +42,28 @@ class _AddClientScreenState extends State<AddClientScreen>
     );
     _fadeAnim = CurvedAnimation(parent: _fadeCtrl, curve: Curves.easeOut);
     _fadeCtrl.forward();
+
+    if (widget.client != null) {
+      final c = widget.client!;
+      _nameCtrl.text = c.name;
+      _phoneCtrl.text = c.phone;
+      _emailCtrl.text = c.email;
+      _notesCtrl.text = c.notes;
+      _customerType = c.customerType.isNotEmpty ? c.customerType.toLowerCase() : 'new';
+      _skinType = _matchOption(c.skinType, ['', 'Normal', 'Dry', 'Oily', 'Combination', 'Sensitive']);
+      _hairType = _matchOption(c.hairType, ['', 'Straight', 'Wavy', 'Curly', 'Coily']);
+      _referredBy = c.referredBy ?? '';
+      _birthday = c.birthday;
+      _anniversary = c.anniversary;
+    }
+  }
+
+  String _matchOption(String val, List<String> options) {
+    if (val.trim().isEmpty) return '';
+    for (final opt in options) {
+      if (opt.toLowerCase() == val.trim().toLowerCase()) return opt;
+    }
+    return '';
   }
 
   @override
@@ -82,18 +106,34 @@ class _AddClientScreenState extends State<AddClientScreen>
     setState(() => _isLoading = true);
 
     try {
-      await context.read<ClientController>().addClient(
-        name: _nameCtrl.text.trim(),
-        phone: _phoneCtrl.text.trim(),
-        email: _emailCtrl.text.trim(),
-        customerType: _customerType,
-        skinType: _skinType,
-        hairType: _hairType,
-        referredBy: _referredBy,
-        birthday: _birthday,
-        anniversary: _anniversary,
-        notes: _notesCtrl.text.trim(),
-      );
+      if (widget.client != null) {
+        await context.read<ClientController>().updateClient(
+          id: widget.client!.id,
+          name: _nameCtrl.text.trim(),
+          phone: _phoneCtrl.text.trim(),
+          email: _emailCtrl.text.trim(),
+          customerType: _customerType,
+          skinType: _skinType,
+          hairType: _hairType,
+          referredBy: _referredBy,
+          birthday: _birthday,
+          anniversary: _anniversary,
+          notes: _notesCtrl.text.trim(),
+        );
+      } else {
+        await context.read<ClientController>().addClient(
+          name: _nameCtrl.text.trim(),
+          phone: _phoneCtrl.text.trim(),
+          email: _emailCtrl.text.trim(),
+          customerType: _customerType,
+          skinType: _skinType,
+          hairType: _hairType,
+          referredBy: _referredBy,
+          birthday: _birthday,
+          anniversary: _anniversary,
+          notes: _notesCtrl.text.trim(),
+        );
+      }
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) {
@@ -268,7 +308,7 @@ class _AddClientScreenState extends State<AddClientScreen>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Add New Client',
+                    widget.client != null ? 'Edit Client' : 'Add New Client',
                     style: GoogleFonts.playfairDisplay(
                       color: Colors.white,
                       fontSize: 20,
@@ -276,7 +316,9 @@ class _AddClientScreenState extends State<AddClientScreen>
                     ),
                   ),
                   Text(
-                    'Fill in client details',
+                    widget.client != null
+                        ? 'Update client details'
+                        : 'Fill in client details',
                     style: TextStyle(
                       color: Colors.white.withOpacity(0.7),
                       fontSize: 12,
@@ -582,7 +624,7 @@ class _AddClientScreenState extends State<AddClientScreen>
                       color: AppColors.purple500, size: 20),
                   const SizedBox(width: 8),
                   Text(
-                    'Add Client',
+                    widget.client != null ? 'Update Client' : 'Add Client',
                     style: GoogleFonts.montserrat(
                       color: AppColors.purple500,
                       fontSize: 15,

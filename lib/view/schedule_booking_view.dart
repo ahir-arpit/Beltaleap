@@ -17,7 +17,8 @@ import 'package:salon_app/model/service_model.dart';
 import 'package:salon_app/utils/app_colours.dart';
 
 class ScheduleBookingView extends StatefulWidget {
-  const ScheduleBookingView({super.key});
+  final ClientModel? client;
+  const ScheduleBookingView({super.key, this.client});
 
   @override
   State<ScheduleBookingView> createState() => _ScheduleBookingViewState();
@@ -53,6 +54,11 @@ class _ScheduleBookingViewState extends State<ScheduleBookingView> {
   @override
   void initState() {
     super.initState();
+    if (widget.client != null) {
+      _clientMode = 'existing';
+      _selectedExistingClient = widget.client;
+      _searchController.text = widget.client!.name;
+    }
     // ── HIGHLIGHT: ASYNCHRONOUS INITIALIZATION TO PREVENT UI DELAY ──
     // Load clients and services in the background immediately after the view loads
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -325,35 +331,16 @@ class _ScheduleBookingViewState extends State<ScheduleBookingView> {
     setState(() => _isSubmitting = true);
 
     try {
-      // 1. Prepare client payload
-      final Map<String, dynamic> clientData;
-      if (_clientMode == 'existing') {
-        clientData = {
-          '_id': _selectedExistingClient!.id,
-          'name': _selectedExistingClient!.name,
-          'phone': _selectedExistingClient!.phone,
-        };
-      } else {
-        clientData = {
-          'name': _newClientNameController.text.trim(),
-          'phone': _newClientPhoneController.text.trim(),
-        };
-      }
+      // 1. Prepare client payload (String ID if existing client)
+      final dynamic clientPayload = (_clientMode == 'existing' && _selectedExistingClient != null)
+          ? _selectedExistingClient!.id
+          : {
+              'name': _newClientNameController.text.trim(),
+              'phone': _newClientPhoneController.text.trim(),
+            };
 
-      // 2. Prepare services payload
-      final List<Map<String, dynamic>> servicesData = _selectedServices.map((s) {
-        return {
-          'service': {
-            '_id': s.id,
-            'name': s.name,
-            'price': s.price.toInt(),
-            'duration': (s.durationMinutes ?? s.duration ?? 0).toInt(),
-          },
-          'name': s.name,
-          'price': s.price.toInt(),
-          'duration': (s.durationMinutes ?? s.duration ?? 0).toInt(),
-        };
-      }).toList();
+      // 2. Prepare services payload: list of service ID strings ["6a9670..."]
+      final List<String> servicesData = _selectedServices.map((s) => s.id).toList();
 
       // Calculate totals
       final int totalPrice = _selectedServices.fold(0, (sum, item) => sum + item.price.toInt());
@@ -368,12 +355,14 @@ class _ScheduleBookingViewState extends State<ScheduleBookingView> {
         _selectedTime!.minute,
       );
 
+      final String timeStr = '${_selectedTime!.hour.toString().padLeft(2, '0')}:${_selectedTime!.minute.toString().padLeft(2, '0')}';
+
       // Build overall booking body Map
       final Map<String, dynamic> bookingBody = {
-        'client': clientData,
+        'client': clientPayload,
         'services': servicesData,
         'date': bookingDate.toIso8601String(),
-        'time': '${_selectedTime!.hour.toString().padLeft(2, '0')}:${_selectedTime!.minute.toString().padLeft(2, '0')}',
+        'time': timeStr,
         'status': 'scheduled',
         'totalPrice': totalPrice,
         'totalDuration': totalDuration,
