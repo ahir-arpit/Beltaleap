@@ -13,7 +13,7 @@ class WorkingHoursController extends ChangeNotifier {
   // 1. GET Request
   Future<void> fetchBusinessData() async {
     isLoading = true;
-    notifyListeners(); // UI को लोडिंग दिखाने के लिए
+    notifyListeners(); // Notify UI to show loading state
     
     try {
       final data = await _apiService.getBusinessDetails();
@@ -22,7 +22,7 @@ class WorkingHoursController extends ChangeNotifier {
     } catch (e) {
       _loadMockDataFallback();
     }
-    notifyListeners(); // डेटा लोड होने के बाद UI अपडेट करने के लिए
+    notifyListeners(); // Update UI after data is loaded
   }
 
   // 2. PUT Request
@@ -44,7 +44,7 @@ final success = await _apiService.updateBusinessDetails(
     return success;
   }
 
-  // Fallback Mock Data (अगर API फेल हो तो स्क्रीन खाली न रहे)
+  // Fallback Mock Data (prevents empty screen if API fails)
   void _loadMockDataFallback() {
     final Map<String, BusinessHourDay> mockHours = {
       "monday": BusinessHourDay(closed: false, open: "09:00", close: "17:00"),

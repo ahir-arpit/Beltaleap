@@ -15,7 +15,7 @@ class _WorkingHoursViewState extends State<WorkingHoursView> {
   @override
   void initState() {
     super.initState();
-    // initState में बिना context.watch के सिर्फ एक बार डेटा फेच मेथड कॉल कर रहे हैं
+    // Fetch business data once in initState without context.watch
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<WorkingHoursController>().fetchBusinessData();
     });
@@ -42,7 +42,7 @@ class _WorkingHoursViewState extends State<WorkingHoursView> {
 
   @override
   Widget build(BuildContext context) {
-    // यहाँ से प्रोवाइडर का लाइव डेटा आ रहा है
+    // Live provider data is retrieved here
     final controller = context.watch<WorkingHoursController>();
     final hourEntries = controller.businessData?.businessHours.entries.toList() ?? [];
 
@@ -168,7 +168,7 @@ class _WorkingHoursViewState extends State<WorkingHoursView> {
                     value: dayData.closed,
                     activeColor: const Color(0xFF16A34A),
                     onChanged: (val) {
-                      // प्रोवाइडर स्टेट को सीधे अपडेट करना ताकि कंपोनेंट री-रेंडर हो सके
+                      // Update provider state directly so component re-renders
                       setState(() {
                         dayData.closed = val ?? false;
                       });

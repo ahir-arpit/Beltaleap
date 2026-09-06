@@ -63,10 +63,10 @@ class _PromoteMessageScreenState extends State<PromoteMessageScreen> {
 
     int sent = 0;
     for (final client in widget.selectedClients) {
-      // {name} replace करा
+      // Replace {name} placeholder
       final personalised = msg.replaceAll('{name}', client.name);
 
-      // Phone number clean करा
+      // Clean phone number
       String phone = client.phone.replaceAll(RegExp(r'[^\d+]'), '');
       if (!phone.startsWith('+')) phone = '+91$phone';
 
@@ -83,7 +83,7 @@ class _PromoteMessageScreenState extends State<PromoteMessageScreen> {
         if (await canLaunchUrl(uri)) {
           await launchUrl(uri, mode: LaunchMode.externalApplication);
           sent++;
-          // Multiple clients साठी थोडा delay
+          // Add small delay for multiple clients
           if (widget.selectedClients.length > 1) {
             await Future.delayed(const Duration(milliseconds: 800));
           }

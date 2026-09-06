@@ -25,7 +25,7 @@ class DashboardController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      // एक एक call — कोणता 404 देतो ते दिसेल
+      // Individual calls — helps identify which endpoint returns 404
       print("FETCHING PROFILE...");
       _user = await ApiService.fetchProfile();
       print("PROFILE OK: ${_user?.name}");

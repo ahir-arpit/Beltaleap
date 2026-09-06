@@ -65,8 +65,8 @@ class _SelectCustomersBottomSheetState
   @override
   Widget build(BuildContext context) {
     // ✅ FIX 1: DraggableScrollableSheet
-    //    - Material context मिळतो त्यामुळे InkWell error नाही
-    //    - Height automatically handle होते, overflow नाही
+    //    - Provides Material context so InkWell won't throw error
+    //    - Handles height automatically without overflow
     return DraggableScrollableSheet(
       initialChildSize: 0.75,
       minChildSize: 0.4,
@@ -80,8 +80,8 @@ class _SelectCustomersBottomSheetState
                 filtered.isNotEmpty &&
                 filtered.every((c) => _selectedIds.contains(c.id));
 
-            // ✅ FIX 2: Container ऐवजी Material
-            //    InkWell ला Material ancestor लागतो
+            // ✅ FIX 2: Material instead of Container
+            //    InkWell requires a Material ancestor
             return Material(
               color: Colors.white,
               borderRadius: const BorderRadius.vertical(
@@ -98,8 +98,8 @@ class _SelectCustomersBottomSheetState
                   _buildSelectAllRow(filtered, allSelected),
                   const Divider(height: 1),
 
-                  // ✅ FIX 4: Flexible ऐवजी Expanded
-                  //    Column मध्ये remaining space घेतो
+                  // ✅ FIX 4: Expanded instead of Flexible
+                  //    Takes remaining space in Column
                   Expanded(
                     child: controller.isLoading
                         ? const Center(
@@ -108,8 +108,8 @@ class _SelectCustomersBottomSheetState
                         : filtered.isEmpty
                         ? _buildEmpty()
                         : ListView.separated(
-                            // ✅ FIX 5: DraggableScrollableSheet चा
-                            //    scrollController use करा
+                            // ✅ FIX 5: Use DraggableScrollableSheet's
+                            //    scrollController
                             controller: scrollController,
                             padding: const EdgeInsets.symmetric(vertical: 8),
                             itemCount: filtered.length,

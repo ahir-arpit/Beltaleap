@@ -189,7 +189,7 @@ class _HomeViewState extends State<HomeView> {
 // ── Header Delegate ──────────────────────────────────────────
 class _HeaderDelegate extends SliverPersistentHeaderDelegate {
   final dynamic user;
-  // notificationCount काढला — UI only
+  // Removed notificationCount — UI only
 
   _HeaderDelegate({required this.user});
 

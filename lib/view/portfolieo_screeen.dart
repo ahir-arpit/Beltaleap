@@ -9,12 +9,11 @@ import 'package:share_plus/share_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:image_gallery_saver_plus/image_gallery_saver_plus.dart';
 
-
 class PortfolioQRScreen extends StatefulWidget {
   final String businessId;
 
   const PortfolioQRScreen({
-    super.key, 
+    super.key,
     this.businessId = '6a2a98d3e4860f2fa87c9cd7',
   });
 
@@ -23,10 +22,10 @@ class PortfolioQRScreen extends StatefulWidget {
 }
 
 class _PortfolioQRScreenState extends State<PortfolioQRScreen> {
-  // QR कोड को इमेज में कन्वर्ट करने के लिए GlobalKey
   final GlobalKey _qrBoundaryKey = GlobalKey();
 
-  String get _portfolioUrl => 'https://beautyleapai.netlify.app/portfolio/${widget.businessId}';
+  String get _portfolioUrl =>
+      'https://beautyleapai.netlify.app/portfolio/${widget.businessId}';
 
   // 1. Copy URL Functionality
   void _copyToClipboard() {
@@ -36,7 +35,8 @@ class _PortfolioQRScreenState extends State<PortfolioQRScreen> {
 
   // 2. Share Functionality
   void _sharePortfolio() {
-    final String message = '''
+    final String message =
+        '''
 ✨ Check out my Portfolio! ✨
 
 Explore my latest work, salon details, and services here:
@@ -60,9 +60,13 @@ Scan the QR code at our location to view instantly! 📱
       }
 
       // QR कोड कंटेनर को इमेज बाइट्स में बदलें
-      RenderRepaintBoundary boundary = _qrBoundaryKey.currentContext!.findRenderObject() as RenderRepaintBoundary;
+      RenderRepaintBoundary boundary =
+          _qrBoundaryKey.currentContext!.findRenderObject()
+              as RenderRepaintBoundary;
       ui.Image image = await boundary.toImage(pixelRatio: 3.0);
-      ByteData? byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+      ByteData? byteData = await image.toByteData(
+        format: ui.ImageByteFormat.png,
+      );
       Uint8List pngBytes = byteData!.buffer.asUint8List();
 
       // इमेज को गैलरी में सेव करें
@@ -73,7 +77,10 @@ Scan the QR code at our location to view instantly! 📱
       );
 
       if (result['isSuccess'] == true) {
-        _showSnackBar('QR Code saved to gallery successfully! 🎉', Colors.green.shade600);
+        _showSnackBar(
+          'QR Code saved to gallery successfully! 🎉',
+          Colors.green.shade600,
+        );
       } else {
         _showSnackBar('Failed to save image.', Colors.red.shade600);
       }
@@ -85,7 +92,10 @@ Scan the QR code at our location to view instantly! 📱
   void _showSnackBar(String text, Color backgroundColor) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(text, style: const TextStyle(fontWeight: FontWeight.w500)),
+        content: Text(
+          text,
+          style: const TextStyle(fontWeight: FontWeight.w500),
+        ),
         backgroundColor: backgroundColor,
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 2),
@@ -112,7 +122,7 @@ Scan the QR code at our location to view instantly! 📱
                 color: Colors.black.withOpacity(0.15),
                 blurRadius: 24,
                 offset: const Offset(0, 8),
-              )
+              ),
             ],
           ),
           child: Column(
@@ -164,10 +174,7 @@ Scan the QR code at our location to view instantly! 📱
               const SizedBox(height: 2),
               Text(
                 'Share your portfolio with clients',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: Colors.grey.shade500,
-                ),
+                style: TextStyle(fontSize: 13, color: Colors.grey.shade500),
               ),
             ],
           ),
@@ -176,7 +183,9 @@ Scan the QR code at our location to view instantly! 📱
             icon: const Icon(Icons.close, size: 20, color: Color(0xFF4B5563)),
             style: IconButton.styleFrom(
               backgroundColor: const Color(0xFFF3F4F6),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
           ),
         ],
@@ -209,10 +218,7 @@ Scan the QR code at our location to view instantly! 📱
         const Text(
           'Clients can scan this QR code to view your portfolio',
           textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 13,
-            color: Color(0xFF4B5563),
-          ),
+          style: TextStyle(fontSize: 13, color: Color(0xFF4B5563)),
         ),
       ],
     );
@@ -235,7 +241,10 @@ Scan the QR code at our location to view instantly! 📱
           children: [
             Expanded(
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 12,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFF9FAFB),
                   border: Border.all(color: const Color(0xFFE5E7EB)),
@@ -243,7 +252,10 @@ Scan the QR code at our location to view instantly! 📱
                 ),
                 child: Text(
                   _portfolioUrl,
-                  style: const TextStyle(fontSize: 13, color: Color(0xFF1F2937)),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: Color(0xFF1F2937),
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -256,7 +268,9 @@ Scan the QR code at our location to view instantly! 📱
               style: IconButton.styleFrom(
                 backgroundColor: const Color(0xFFA855F7),
                 padding: const EdgeInsets.all(12),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
             ),
           ],
@@ -300,7 +314,13 @@ Scan the QR code at our location to view instantly! 📱
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('• ', style: TextStyle(color: Color(0xFF7E22CE), fontWeight: FontWeight.bold)),
+          const Text(
+            '• ',
+            style: TextStyle(
+              color: Color(0xFF7E22CE),
+              fontWeight: FontWeight.bold,
+            ),
+          ),
           Expanded(
             child: Text(
               text,
@@ -325,13 +345,18 @@ Scan the QR code at our location to view instantly! 📱
             child: ElevatedButton.icon(
               onPressed: _copyToClipboard,
               icon: const Icon(Icons.copy, size: 16),
-              label: const Text('Copy URL', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              label: const Text(
+                'Copy URL',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+              ),
               style: ElevatedButton.styleFrom(
                 elevation: 0,
                 backgroundColor: const Color(0xFFF3F4F6),
                 foregroundColor: const Color(0xFF374151),
                 padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
             ),
           ),
@@ -341,13 +366,18 @@ Scan the QR code at our location to view instantly! 📱
             child: ElevatedButton.icon(
               onPressed: _downloadQRCode,
               icon: const Icon(Icons.download, size: 16),
-              label: const Text('Download', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              label: const Text(
+                'Download',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+              ),
               style: ElevatedButton.styleFrom(
                 elevation: 0,
                 backgroundColor: const Color(0xFF3B82F6),
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
             ),
           ),
@@ -364,13 +394,18 @@ Scan the QR code at our location to view instantly! 📱
               child: ElevatedButton.icon(
                 onPressed: _sharePortfolio,
                 icon: const Icon(Icons.share, size: 16),
-                label: const Text('Share', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                label: const Text(
+                  'Share',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                ),
                 style: ElevatedButton.styleFrom(
                   elevation: 0,
                   backgroundColor: Colors.transparent,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
               ),
             ),
