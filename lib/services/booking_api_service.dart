@@ -22,8 +22,7 @@ class BookingApiService {
     return {
       'Content-Type': 'application/json',
       'Accept': 'application/json',
-      if (token != null && token.isNotEmpty)
-        'Authorization': 'Bearer $token',
+      if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
     };
   }
 
@@ -35,10 +34,7 @@ class BookingApiService {
 
       debugPrint("BOOKING URL => $url");
 
-      final response = await http.get(
-        url,
-        headers: await _headers(),
-      );
+      final response = await http.get(url, headers: await _headers());
 
       debugPrint("FETCH STATUS => ${response.statusCode}");
       debugPrint("FETCH BODY => ${response.body}");
@@ -54,23 +50,23 @@ class BookingApiService {
         }
         // CASE 2 => API returns map with bookings
         else if (decoded is Map<String, dynamic>) {
-          final listData = decoded['bookings'] ??
+          final listData =
+              decoded['bookings'] ??
               decoded['data'] ??
               decoded['docs'] ??
               decoded['items'];
 
           if (listData is List) {
             bookingsJson = listData;
-          } else if (decoded['data'] is Map && decoded['data']['bookings'] is List) {
+          } else if (decoded['data'] is Map &&
+              decoded['data']['bookings'] is List) {
             bookingsJson = decoded['data']['bookings'];
           }
         }
 
         debugPrint("TOTAL BOOKINGS => ${bookingsJson.length}");
 
-        return bookingsJson
-            .map((e) => BookingModel.fromJson(e))
-            .toList();
+        return bookingsJson.map((e) => BookingModel.fromJson(e)).toList();
       } else {
         throw Exception(_parseError(response));
       }
@@ -89,10 +85,7 @@ class BookingApiService {
       final url = Uri.parse(ApiConstants.bookingRequests);
       debugPrint("REQUESTS URL => $url");
 
-      final response = await http.get(
-        url,
-        headers: await _headers(),
-      );
+      final response = await http.get(url, headers: await _headers());
 
       debugPrint("FETCH REQUESTS STATUS => ${response.statusCode}");
       debugPrint("FETCH REQUESTS BODY => ${response.body}");
@@ -103,7 +96,8 @@ class BookingApiService {
         if (decoded is List) {
           listJson = decoded;
         } else if (decoded is Map<String, dynamic>) {
-          final listData = decoded['requests'] ??
+          final listData =
+              decoded['requests'] ??
               decoded['bookings'] ??
               decoded['data'] ??
               decoded['docs'];
@@ -186,16 +180,12 @@ class BookingApiService {
 
       debugPrint("DELETE URL => $url");
 
-      final response = await http.delete(
-        url,
-        headers: await _headers(),
-      );
+      final response = await http.delete(url, headers: await _headers());
 
       debugPrint("DELETE STATUS => ${response.statusCode}");
       debugPrint("DELETE BODY => ${response.body}");
 
-      if (response.statusCode != 200 &&
-          response.statusCode != 204) {
+      if (response.statusCode != 200 && response.statusCode != 204) {
         throw Exception(_parseError(response));
       }
     } catch (e, stack) {
@@ -215,9 +205,7 @@ class BookingApiService {
     try {
       final url = Uri.parse(ApiConstants.updateBookingStatus(id));
 
-      final body = jsonEncode({
-        'status': status,
-      });
+      final body = jsonEncode({'status': status});
 
       debugPrint("UPDATE STATUS URL => $url");
       debugPrint("UPDATE STATUS BODY => $body");
@@ -238,10 +226,7 @@ class BookingApiService {
         Map<String, dynamic> bookingJson = {};
 
         if (decoded is Map<String, dynamic>) {
-          bookingJson =
-              decoded['booking'] ??
-              decoded['data'] ??
-              decoded;
+          bookingJson = decoded['booking'] ?? decoded['data'] ?? decoded;
         }
 
         return BookingModel.fromJson(bookingJson);
@@ -252,9 +237,7 @@ class BookingApiService {
       debugPrint("UPDATE BOOKING ERROR => $e");
       debugPrintStack(stackTrace: stack);
 
-      throw Exception(
-        "Failed to update booking status: $e",
-      );
+      throw Exception("Failed to update booking status: $e");
     }
   }
 
@@ -309,10 +292,7 @@ class BookingApiService {
       final url = Uri.parse(ApiConstants.homeServiceRequests);
       debugPrint("HOME INVITES URL => $url");
 
-      final response = await http.get(
-        url,
-        headers: await _headers(),
-      );
+      final response = await http.get(url, headers: await _headers());
 
       debugPrint("FETCH HOME INVITES STATUS => ${response.statusCode}");
       debugPrint("FETCH HOME INVITES BODY => ${response.body}");
@@ -374,8 +354,7 @@ class BookingApiService {
       debugPrint("CREATE STATUS => ${response.statusCode}");
       debugPrint("CREATE RESPONSE => ${response.body}");
 
-      if (response.statusCode == 200 ||
-          response.statusCode == 201) {
+      if (response.statusCode == 200 || response.statusCode == 201) {
         final dynamic decoded = jsonDecode(response.body);
 
         Map<String, dynamic> bookingJson = {};
@@ -385,10 +364,7 @@ class BookingApiService {
         // OR direct object
 
         if (decoded is Map<String, dynamic>) {
-          bookingJson =
-              decoded['booking'] ??
-              decoded['data'] ??
-              decoded;
+          bookingJson = decoded['booking'] ?? decoded['data'] ?? decoded;
         }
 
         return BookingModel.fromJson(bookingJson);
@@ -399,9 +375,7 @@ class BookingApiService {
       debugPrint("CREATE BOOKING ERROR => $e");
       debugPrintStack(stackTrace: stack);
 
-      throw Exception(
-        "Failed to create booking: $e",
-      );
+      throw Exception("Failed to create booking: $e");
     }
   }
 
