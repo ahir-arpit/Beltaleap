@@ -1,7 +1,7 @@
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:salon_app/model/portfolio_model.dart';
-import 'package:salon_app/services/api_services.dart';
+
 import 'package:salon_app/services/portfolio_service.dart';
 import 'package:salon_app/view/add_portfolieo_item.dart';
 import 'package:salon_app/view/portfolieo_screeen.dart';
@@ -75,8 +75,10 @@ class _PortfolioPageState extends State<PortfolioScreen> {
 
     if (_selectedCategory == 'All') return list;
     return list
-        .where((item) =>
-            item.category.toLowerCase() == _selectedCategory.toLowerCase())
+        .where(
+          (item) =>
+              item.category.toLowerCase() == _selectedCategory.toLowerCase(),
+        )
         .toList();
   }
 
@@ -371,16 +373,9 @@ class _PortfolioPageState extends State<PortfolioScreen> {
           Container(
             width: 64,
             height: 64,
-            decoration: BoxDecoration(
-              color: bgColor,
-              shape: BoxShape.circle,
-            ),
+            decoration: BoxDecoration(color: bgColor, shape: BoxShape.circle),
             alignment: Alignment.center,
-            child: Icon(
-              icon,
-              size: 32,
-              color: primaryColor,
-            ),
+            child: Icon(icon, size: 32, color: primaryColor),
           ),
           const SizedBox(height: 12),
           Text(
@@ -467,8 +462,11 @@ class _PortfolioPageState extends State<PortfolioScreen> {
                                     return Container(
                                       color: const Color(0xFFF3E8FF),
                                       child: const Center(
-                                        child: Icon(Icons.image_outlined,
-                                            color: Color(0xFFA855F7), size: 32),
+                                        child: Icon(
+                                          Icons.image_outlined,
+                                          color: Color(0xFFA855F7),
+                                          size: 32,
+                                        ),
                                       ),
                                     );
                                   },
@@ -476,8 +474,11 @@ class _PortfolioPageState extends State<PortfolioScreen> {
                               : Container(
                                   color: const Color(0xFFF3E8FF),
                                   child: const Center(
-                                    child: Icon(Icons.image_outlined,
-                                        color: Color(0xFFA855F7), size: 32),
+                                    child: Icon(
+                                      Icons.image_outlined,
+                                      color: Color(0xFFA855F7),
+                                      size: 32,
+                                    ),
                                   ),
                                 ),
                         ),
@@ -514,8 +515,11 @@ class _PortfolioPageState extends State<PortfolioScreen> {
                           ),
                         ),
                         if (isReel)
-                          const Icon(Icons.videocam,
-                              size: 14, color: Color(0xFFA855F7)),
+                          const Icon(
+                            Icons.videocam,
+                            size: 14,
+                            color: Color(0xFFA855F7),
+                          ),
                       ],
                     ),
                   ),

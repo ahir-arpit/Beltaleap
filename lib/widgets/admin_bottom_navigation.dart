@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../controller/auth_controller.dart';
-import '../view/login_screen.dart';
 import '../view/setting_scrreen.dart';
 import '../view/shop_screen.dart';
 import '../view/support_tickets_screen.dart';
@@ -400,14 +398,22 @@ class AdminBottomNav extends StatelessWidget {
                           onTap: () {
                             Navigator.pop(ctx);
                             try {
-                              final subController = Provider.of<AdminSubscriptionController>(context, listen: false);
+                              final subController =
+                                  Provider.of<AdminSubscriptionController>(
+                                    context,
+                                    listen: false,
+                                  );
                               subController.toggleAuditLogsView(true);
-                              Provider.of<SubscriptionAuditController>(context, listen: false).fetchAuditLogs();
+                              Provider.of<SubscriptionAuditController>(
+                                context,
+                                listen: false,
+                              ).fetchAuditLogs();
                             } catch (_) {}
                             Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (_) => const AdminSubscriptionManagementScreen(),
+                                builder: (_) =>
+                                    const AdminSubscriptionManagementScreen(),
                               ),
                             );
                           },
@@ -478,12 +484,6 @@ class AdminBottomNav extends StatelessWidget {
         color: Color(0xFFCBD5E1),
         size: 18,
       ),
-    );
-  }
-
-  void _showToast(BuildContext context, String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), duration: const Duration(seconds: 2)),
     );
   }
 }

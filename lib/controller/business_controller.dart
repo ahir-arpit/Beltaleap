@@ -32,7 +32,7 @@ class BusinessController extends ChangeNotifier {
       address.state,
       address.zipCode,
       address.country,
-    ].where((part) => part != null && part!.isNotEmpty).toList();
+    ].where((part) => part != null && part.isNotEmpty).toList();
     return parts.isNotEmpty ? parts.join(', ') : '';
   }
   

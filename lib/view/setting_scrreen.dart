@@ -49,7 +49,7 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  int _selectedTab = 5;
+  final int _selectedTab = 5;
 
   @override
   void initState() {

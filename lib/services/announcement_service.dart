@@ -144,7 +144,7 @@ class AnnouncementService {
           await http.MultipartFile.fromPath(
             'image',
             imagePath!,
-            contentType: _getImageMediaType(imagePath!),
+            contentType: _getImageMediaType(imagePath),
           ),
         );
         debugPrint('POST CREATE ANNOUNCEMENT (MULTIPART) URL: $uri');
@@ -248,7 +248,7 @@ class AnnouncementService {
           await http.MultipartFile.fromPath(
             'image',
             imagePath!,
-            contentType: _getImageMediaType(imagePath!),
+            contentType: _getImageMediaType(imagePath),
           ),
         );
         debugPrint('PUT EDIT ANNOUNCEMENT (MULTIPART) URL: $uri');

@@ -21,8 +21,6 @@ class _AiMentorScreenState extends State<AiMentorScreen> {
   static const _purple = Color(0xFF752FED);
   static const _deepPurple = Color(0xFF9125BF);
 
-  // ⚠️ Anthropic API key
-  static const _apiKey = 'YOUR_ANTHROPIC_API_KEY';
 
   // ── State ─────────────────────────────────────────────────
   final TextEditingController _inputCtrl = TextEditingController();

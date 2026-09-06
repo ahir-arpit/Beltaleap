@@ -74,7 +74,7 @@ class BookingController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Fix applied: Removed .cast<BookingModel>() to avoid runtime casting issues
+  /// Fix applied: Removed `.cast<BookingModel>()` to avoid runtime casting issues
   Future<void> fetchBookings() async {
     _isLoading = true;
     _error = null;
