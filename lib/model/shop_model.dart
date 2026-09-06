@@ -1,24 +1,36 @@
 import 'package:salon_app/utils/api_constants.dart';
 
 class ShopOwnerModel {
-  final String? id;
-  final String? name;
-  final String? email;
+  final String id;
+  final String name;
+  final String email;
 
-  ShopOwnerModel({this.id, this.name, this.email});
+  ShopOwnerModel({
+    required this.id,
+    required this.name,
+    required this.email,
+  });
 
   factory ShopOwnerModel.fromJson(dynamic json) {
     if (json is Map<String, dynamic>) {
       return ShopOwnerModel(
-        id: json['_id']?.toString() ?? json['id']?.toString(),
-        name: json['name']?.toString() ?? json['fullName']?.toString() ?? 'Owner',
+        id: json['_id']?.toString() ?? json['id']?.toString() ?? '',
+        name: json['name']?.toString() ?? json['fullName']?.toString() ?? json['ownerName']?.toString() ?? 'Owner',
         email: json['email']?.toString() ?? '',
       );
     }
     if (json is String) {
-      return ShopOwnerModel(id: json, name: 'Owner');
+      return ShopOwnerModel(id: json, name: 'Owner', email: '');
     }
-    return ShopOwnerModel(name: 'Owner');
+    return ShopOwnerModel(id: '', name: 'Owner', email: '');
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      '_id': id,
+      'name': name,
+      'email': email,
+    };
   }
 }
 
@@ -26,7 +38,7 @@ class ShopItemModel {
   final String id;
   final String title;
   final String? description;
-  final String type; // product | event | workshop
+  final String type; // product | class | session | post | event | workshop
   final double price;
   final String? image;
   final int stock;
@@ -40,6 +52,7 @@ class ShopItemModel {
   final dynamic owner; // String or ShopOwnerModel
   final String? ownerName;
   final DateTime? createdAt;
+  final DateTime? updatedAt;
 
   ShopItemModel({
     required this.id,
@@ -59,6 +72,7 @@ class ShopItemModel {
     this.owner,
     this.ownerName,
     this.createdAt,
+    this.updatedAt,
   });
 
   factory ShopItemModel.fromJson(Map<String, dynamic> json, {String? currentUserId}) {
@@ -67,9 +81,18 @@ class ShopItemModel {
       parsedTags = (json['tags'] as List).map((e) => e.toString()).toList();
     }
 
-    final String ownerIdStr = (json['owner'] is Map<String, dynamic>)
-        ? (json['owner']['_id']?.toString() ?? json['owner']['id']?.toString() ?? '')
-        : (json['owner']?.toString() ?? '');
+    ShopOwnerModel? ownerObj;
+    if (json['owner'] is Map<String, dynamic>) {
+      ownerObj = ShopOwnerModel.fromJson(json['owner'] as Map<String, dynamic>);
+    } else if (json['createdBy'] != null) {
+      ownerObj = ShopOwnerModel(
+        id: json['createdBy']?.toString() ?? '',
+        name: json['createdByName']?.toString() ?? json['ownerName']?.toString() ?? 'Owner',
+        email: '',
+      );
+    }
+
+    final String ownerIdStr = ownerObj?.id ?? (json['owner']?.toString() ?? '');
 
     bool isMineFlag = json['isMine'] == true ||
         json['isOwner'] == true ||
@@ -78,8 +101,8 @@ class ShopItemModel {
     String? nameOfOwner;
     if (isMineFlag) {
       nameOfOwner = 'Yours';
-    } else if (json['owner'] is Map<String, dynamic>) {
-      nameOfOwner = json['owner']['name']?.toString() ?? json['owner']['fullName']?.toString() ?? 'Admin';
+    } else if (ownerObj != null && ownerObj.name.isNotEmpty) {
+      nameOfOwner = ownerObj.name;
     } else if (json['ownerName'] != null) {
       nameOfOwner = json['ownerName']?.toString();
     } else if (json['owner'] != null) {
@@ -89,8 +112,8 @@ class ShopItemModel {
 
     return ShopItemModel(
       id: json['_id']?.toString() ?? json['id']?.toString() ?? '',
-      title: json['title']?.toString() ?? 'Untitled Item',
-      description: json['description']?.toString(),
+      title: json['title']?.toString() ?? json['name']?.toString() ?? 'Untitled Item',
+      description: json['description']?.toString() ?? '',
       type: json['type']?.toString().toLowerCase() ?? 'product',
       price: (json['price'] is num)
           ? (json['price'] as num).toDouble()
@@ -110,10 +133,13 @@ class ShopItemModel {
           ? json['isActive'] as bool
           : (json['isActive']?.toString().toLowerCase() == 'true'),
       visibility: json['visibility']?.toString().toLowerCase() ?? 'public',
-      owner: json['owner'],
+      owner: ownerObj ?? json['owner'],
       ownerName: nameOfOwner,
       createdAt: json['createdAt'] != null
           ? DateTime.tryParse(json['createdAt'].toString())
+          : null,
+      updatedAt: json['updatedAt'] != null
+          ? DateTime.tryParse(json['updatedAt'].toString())
           : null,
     );
   }
@@ -131,12 +157,13 @@ class ShopItemModel {
       'price': price,
       if (image != null && image!.isNotEmpty) 'image': image,
       'stock': stock,
+      'isActive': isActive,
+      'visibility': visibility,
       if (date != null) 'date': date!.toIso8601String(),
       if (time != null) 'time': time,
       if (duration != null) 'duration': duration,
       if (capacity != null) 'capacity': capacity,
       'tags': tags,
-      'visibility': visibility,
     };
   }
 }

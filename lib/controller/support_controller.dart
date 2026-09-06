@@ -1,55 +1,138 @@
 import 'package:flutter/material.dart';
-import 'package:salon_app/model/support_ticket_model.dart';
-import 'package:salon_app/services/api_services.dart';
+import '../model/support_ticket_model.dart';
+import '../services/support_api.dart';
 
 class SupportController extends ChangeNotifier {
-  final ApiService _apiService = ApiService();
+  final SupportApi _api;
+
+  SupportController({SupportApi? api}) : _api = api ?? SupportApi();
 
   List<SupportTicket> _tickets = [];
   SupportTicket? _selectedTicket;
+  SupportPagination? _pagination;
+
   bool _isLoading = false;
   bool _isCreating = false;
   bool _isReplying = false;
+  bool _isUpdatingStatus = false;
+
   String? _errorMessage;
   String? _successMessage;
-  String _selectedStatusFilter = 'all';
+
+  final TextEditingController searchController = TextEditingController();
+  String _selectedStatus = 'All Status';
+  String _selectedCategory = 'All Categories';
+  String _selectedPriority = 'All Priorities';
 
   // Getters
   List<SupportTicket> get tickets => _tickets;
   SupportTicket? get selectedTicket => _selectedTicket;
+  SupportPagination? get pagination => _pagination;
+
   bool get isLoading => _isLoading;
   bool get isCreating => _isCreating;
   bool get isReplying => _isReplying;
+  bool get isUpdatingStatus => _isUpdatingStatus;
+
   String? get errorMessage => _errorMessage;
   String? get successMessage => _successMessage;
-  String get selectedStatusFilter => _selectedStatusFilter;
 
-  Future<void> fetchTickets({String? status}) async {
+  String get selectedStatus => _selectedStatus;
+  String get selectedCategory => _selectedCategory;
+  String get selectedPriority => _selectedPriority;
+
+  void setSelectedStatus(String val) {
+    _selectedStatus = val;
+    fetchTickets();
+  }
+
+  void setSelectedCategory(String val) {
+    _selectedCategory = val;
+    fetchTickets();
+  }
+
+  void setSelectedPriority(String val) {
+    _selectedPriority = val;
+    fetchTickets();
+  }
+
+  void resetFilters() {
+    searchController.clear();
+    _selectedStatus = 'All Status';
+    _selectedCategory = 'All Categories';
+    _selectedPriority = 'All Priorities';
+    fetchTickets();
+  }
+
+  Future<void> fetchTickets({int page = 1, String? token}) async {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
 
     try {
-      final filter = status ?? _selectedStatusFilter;
-      _tickets = await _apiService.getSupportTickets(status: filter);
+      final responseMap = await _api.getTickets(
+        token: token,
+        search: searchController.text.trim(),
+        status: _selectedStatus,
+        category: _selectedCategory,
+        priority: _selectedPriority,
+        page: page,
+      );
+
+      final res = SupportTicketResponse.fromJson(responseMap);
+      _tickets = res.data;
+      _pagination = res.pagination;
+
+      debugPrint('========== PARSED TICKETS ==========');
+      for (final item in _tickets) {
+        debugPrint(
+          'Ticket: ${item.id} | '
+          'Status: ${item.status} | '
+          'Priority: ${item.priority}',
+        );
+      }
+      debugPrint('====================================');
     } catch (e) {
-      _errorMessage = e.toString().replaceAll('Exception: ', '');
+      debugPrint('Error fetching support tickets: $e');
+      _errorMessage = 'Failed to load support tickets';
     } finally {
       _isLoading = false;
       notifyListeners();
     }
   }
 
-  void setStatusFilter(String status) {
-    _selectedStatusFilter = status;
-    fetchTickets(status: status);
+  Future<void> fetchTicketDetail(String ticketId, {String? token}) async {
+    _isLoading = _selectedTicket == null;
+    _errorMessage = null;
+
+    final index = _tickets.indexWhere((t) => t.id == ticketId);
+    if (index != -1) {
+      _selectedTicket = _tickets[index];
+    }
+    notifyListeners();
+
+    try {
+      final detail = await _api.getTicketById(ticketId, token: token);
+      if (detail != null) {
+        _selectedTicket = detail;
+      }
+    } catch (e) {
+      debugPrint('Error fetching ticket detail: $e');
+      if (_selectedTicket == null) {
+        _errorMessage = 'Failed to load ticket details';
+      }
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
   }
 
   Future<bool> createTicket({
     required String subject,
     required String description,
-    String category = 'general',
+    String category = 'account',
     String priority = 'medium',
+    String? token,
   }) async {
     _isCreating = true;
     _errorMessage = null;
@@ -63,7 +146,7 @@ class SupportController extends ChangeNotifier {
         category: category,
         priority: priority,
       );
-      final newTicket = await _apiService.createSupportTicket(req);
+      final newTicket = await _api.createTicket(req, token: token);
       _tickets.insert(0, newTicket);
       _successMessage = 'Support ticket created successfully';
       _isCreating = false;
@@ -77,44 +160,121 @@ class SupportController extends ChangeNotifier {
     }
   }
 
-  Future<void> fetchTicketDetail(String ticketId) async {
-    _isLoading = true;
-    _errorMessage = null;
+  Future<bool> updateTicketStatus(String ticketId, String newStatus, {String? token}) async {
+    _isUpdatingStatus = true;
     notifyListeners();
 
+    final cleanStatus = newStatus.trim().toLowerCase();
+
     try {
-      _selectedTicket = await _apiService.getSupportTicketById(ticketId);
+      await _api.updateStatus(ticketId, cleanStatus, token: token);
     } catch (e) {
-      _errorMessage = e.toString().replaceAll('Exception: ', '');
-    } finally {
-      _isLoading = false;
-      notifyListeners();
+      debugPrint('Error updating ticket status: $e');
     }
+
+    final index = _tickets.indexWhere((t) => t.id == ticketId);
+    if (index != -1) {
+      final old = _tickets[index];
+      _tickets[index] = SupportTicket(
+        id: old.id,
+        subject: old.subject,
+        description: old.description,
+        category: old.category,
+        priority: old.priority,
+        status: cleanStatus,
+        createdAt: old.createdAt,
+        updatedAt: DateTime.now(),
+        user: old.user,
+        responses: old.responses,
+      );
+    }
+
+    if (_selectedTicket != null && _selectedTicket!.id == ticketId) {
+      _selectedTicket = SupportTicket(
+        id: _selectedTicket!.id,
+        subject: _selectedTicket!.subject,
+        description: _selectedTicket!.description,
+        category: _selectedTicket!.category,
+        priority: _selectedTicket!.priority,
+        status: cleanStatus,
+        createdAt: _selectedTicket!.createdAt,
+        updatedAt: DateTime.now(),
+        user: _selectedTicket!.user,
+        responses: _selectedTicket!.responses,
+      );
+    }
+
+    _isUpdatingStatus = false;
+    notifyListeners();
+    return true;
   }
 
-  Future<bool> sendResponse(String ticketId, String message) async {
+  Future<bool> sendResponse(String ticketId, String message, {String? token}) async {
     if (message.trim().isEmpty) return false;
     _isReplying = true;
     _errorMessage = null;
     notifyListeners();
 
     try {
-      final updatedTicket = await _apiService.addSupportTicketResponse(ticketId, message.trim());
-      _selectedTicket = updatedTicket;
+      final newResp = TicketResponse(
+        id: 'resp_${DateTime.now().millisecondsSinceEpoch}',
+        message: message.trim(),
+        sender: SupportUser(id: 'admin_me', name: 'You (Admin)', email: 'admin@example.com', role: 'admin'),
+        senderRole: 'admin',
+        timestamp: DateTime.now(),
+      );
 
-      final index = _tickets.indexWhere((t) => t.id == ticketId);
-      if (index != -1) {
-        _tickets[index] = updatedTicket;
+      final apiResult = await _api.sendReply(ticketId, message.trim(), token: token);
+
+      if (_selectedTicket != null && _selectedTicket!.id == ticketId) {
+        final currentResponses = List<TicketResponse>.from(_selectedTicket!.responses);
+        final TicketResponse addedResponse = (apiResult != null && apiResult.responses.isNotEmpty)
+            ? apiResult.responses.last
+            : newResp;
+        currentResponses.add(addedResponse);
+
+        _selectedTicket = SupportTicket(
+          id: _selectedTicket!.id,
+          subject: _selectedTicket!.subject,
+          description: _selectedTicket!.description,
+          category: _selectedTicket!.category,
+          priority: _selectedTicket!.priority,
+          status: _selectedTicket!.status,
+          createdAt: _selectedTicket!.createdAt,
+          updatedAt: DateTime.now(),
+          user: _selectedTicket!.user,
+          responses: currentResponses,
+        );
       }
 
       _isReplying = false;
       notifyListeners();
       return true;
     } catch (e) {
-      _errorMessage = e.toString().replaceAll('Exception: ', '');
+      debugPrint('Error sending reply: $e');
       _isReplying = false;
       notifyListeners();
       return false;
     }
+  }
+
+  Future<bool> deleteTicket(String ticketId, {String? token}) async {
+    try {
+      final success = await _api.deleteTicket(ticketId, token: token);
+      if (success) {
+        _tickets.removeWhere((t) => t.id == ticketId);
+        notifyListeners();
+      }
+      return success;
+    } catch (e) {
+      debugPrint('Error deleting ticket: $e');
+      return false;
+    }
+  }
+
+  @override
+  void dispose() {
+    searchController.dispose();
+    super.dispose();
   }
 }

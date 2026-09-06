@@ -34,13 +34,13 @@ class ShopController extends ChangeNotifier {
     // Filter by category
     final cat = _selectedCategory.toLowerCase();
     if (cat.contains('product')) {
-      list = list.where((i) => i.type == 'product').toList();
+      list = list.where((i) => i.type.toLowerCase() == 'product').toList();
     } else if (cat.contains('class')) {
-      list = list.where((i) => i.type == 'class' || i.type == 'event' || i.type == 'workshop').toList();
+      list = list.where((i) => i.type.toLowerCase() == 'class' || i.type.toLowerCase() == 'workshop').toList();
     } else if (cat.contains('session')) {
-      list = list.where((i) => i.type == 'session' || i.type == 'event' || i.type == 'workshop').toList();
+      list = list.where((i) => i.type.toLowerCase() == 'session' || i.type.toLowerCase() == 'event').toList();
     } else if (cat.contains('post')) {
-      list = list.where((i) => i.type == 'post').toList();
+      list = list.where((i) => i.type.toLowerCase() == 'post').toList();
     }
 
     return list;
@@ -48,32 +48,38 @@ class ShopController extends ChangeNotifier {
 
   // Counts for category badges
   int get allCount => currentTabItems.length;
-  int get productsCount => currentTabItems.where((i) => i.type == 'product').length;
-  int get classesCount => currentTabItems.where((i) => i.type == 'class' || i.type == 'event').length;
-  int get sessionsCount => currentTabItems.where((i) => i.type == 'session' || i.type == 'workshop').length;
-  int get postsCount => currentTabItems.where((i) => i.type == 'post').length;
+  int get productsCount => currentTabItems.where((i) => i.type.toLowerCase() == 'product').length;
+  int get classesCount => currentTabItems.where((i) => i.type.toLowerCase() == 'class' || i.type.toLowerCase() == 'workshop').length;
+  int get sessionsCount => currentTabItems.where((i) => i.type.toLowerCase() == 'session' || i.type.toLowerCase() == 'event').length;
+  int get postsCount => currentTabItems.where((i) => i.type.toLowerCase() == 'post').length;
 
-  String _getApiTypeForCategory(String category) {
+  String getApiTypeForCategory(String category) {
     switch (category.toLowerCase()) {
       case 'products':
+      case 'product':
         return 'product';
       case 'classes':
-        return 'workshop';
+      case 'class':
+        return 'class';
       case 'sessions':
-        return 'event';
+      case 'session':
+        return 'session';
+      case 'posts':
+      case 'post':
+        return 'post';
       default:
         return 'all';
     }
   }
 
-  Future<void> fetchItems({String? type}) async {
+  Future<void> fetchItems() async {
     _isLoading = true;
     _error = null;
     notifyListeners();
 
     try {
-      final reqType = type ?? _getApiTypeForCategory(_selectedCategory);
-      _items = await _service.getShopItems(type: reqType);
+      // Fetch all shop items so category count badges remain full & accurate like web
+      _items = await _service.getShopItems(type: 'all');
     } catch (e) {
       _error = e.toString().replaceFirst('Exception: ', '');
     } finally {
@@ -91,7 +97,7 @@ class ShopController extends ChangeNotifier {
   void setCategory(String category) {
     if (_selectedCategory == category) return;
     _selectedCategory = category;
-    fetchItems(type: _getApiTypeForCategory(category));
+    notifyListeners();
   }
 
   Future<bool> addItem(Map<String, dynamic> bodyData) async {
@@ -129,9 +135,10 @@ class ShopController extends ChangeNotifier {
     }
   }
 
-  Future<bool> deleteItem(String id) async {
+  Future<bool> deleteItem(String id, {String? type}) async {
     try {
-      final success = await _service.deleteShopItem(id);
+      final item = _items.firstWhere((i) => i.id == id, orElse: () => ShopItemModel(id: id, title: '', type: type ?? 'product'));
+      final success = await _service.deleteShopItem(id, type: type ?? item.type);
       if (success) {
         _items.removeWhere((i) => i.id == id);
         notifyListeners();

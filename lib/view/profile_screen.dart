@@ -59,9 +59,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final authUser = context.watch<AuthController>().user;
     final p = controller.profileModel;
     final map = {
-      'name': (p?.name != null && p!.name!.trim().isNotEmpty) ? p.name : (authUser?.name ?? 'No Name'),
-      'email': (p?.email != null && p!.email!.trim().isNotEmpty) ? p.email : (authUser?.email ?? 'No Email'),
-      'phone': (p?.phone != null && p!.phone!.trim().isNotEmpty) ? p.phone : (authUser?.phone ?? 'No Phone'),
+      'name': (p?.name != null && p!.name!.trim().isNotEmpty)
+          ? p.name
+          : (authUser?.name ?? 'No Name'),
+      'email': (p?.email != null && p!.email!.trim().isNotEmpty)
+          ? p.email
+          : (authUser?.email ?? 'No Email'),
+      'phone': (p?.phone != null && p!.phone!.trim().isNotEmpty)
+          ? p.phone
+          : (authUser?.phone ?? 'No Phone'),
       'profileImage': p?.profileImage ?? authUser?.avatarUrl,
       'bannerImage': p?.bannerImage,
       'businessName': p?.businessName ?? 'Beauty Services',
@@ -74,64 +80,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
       onShare: () {
         Navigator.push(
           context,
-          MaterialPageRoute(
-            builder: (_) => const PortfolioQRScreen(),
-          ),
+          MaterialPageRoute(builder: (_) => const PortfolioQRScreen()),
         );
       },
       onEdit: () => _openEditProfileScreen(controller),
-    );
-  }
-
-  Widget _buildTag(String label) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.2),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        label,
-        style: const TextStyle(fontSize: 11, color: Colors.white),
-      ),
-    );
-  }
-
-  Widget _buildActionButton({
-    required IconData icon,
-    required String label,
-    required VoidCallback onTap,
-  }) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.2),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(10),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 9),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, color: Colors.white, size: 16),
-                const SizedBox(width: 5),
-                Text(
-                  label,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 
@@ -420,7 +372,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       child: const Text(
                         'Add Portfolio Items',
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ],
@@ -447,18 +402,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   final item = items[idx];
                   final String? beforeUrl = item.beforeImage != null
                       ? (item.beforeImage!.startsWith('http')
-                          ? item.beforeImage!
-                          : 'https://beautyleap.onrender.com${item.beforeImage!}')
+                            ? item.beforeImage!
+                            : 'https://beautyleap.onrender.com${item.beforeImage!}')
                       : null;
                   final String? afterUrl = item.afterImage != null
                       ? (item.afterImage!.startsWith('http')
-                          ? item.afterImage!
-                          : 'https://beautyleap.onrender.com${item.afterImage!}')
+                            ? item.afterImage!
+                            : 'https://beautyleap.onrender.com${item.afterImage!}')
                       : null;
                   final String? singleUrl = item.singleImage != null
                       ? (item.singleImage!.startsWith('http')
-                          ? item.singleImage!
-                          : 'https://beautyleap.onrender.com${item.singleImage!}')
+                            ? item.singleImage!
+                            : 'https://beautyleap.onrender.com${item.singleImage!}')
                       : null;
 
                   return Container(
@@ -475,7 +430,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         Expanded(
                           child: Container(
                             color: Colors.grey[200],
-                            child: item.type == 'before-after' && (beforeUrl != null || afterUrl != null)
+                            child:
+                                item.type == 'before-after' &&
+                                    (beforeUrl != null || afterUrl != null)
                                 ? Row(
                                     children: [
                                       if (beforeUrl != null)
@@ -486,15 +443,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                               Image.network(
                                                 beforeUrl,
                                                 fit: BoxFit.cover,
-                                                errorBuilder: (_, __, ___) => const Icon(Icons.image, color: Colors.grey),
+                                                errorBuilder: (_, __, ___) =>
+                                                    const Icon(
+                                                      Icons.image,
+                                                      color: Colors.grey,
+                                                    ),
                                               ),
                                               Positioned(
                                                 top: 4,
                                                 left: 4,
                                                 child: Container(
-                                                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                                                  color: Colors.blue.withOpacity(0.8),
-                                                  child: const Text('Before', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold)),
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        horizontal: 4,
+                                                        vertical: 2,
+                                                      ),
+                                                  color: Colors.blue
+                                                      .withOpacity(0.8),
+                                                  child: const Text(
+                                                    'Before',
+                                                    style: TextStyle(
+                                                      color: Colors.white,
+                                                      fontSize: 9,
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                    ),
+                                                  ),
                                                 ),
                                               ),
                                             ],
@@ -508,15 +482,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                               Image.network(
                                                 afterUrl,
                                                 fit: BoxFit.cover,
-                                                errorBuilder: (_, __, ___) => const Icon(Icons.image, color: Colors.grey),
+                                                errorBuilder: (_, __, ___) =>
+                                                    const Icon(
+                                                      Icons.image,
+                                                      color: Colors.grey,
+                                                    ),
                                               ),
                                               Positioned(
                                                 top: 4,
                                                 right: 4,
                                                 child: Container(
-                                                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                                                  color: Colors.green.withOpacity(0.8),
-                                                  child: const Text('After', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold)),
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        horizontal: 4,
+                                                        vertical: 2,
+                                                      ),
+                                                  color: Colors.green
+                                                      .withOpacity(0.8),
+                                                  child: const Text(
+                                                    'After',
+                                                    style: TextStyle(
+                                                      color: Colors.white,
+                                                      fontSize: 9,
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                    ),
+                                                  ),
                                                 ),
                                               ),
                                             ],
@@ -525,13 +516,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     ],
                                   )
                                 : (singleUrl != null
-                                    ? Image.network(
-                                        singleUrl,
-                                        fit: BoxFit.cover,
-                                        width: double.infinity,
-                                        errorBuilder: (_, __, ___) => const Icon(Icons.image, color: Colors.grey),
-                                      )
-                                    : const Center(child: Icon(Icons.image, color: Colors.grey))),
+                                      ? Image.network(
+                                          singleUrl,
+                                          fit: BoxFit.cover,
+                                          width: double.infinity,
+                                          errorBuilder: (_, __, ___) =>
+                                              const Icon(
+                                                Icons.image,
+                                                color: Colors.grey,
+                                              ),
+                                        )
+                                      : const Center(
+                                          child: Icon(
+                                            Icons.image,
+                                            color: Colors.grey,
+                                          ),
+                                        )),
                           ),
                         ),
                         Padding(
@@ -588,7 +588,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     merged['name'] ??= controller.profileModel?.name ?? authUser?.name;
     merged['email'] ??= controller.profileModel?.email ?? authUser?.email;
     merged['phone'] ??= controller.profileModel?.phone ?? authUser?.phone;
-    merged['profileImage'] ??= controller.profileModel?.profileImage ?? authUser?.avatarUrl;
+    merged['profileImage'] ??=
+        controller.profileModel?.profileImage ?? authUser?.avatarUrl;
     merged['bannerImage'] ??= controller.profileModel?.bannerImage;
     merged['businessImage'] ??= controller.profileModel?.businessImage;
 

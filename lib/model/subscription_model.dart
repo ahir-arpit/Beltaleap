@@ -20,16 +20,42 @@ class SubscriptionPlan {
   });
 
   factory SubscriptionPlan.fromJson(Map<String, dynamic> json) {
+    List<String> parsedFeatures = [];
+    if (json['features'] is List) {
+      parsedFeatures = (json['features'] as List).map((e) => e.toString()).toList();
+    } else if (json['features'] != null) {
+      parsedFeatures = [json['features'].toString()];
+    }
+
+    double parsedPrice = 0.0;
+    if (json['price'] is num) {
+      parsedPrice = (json['price'] as num).toDouble();
+    } else if (json['price'] != null) {
+      parsedPrice = double.tryParse(json['price'].toString()) ?? 0.0;
+    }
+
+    double? parsedOriginal;
+    if (json['originalPrice'] is num) {
+      parsedOriginal = (json['originalPrice'] as num).toDouble();
+    } else if (json['originalPrice'] != null) {
+      parsedOriginal = double.tryParse(json['originalPrice'].toString());
+    }
+
+    int parsedDuration = 0;
+    if (json['duration'] is num) {
+      parsedDuration = (json['duration'] as num).toInt();
+    } else if (json['duration'] != null) {
+      parsedDuration = int.tryParse(json['duration'].toString()) ?? 0;
+    }
+
     return SubscriptionPlan(
-      id: json['_id'] ?? json['id'] ?? '',
-      name: json['name'] ?? '',
-      price: (json['price'] ?? 0).toDouble(),
-      originalPrice: json['originalPrice'] != null
-          ? (json['originalPrice'] as num).toDouble()
-          : null,
-      duration: json['duration'] ?? 0,
-      features: List<String>.from(json['features'] ?? []),
-      isActive: json['isActive'] ?? false,
+      id: json['_id']?.toString() ?? json['id']?.toString() ?? '',
+      name: json['name']?.toString() ?? '',
+      price: parsedPrice,
+      originalPrice: parsedOriginal,
+      duration: parsedDuration,
+      features: parsedFeatures,
+      isActive: json['isActive'] == true,
       createdAt: json['createdAt'] != null
           ? DateTime.tryParse(json['createdAt'].toString())
           : null,

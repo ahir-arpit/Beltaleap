@@ -9,10 +9,12 @@ import 'package:salon_app/view/calender_view.dart';
 import 'package:salon_app/view/client_view.dart';
 import 'package:salon_app/view/home_view.dart';
 import 'package:salon_app/view/review_screen.dart';
-import 'package:salon_app/view/service_screen.dart';
 import 'package:salon_app/view/setting_scrreen.dart';
 import 'package:salon_app/view/shop_screen.dart';
 import 'package:salon_app/controller/shop_controller.dart';
+import 'package:salon_app/controller/auth_controller.dart';
+import 'package:salon_app/utils/permission_guard.dart';
+import 'package:salon_app/widgets/permission_dialogs.dart';
 import 'package:salon_app/widgets/bottom_navigation.dart';
 
 class ReviewListScreen extends StatefulWidget {
@@ -63,6 +65,18 @@ class _ReviewListScreenState extends State<ReviewListScreen> {
               );
               break;
             case 3:
+              final user = context.read<AuthController>().user;
+              if (user != null) {
+                final allowed = checkPermission(
+                  context: context,
+                  user: user,
+                  permission: AppPermissions.canUseAIMentor,
+                  adminControl: AdminControls.aiMentor,
+                  deniedMessage: 'You do not have permission to use AI Mentor',
+                  disabledMessage: 'AI Mentor has been disabled',
+                );
+                if (!allowed) break;
+              }
               Navigator.pushReplacement(
                 context,
                 MaterialPageRoute(
@@ -70,6 +84,17 @@ class _ReviewListScreenState extends State<ReviewListScreen> {
               );
               break;
             case 4:
+              final user = context.read<AuthController>().user;
+              if (user != null) {
+                final allowed = checkPermission(
+                  context: context,
+                  user: user,
+                  permission: AppPermissions.canAccessShop,
+                  deniedMessage: 'You do not have permission to access the shop',
+                  disabledMessage: 'Shop access has been disabled',
+                );
+                if (!allowed) break;
+              }
               Navigator.pushReplacement(
                 context,
                 MaterialPageRoute(

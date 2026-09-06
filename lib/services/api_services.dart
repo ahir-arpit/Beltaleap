@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io'; // Added for File support
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:salon_app/model/booking_model.dart';
 import 'package:salon_app/model/business_model.dart';
@@ -239,7 +240,7 @@ class ApiService {
     print("URL: ${ApiConstants.updatePassword}");
     print("BODY: ${jsonEncode(model.toJson())}");
 
-    final res = await http.put(
+    final res = await http.post(
       Uri.parse(ApiConstants.updatePassword),
       headers: await _headers(),
       body: jsonEncode(model.toJson()),
@@ -549,6 +550,19 @@ class ApiService {
       return _handleResponse(res);
     } catch (e) {
       print("UPDATE CLIENT ERROR: $e");
+      rethrow;
+    }
+  }
+
+  static Future<Map<String, dynamic>> deleteClient(String id) async {
+    try {
+      final res = await http.delete(
+        Uri.parse(ApiConstants.updateClient(id)),
+        headers: await _headers(),
+      );
+      return _handleResponse(res);
+    } catch (e) {
+      print("DELETE CLIENT ERROR: $e");
       rethrow;
     }
   }
@@ -952,6 +966,24 @@ class ApiService {
       body: jsonEncode({'message': message}),
     );
     return _handleResponse(res);
+  }
+
+  static Future<List<dynamic>> fetchAiChatHistory() async {
+    try {
+      final res = await http.get(
+        Uri.parse(ApiConstants.aiChat),
+        headers: await _headers(),
+      );
+      final data = _handleResponse(res);
+      if (data is List) return data;
+      if (data is Map && data['history'] is List) return data['history'] as List;
+      if (data is Map && data['messages'] is List) return data['messages'] as List;
+      if (data is Map && data['data'] is List) return data['data'] as List;
+      return [];
+    } catch (e) {
+      debugPrint("FETCH AI CHAT HISTORY ERROR => $e");
+      return [];
+    }
   }
 
   // ────────────────────────────────────────────────────────────

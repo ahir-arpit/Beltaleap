@@ -14,7 +14,8 @@ class MyOrdersScreen extends StatefulWidget {
 class _MyOrdersScreenState extends State<MyOrdersScreen> {
   final OrderService _orderService = OrderService();
 
-  int _modeIndex = 0; // 0 = Sales (Seller received orders), 1 = Purchases (Buyer orders)
+  int _modeIndex =
+      0; // 0 = Sales (Seller received orders), 1 = Purchases (Buyer orders)
   String _selectedStatus = 'All';
 
   final List<String> _statuses = [
@@ -24,7 +25,7 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
     'Processing',
     'Shipped',
     'Delivered',
-    'Cancelled'
+    'Cancelled',
   ];
 
   List<ShopOrderModel> _orders = [];
@@ -209,7 +210,12 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
                   children: [
                     Text(
                       '🛒',
-                      style: TextStyle(fontSize: 13, color: _modeIndex == 0 ? const Color(0xFF8B5CF6) : Colors.white70),
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: _modeIndex == 0
+                            ? const Color(0xFF8B5CF6)
+                            : Colors.white70,
+                      ),
                     ),
                     const SizedBox(width: 6),
                     Text(
@@ -217,7 +223,9 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.bold,
-                        color: _modeIndex == 0 ? const Color(0xFF8B5CF6) : Colors.white70,
+                        color: _modeIndex == 0
+                            ? const Color(0xFF8B5CF6)
+                            : Colors.white70,
                       ),
                     ),
                   ],
@@ -242,7 +250,12 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
                   children: [
                     Text(
                       '🛍️',
-                      style: TextStyle(fontSize: 13, color: _modeIndex == 1 ? const Color(0xFF8B5CF6) : Colors.white70),
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: _modeIndex == 1
+                            ? const Color(0xFF8B5CF6)
+                            : Colors.white70,
+                      ),
                     ),
                     const SizedBox(width: 6),
                     Text(
@@ -250,7 +263,9 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.bold,
-                        color: _modeIndex == 1 ? const Color(0xFF8B5CF6) : Colors.white70,
+                        color: _modeIndex == 1
+                            ? const Color(0xFF8B5CF6)
+                            : Colors.white70,
                       ),
                     ),
                   ],
@@ -272,7 +287,8 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
         separatorBuilder: (_, __) => const SizedBox(width: 6),
         itemBuilder: (context, index) {
           final status = _statuses[index];
-          final isSelected = _selectedStatus.toLowerCase() == status.toLowerCase();
+          final isSelected =
+              _selectedStatus.toLowerCase() == status.toLowerCase();
 
           return InkWell(
             onTap: () => _onStatusTabSelected(status),
@@ -280,7 +296,9 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
               decoration: BoxDecoration(
-                color: isSelected ? Colors.white : Colors.white.withOpacity(0.2),
+                color: isSelected
+                    ? Colors.white
+                    : Colors.white.withOpacity(0.2),
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Text(
@@ -312,7 +330,11 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.error_outline, size: 48, color: Colors.redAccent),
+              const Icon(
+                Icons.error_outline,
+                size: 48,
+                color: Colors.redAccent,
+              ),
               const SizedBox(height: 12),
               Text(
                 _error!,
@@ -393,7 +415,8 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
         ? DateFormat('dd MMM, hh:mm a').format(order.createdAt!)
         : 'N/A';
     final ownerName = order.buyerName.isNotEmpty ? order.buyerName : 'Admin';
-    final orderIdFormatted = '#ORD${order.id.length > 5 ? order.id.substring(order.id.length - 5) : order.id}';
+    final orderIdFormatted =
+        '#ORD${order.id.length > 5 ? order.id.substring(order.id.length - 5) : order.id}';
 
     return Container(
       padding: const EdgeInsets.all(18),
@@ -430,11 +453,18 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
                   const SizedBox(height: 2),
                   Row(
                     children: [
-                      const Icon(Icons.access_time, size: 12, color: Color(0xFF9CA3AF)),
+                      const Icon(
+                        Icons.access_time,
+                        size: 12,
+                        color: Color(0xFF9CA3AF),
+                      ),
                       const SizedBox(width: 4),
                       Text(
                         '$dateStr · $ownerName',
-                        style: const TextStyle(fontSize: 11, color: Color(0xFF9CA3AF)),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: Color(0xFF9CA3AF),
+                        ),
                       ),
                     ],
                   ),
@@ -512,7 +542,11 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
                       ),
                     ),
                     SizedBox(width: 2),
-                    Icon(Icons.chevron_right, size: 16, color: Color(0xFF2563EB)),
+                    Icon(
+                      Icons.chevron_right,
+                      size: 16,
+                      color: Color(0xFF2563EB),
+                    ),
                   ],
                 ),
               ),
@@ -643,14 +677,18 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
                     color: isCompleted ? Colors.white : const Color(0xFFF9FAFB),
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: isCompleted ? const Color(0xFF2563EB) : const Color(0xFFE5E7EB),
+                      color: isCompleted
+                          ? const Color(0xFF2563EB)
+                          : const Color(0xFFE5E7EB),
                       width: 2,
                     ),
                   ),
                   child: Icon(
                     step['icon'] as IconData,
                     size: 15,
-                    color: isCompleted ? const Color(0xFF2563EB) : const Color(0xFF9CA3AF),
+                    color: isCompleted
+                        ? const Color(0xFF2563EB)
+                        : const Color(0xFF9CA3AF),
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -658,8 +696,12 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
                   step['name'] as String,
                   style: TextStyle(
                     fontSize: 9,
-                    fontWeight: isCompleted ? FontWeight.bold : FontWeight.normal,
-                    color: isCompleted ? const Color(0xFF1F2937) : const Color(0xFF9CA3AF),
+                    fontWeight: isCompleted
+                        ? FontWeight.bold
+                        : FontWeight.normal,
+                    color: isCompleted
+                        ? const Color(0xFF1F2937)
+                        : const Color(0xFF9CA3AF),
                   ),
                 ),
               ],
@@ -693,37 +735,9 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
       case 'pending':
         return 'Placed';
       default:
-        return status.isNotEmpty ? '${status[0].toUpperCase()}${status.substring(1)}' : 'Placed';
+        return status.isNotEmpty
+            ? '${status[0].toUpperCase()}${status.substring(1)}'
+            : 'Placed';
     }
-  }
-
-  void _showOrderDetailsDialog(ShopOrderModel order) {
-    showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text('Order #${order.id}'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Buyer: ${order.buyerName} (${order.buyerPhone})'),
-            const SizedBox(height: 8),
-            Text('Status: ${order.status}'),
-            const SizedBox(height: 8),
-            Text('Total: ₹${order.totalAmount.toStringAsFixed(2)}'),
-            const Divider(height: 16),
-            const Text('Items:', style: TextStyle(fontWeight: FontWeight.bold)),
-            ...order.items.map((i) => Text('• ${i.displayName} x${i.quantity} (₹${i.price})')),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Close'),
-          ),
-        ],
-      ),
-    );
   }
 }

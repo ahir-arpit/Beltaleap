@@ -8,12 +8,15 @@ import 'package:salon_app/view/ai_menter_screen.dart';
 import 'package:salon_app/view/calender_view.dart';
 import 'package:salon_app/view/client_info.dart';
 import 'package:salon_app/view/promote_view.dart';
-import 'package:salon_app/view/service_screen.dart';
 import 'package:salon_app/view/setting_scrreen.dart';
 import 'package:salon_app/view/shop_screen.dart';
 import 'package:salon_app/controller/shop_controller.dart';
+import 'package:salon_app/controller/auth_controller.dart';
+import 'package:salon_app/widgets/permission_dialogs.dart';
 import 'package:salon_app/widgets/bottom_navigation.dart';
 import 'package:salon_app/view/add_client.dart';
+import 'package:salon_app/utils/permission_guard.dart';
+import 'package:salon_app/widgets/permission_view.dart';
 import 'package:salon_app/view/home_view.dart'; // adjust path if HomeView lives elsewhere
 
 class ClientsView extends StatefulWidget {
@@ -44,6 +47,18 @@ class _ClientsViewState extends State<ClientsView> {
   }
 
   void _goToAddClient() async {
+    final user = context.read<AuthController>().user;
+    if (user == null) return;
+
+    final allowed = checkPermission(
+      context: context,
+      user: user,
+      permission: AppPermissions.canAddClient,
+      deniedMessage: 'You do not have permission to add clients',
+      disabledMessage: 'Adding clients has been disabled',
+    );
+    if (!allowed) return;
+
     final added = await Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => const AddClientScreen()),
@@ -51,6 +66,67 @@ class _ClientsViewState extends State<ClientsView> {
     if (added == true && mounted) {
       context.read<ClientController>().loadClients();
     }
+  }
+
+  void _editClient(ClientModel client) async {
+    final user = context.read<AuthController>().user;
+    if (user == null) return;
+
+    final allowed = checkPermission(
+      context: context,
+      user: user,
+      permission: AppPermissions.canEditClient,
+      deniedMessage: 'You do not have permission to edit clients',
+      disabledMessage: 'Editing clients has been disabled',
+    );
+    if (!allowed) return;
+
+    // Edit Client navigation / flow
+    final updated = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AddClientScreen(client: client),
+      ),
+    );
+    if (updated == true && mounted) {
+      context.read<ClientController>().loadClients();
+    }
+  }
+
+  void _deleteClient(String clientId) {
+    final user = context.read<AuthController>().user;
+    if (user == null) return;
+
+    final allowed = checkPermission(
+      context: context,
+      user: user,
+      permission: AppPermissions.canDeleteClient,
+      deniedMessage: 'You do not have permission to delete clients',
+      disabledMessage: 'Deleting clients has been disabled',
+    );
+    if (!allowed) return;
+
+    // Delete Client confirmation
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete Client'),
+        content: const Text('Are you sure you want to delete this client?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              context.read<ClientController>().deleteClient(clientId);
+            },
+            child: const Text('Delete', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -80,12 +156,35 @@ class _ClientsViewState extends State<ClientsView> {
               );
               break;
             case 3:
+              final user = context.read<AuthController>().user;
+              if (user != null) {
+                final allowed = checkPermission(
+                  context: context,
+                  user: user,
+                  permission: AppPermissions.canUseAIMentor,
+                  adminControl: AdminControls.aiMentor,
+                  deniedMessage: 'You do not have permission to use AI Mentor',
+                  disabledMessage: 'AI Mentor has been disabled',
+                );
+                if (!allowed) break;
+              }
               Navigator.pushReplacement(
                 context,
                 MaterialPageRoute(builder: (_) => const AiMentorScreen(initialSelectedIndex: 3,)),
               );
               break;
             case 4:
+              final user = context.read<AuthController>().user;
+              if (user != null) {
+                final allowed = checkPermission(
+                  context: context,
+                  user: user,
+                  permission: AppPermissions.canAccessShop,
+                  deniedMessage: 'You do not have permission to access the shop',
+                  disabledMessage: 'Shop access has been disabled',
+                );
+                if (!allowed) break;
+              }
               Navigator.pushReplacement(
                 context,
                 MaterialPageRoute(
@@ -148,7 +247,11 @@ class _ClientsViewState extends State<ClientsView> {
                     padding: const EdgeInsets.fromLTRB(12, 0, 12, 100),
                     sliver: SliverList(
                       delegate: SliverChildBuilderDelegate(
-                        (context, i) => _ClientCard(client: ctrl.clients[i]),
+                        (context, i) => _ClientCard(
+                          client: ctrl.clients[i],
+                          onEdit: () => _editClient(ctrl.clients[i]),
+                          onDelete: () => _deleteClient(ctrl.clients[i].id),
+                        ),
                         childCount: ctrl.clients.length,
                       ),
                     ),
@@ -204,23 +307,31 @@ class _Header extends StatelessWidget {
                     ),
                   ),
                   const Spacer(),
-                  _ActionBtn(
-                    icon: Icons.bolt_rounded,
-                    label: 'Promote',
-                    onTap: () {
-                      showModalBottomSheet(
-                        context: context,
-                        isScrollControlled: true,
-                        backgroundColor: Colors.transparent,
-                        builder: (_) => ChangeNotifierProvider.value(
-                          value: context.read<ClientController>(),
-                          child: const SelectCustomersBottomSheet(),
+                  PermissionView(
+                    permission: AppPermissions.canPromoteClient,
+                    adminControl: AdminControls.promotion,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _ActionBtn(
+                          icon: Icons.bolt_rounded,
+                          label: 'Promote',
+                          onTap: () {
+                            showModalBottomSheet(
+                              context: context,
+                              isScrollControlled: true,
+                              backgroundColor: Colors.transparent,
+                              builder: (_) => ChangeNotifierProvider.value(
+                                value: context.read<ClientController>(),
+                                child: const SelectCustomersBottomSheet(),
+                              ),
+                            );
+                          },
                         ),
-                      );
-                    },
+                        const SizedBox(width: 8),
+                      ],
+                    ),
                   ),
-
-                  const SizedBox(width: 8),
                   _ActionBtn(icon: Icons.add, label: 'Add', onTap: onAddClient),
                 ],
               ),
@@ -419,14 +530,24 @@ class _FilterChip extends StatelessWidget {
 // ── Client Card ───────────────────────────────────────────────
 class _ClientCard extends StatelessWidget {
   final ClientModel client;
-  const _ClientCard({required this.client});
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
+
+  const _ClientCard({
+    required this.client,
+    this.onEdit,
+    this.onDelete,
+  });
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: (){ 
-        Navigator.push(context, MaterialPageRoute(builder: (_)=>ClientInfoScreen(clientId: client.id) 
-        ) 
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => ClientInfoScreen(clientId: client.id),
+          ),
         );
       },
       child: Container(
@@ -547,10 +668,42 @@ class _ClientCard extends StatelessWidget {
                 ],
               ),
             ),
-            Icon(
-              Icons.chevron_right,
-              color: Colors.white.withOpacity(0.6),
-              size: 18,
+            PopupMenuButton<String>(
+              icon: Icon(
+                Icons.more_vert,
+                color: Colors.white.withOpacity(0.6),
+                size: 18,
+              ),
+              color: const Color(0xFF1F2937),
+              onSelected: (val) {
+                if (val == 'edit') {
+                  onEdit?.call();
+                } else if (val == 'delete') {
+                  onDelete?.call();
+                }
+              },
+              itemBuilder: (ctx) => [
+                const PopupMenuItem(
+                  value: 'edit',
+                  child: Row(
+                    children: [
+                      Icon(Icons.edit, size: 16, color: Colors.white),
+                      SizedBox(width: 8),
+                      Text('Edit', style: TextStyle(color: Colors.white)),
+                    ],
+                  ),
+                ),
+                const PopupMenuItem(
+                  value: 'delete',
+                  child: Row(
+                    children: [
+                      Icon(Icons.delete, size: 16, color: Colors.redAccent),
+                      SizedBox(width: 8),
+                      Text('Delete', style: TextStyle(color: Colors.redAccent)),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ],
         ),

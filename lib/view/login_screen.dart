@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'package:salon_app/controller/auth_controller.dart';
+import 'package:salon_app/view/admin_dashboard_screen.dart';
 import 'package:salon_app/view/signup_screen.dart';
 import 'package:salon_app/view/home_view.dart';
 
@@ -74,9 +75,13 @@ class _LoginScreenState extends State<LoginScreen>
       if (!mounted) return;
 
       if (success) {
+        final targetScreen = authController.isAdmin
+            ? const AdminDashboardScreen()
+            : const HomeView();
+
         Navigator.of(context).pushReplacement(
           PageRouteBuilder(
-            pageBuilder: (_, __, ___) => const HomeView(),
+            pageBuilder: (_, __, ___) => targetScreen,
             transitionsBuilder: (_, anim, __, child) =>
                 FadeTransition(opacity: anim, child: child),
             transitionDuration: const Duration(milliseconds: 500),

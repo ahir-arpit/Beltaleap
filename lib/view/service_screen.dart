@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:salon_app/controller/auth_controller.dart';
 import 'package:salon_app/controller/service_controller.dart';
 import 'package:salon_app/model/service_model.dart';
+import 'package:salon_app/utils/permission_guard.dart';
 import 'package:salon_app/view/add_service.dart';
+import 'package:salon_app/widgets/permission_dialogs.dart';
 
 class ServicesProductScreen extends StatefulWidget {
   final int initialSelectedIndex;
@@ -98,6 +102,18 @@ class _ServiceScreenState extends State<ServicesProductScreen> {
               ),
               GestureDetector(
                 onTap: () {
+                  final user = context.read<AuthController>().user;
+                  if (user != null) {
+                    final allowed = checkPermission(
+                      context: context,
+                      user: user,
+                      permission: AppPermissions.canAddService,
+                      deniedMessage: 'You do not have permission to add services',
+                      disabledMessage: 'Adding services has been disabled',
+                    );
+                    if (!allowed) return;
+                  }
+
                   Navigator.push(
                     context,
                     MaterialPageRoute(

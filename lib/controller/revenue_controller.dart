@@ -2,11 +2,6 @@ import 'package:flutter/foundation.dart';
 import 'package:salon_app/services/api_services.dart';
 
 class RevenueController extends ChangeNotifier {
-  final ApiService _service;
-
-  RevenueController({ApiService? service})
-      : _service = service ?? ApiService();
-
   List<Map<String, dynamic>> _monthlyData = [];
   bool _isLoading = false;
   String? _error;

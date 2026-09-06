@@ -42,7 +42,7 @@ class ShopService {
       }
 
       List<String> queryParams = [];
-      if (type != null && type.isNotEmpty) {
+      if (type != null && type.isNotEmpty && type.toLowerCase() != 'all') {
         queryParams.add('type=${type.toLowerCase()}');
       }
       if (isActive != null) {
@@ -55,21 +55,20 @@ class ShopService {
       }
 
       print("GET SHOP ITEMS URL: $url");
+      final headers = await _headers();
 
-      // 1. Try public unauthenticated request to GET /api/shop first (returns all 13 items)
       var response = await http.get(
         Uri.parse(url),
-        headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+        headers: headers,
       );
-      print("PUBLIC SHOP API STATUS: ${response.statusCode}");
-      print("PUBLIC SHOP API DATA: ${response.body}");
+      print("GET SHOP API STATUS: ${response.statusCode} DATA: ${response.body}");
 
-      // 2. Fallback to auth headers if 401
       if (response.statusCode == 401) {
-        final authHeaders = await _headers();
-        response = await http.get(Uri.parse(url), headers: authHeaders);
-        print("AUTH SHOP API STATUS: ${response.statusCode}");
-        print("AUTH SHOP API DATA: ${response.body}");
+        // Retry without token as public fallback
+        response = await http.get(
+          Uri.parse(url),
+          headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+        );
       }
 
       if (response.statusCode == 200) {
@@ -85,7 +84,9 @@ class ShopService {
 
         print("SHOP ITEM COUNT RETURNED BY API: ${list.length}");
 
-        return list.map((item) => ShopItemModel.fromJson(item as Map<String, dynamic>, currentUserId: currentUserId)).toList();
+        return list
+            .map((item) => ShopItemModel.fromJson(item as Map<String, dynamic>, currentUserId: currentUserId))
+            .toList();
       } else {
         throw Exception('Failed to fetch shop items (${response.statusCode})');
       }
@@ -99,29 +100,48 @@ class ShopService {
   Future<ShopItemModel> createShopItem(Map<String, dynamic> bodyData) async {
     try {
       final headers = await _headers();
-      final url = ApiConstants.createShopItem;
+      final type = bodyData['type']?.toString().toLowerCase() ?? 'product';
 
-      print("POST CREATE SHOP ITEM URL: $url BODY: ${jsonEncode(bodyData)}");
-      final response = await http.post(
-        Uri.parse(url),
-        headers: headers,
-        body: jsonEncode(bodyData),
-      );
+      // Primary endpoint: POST /api/shop
+      // Admin fallback endpoints: /api/shop/products, /api/shop/classes, /api/shop/sessions, /api/shop/posts
+      final typePlural = type == 'class' ? 'classes' : '${type}s';
+      final endpoints = [
+        ApiConstants.createShopItem, // POST /api/shop
+        '${ApiConstants.baseUrl}/shop/$typePlural', // POST /api/shop/products, etc.
+        '${ApiConstants.baseUrl}/shop/$type',
+      ];
 
-      print("CREATE SHOP ITEM STATUS (${response.statusCode}): ${response.body}");
+      for (int i = 0; i < endpoints.length; i++) {
+        final url = endpoints[i];
+        print("POST CREATE SHOP ITEM URL ($url) BODY: ${jsonEncode(bodyData)}");
 
-      if (response.statusCode == 200 || response.statusCode == 201) {
-        final dynamic decoded = jsonDecode(response.body);
-        final itemJson = (decoded is Map<String, dynamic> && decoded.containsKey('item'))
-            ? decoded['item']
-            : (decoded is Map<String, dynamic> && decoded.containsKey('data'))
-                ? decoded['data']
-                : decoded;
-        return ShopItemModel.fromJson(itemJson as Map<String, dynamic>);
-      } else {
+        final response = await http.post(
+          Uri.parse(url),
+          headers: headers,
+          body: jsonEncode(bodyData),
+        );
+
+        print("CREATE SHOP ITEM STATUS (${response.statusCode}): ${response.body}");
+
+        if (response.statusCode == 200 || response.statusCode == 201) {
+          final dynamic decoded = jsonDecode(response.body);
+          final itemJson = (decoded is Map<String, dynamic> && decoded.containsKey('item'))
+              ? decoded['item']
+              : (decoded is Map<String, dynamic> && decoded.containsKey('data'))
+                  ? decoded['data']
+                  : decoded;
+          return ShopItemModel.fromJson(itemJson as Map<String, dynamic>);
+        }
+
+        if (response.statusCode == 404 && i < endpoints.length - 1) {
+          continue; // Try fallback route if 404
+        }
+
         final body = jsonDecode(response.body);
-        throw Exception(body['message'] ?? body['error'] ?? 'Failed to create shop item');
+        throw Exception(body['message'] ?? body['error'] ?? 'Failed to create shop item (${response.statusCode})');
       }
+
+      throw Exception('Failed to create shop item');
     } catch (e) {
       print("Error in createShopItem: $e");
       rethrow;
@@ -132,29 +152,46 @@ class ShopService {
   Future<ShopItemModel> updateShopItem(String id, Map<String, dynamic> bodyData) async {
     try {
       final headers = await _headers();
-      final url = ApiConstants.updateShopItem(id);
+      final type = bodyData['type']?.toString().toLowerCase() ?? 'product';
+      final typePlural = type == 'class' ? 'classes' : '${type}s';
 
-      print("PUT UPDATE SHOP ITEM URL: $url");
-      final response = await http.put(
-        Uri.parse(url),
-        headers: headers,
-        body: jsonEncode(bodyData),
-      );
+      final endpoints = [
+        ApiConstants.updateShopItem(id), // PUT /api/shop/:id
+        '${ApiConstants.baseUrl}/shop/$typePlural/$id',
+        '${ApiConstants.baseUrl}/shop/$type/$id',
+      ];
 
-      print("UPDATE SHOP ITEM STATUS (${response.statusCode}): ${response.body}");
+      for (int i = 0; i < endpoints.length; i++) {
+        final url = endpoints[i];
+        print("PUT UPDATE SHOP ITEM URL ($url)");
 
-      if (response.statusCode == 200 || response.statusCode == 204) {
-        final dynamic decoded = jsonDecode(response.body);
-        final itemJson = (decoded is Map<String, dynamic> && decoded.containsKey('item'))
-            ? decoded['item']
-            : (decoded is Map<String, dynamic> && decoded.containsKey('data'))
-                ? decoded['data']
-                : decoded;
-        return ShopItemModel.fromJson(itemJson as Map<String, dynamic>);
-      } else {
+        final response = await http.put(
+          Uri.parse(url),
+          headers: headers,
+          body: jsonEncode(bodyData),
+        );
+
+        print("UPDATE SHOP ITEM STATUS (${response.statusCode}): ${response.body}");
+
+        if (response.statusCode == 200 || response.statusCode == 204) {
+          final dynamic decoded = jsonDecode(response.body);
+          final itemJson = (decoded is Map<String, dynamic> && decoded.containsKey('item'))
+              ? decoded['item']
+              : (decoded is Map<String, dynamic> && decoded.containsKey('data'))
+                  ? decoded['data']
+                  : decoded;
+          return ShopItemModel.fromJson(itemJson as Map<String, dynamic>);
+        }
+
+        if (response.statusCode == 404 && i < endpoints.length - 1) {
+          continue;
+        }
+
         final body = jsonDecode(response.body);
-        throw Exception(body['message'] ?? body['error'] ?? 'Failed to update shop item');
+        throw Exception(body['message'] ?? body['error'] ?? 'Failed to update shop item (${response.statusCode})');
       }
+
+      throw Exception('Failed to update shop item');
     } catch (e) {
       print("Error in updateShopItem: $e");
       rethrow;
@@ -162,22 +199,38 @@ class ShopService {
   }
 
   /// DELETE /api/shop/:id
-  Future<bool> deleteShopItem(String id) async {
+  Future<bool> deleteShopItem(String id, {String? type}) async {
     try {
       final headers = await _headers();
-      final url = ApiConstants.deleteShopItem(id);
+      final typeStr = type?.toLowerCase() ?? 'product';
+      final typePlural = typeStr == 'class' ? 'classes' : '${typeStr}s';
 
-      print("DELETE SHOP ITEM URL: $url");
-      final response = await http.delete(Uri.parse(url), headers: headers);
+      final endpoints = [
+        ApiConstants.deleteShopItem(id), // DELETE /api/shop/:id
+        '${ApiConstants.baseUrl}/shop/$typePlural/$id',
+        '${ApiConstants.baseUrl}/shop/$typeStr/$id',
+      ];
 
-      print("DELETE SHOP ITEM STATUS (${response.statusCode}): ${response.body}");
+      for (int i = 0; i < endpoints.length; i++) {
+        final url = endpoints[i];
+        print("DELETE SHOP ITEM URL ($url)");
 
-      if (response.statusCode == 200 || response.statusCode == 204) {
-        return true;
-      } else {
+        final response = await http.delete(Uri.parse(url), headers: headers);
+        print("DELETE SHOP ITEM STATUS (${response.statusCode}): ${response.body}");
+
+        if (response.statusCode == 200 || response.statusCode == 204) {
+          return true;
+        }
+
+        if (response.statusCode == 404 && i < endpoints.length - 1) {
+          continue;
+        }
+
         final body = jsonDecode(response.body);
-        throw Exception(body['message'] ?? body['error'] ?? 'Failed to delete shop item');
+        throw Exception(body['message'] ?? body['error'] ?? 'Failed to delete shop item (${response.statusCode})');
       }
+
+      return false;
     } catch (e) {
       print("Error in deleteShopItem: $e");
       rethrow;

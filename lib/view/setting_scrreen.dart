@@ -7,7 +7,6 @@ import 'package:salon_app/controller/review_controller.dart';
 import 'package:salon_app/controller/working_controller.dart';
 import 'package:salon_app/controller/order_controller.dart';
 import 'package:salon_app/controller/shop_controller.dart';
-import 'package:salon_app/controller/cart_controller.dart';
 import 'package:salon_app/view/ai_menter_screen.dart';
 import 'package:salon_app/controller/business_controller.dart';
 import 'package:salon_app/view/business_info.dart';
@@ -17,6 +16,8 @@ import 'package:salon_app/view/change_passwordsetting.dart';
 import 'package:salon_app/view/client_view.dart';
 import 'package:salon_app/view/login_screen.dart';
 import 'package:salon_app/view/order_management_screen.dart';
+import 'package:salon_app/utils/permission_guard.dart';
+import 'package:salon_app/widgets/permission_dialogs.dart';
 import 'package:salon_app/view/shop_screen.dart';
 import 'package:salon_app/view/portfolieo_screeen.dart';
 import 'package:salon_app/view/profile_screen.dart';
@@ -27,11 +28,17 @@ import 'package:salon_app/view/working_hour_view.dart';
 import 'package:salon_app/controller/support_controller.dart';
 import 'package:salon_app/view/support_tickets_screen.dart';
 import 'package:salon_app/controller/subscription_controller.dart';
+import '../controller/payment_collection_controller.dart';
+import 'payment_collections_screen.dart';
 import 'package:salon_app/view/subscription_screen.dart';
 
 import 'package:salon_app/controller/profile_controller.dart';
+import 'package:salon_app/view/admin_dashboard_screen.dart';
+import 'package:salon_app/view/admin_users_screen.dart';
+import 'package:salon_app/view/admin_salons_screen.dart';
 
 import 'package:salon_app/widgets/bottom_navigation.dart';
+import 'package:salon_app/widgets/admin_bottom_navigation.dart';
 import 'package:salon_app/view/home_view.dart'; // adjust path if HomeView lives elsewhere
 
 class SettingsScreen extends StatefulWidget {
@@ -54,71 +61,124 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final auth = context.watch<AuthController>();
+    final role = auth.user?.role.toLowerCase().trim() ?? '';
+    final isAdminUser = auth.isAdmin || role == 'admin' || role == 'superadmin';
+
     return Scaffold(
-      bottomNavigationBar: BottomNav(
-        selectedIndex: _selectedTab,
-        onTap: (i) {
-          switch (i) {
-            case 0:
-              Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(builder: (_) => const HomeView()),
-              );
-              break;
-            case 1:
-              Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(builder: (_) => const CalendarView()),
-              );
-              break;
-            case 2:
-              Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(builder: (_) => const ClientsView()),
-              );
-              break;
-            case 3:
-              Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(builder: (_) => const AiMentorScreen(initialSelectedIndex: 3,)),
-              );
-              break;
-            case 4:
-              Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => ChangeNotifierProvider(
-                    create: (_) => ShopController(),
-                    child: const ShopScreen(),
-                  ),
-                ),
-              );
-              break;
-            case 5:
-              Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(builder: (_) => const SettingsScreen()),
-              );
-              break;
-          }
-        },
-      ),
+      bottomNavigationBar: isAdminUser
+          ? AdminBottomNav(
+              selectedIndex: 4,
+              onTap: (i) {
+                if (i == 0) {
+                  Navigator.pushReplacement(
+                    context,
+                    MaterialPageRoute(builder: (_) => const AdminDashboardScreen()),
+                  );
+                } else if (i == 1) {
+                  Navigator.pushReplacement(
+                    context,
+                    MaterialPageRoute(builder: (_) => const AdminUsersScreen()),
+                  );
+                } else if (i == 2) {
+                  Navigator.pushReplacement(
+                    context,
+                    MaterialPageRoute(builder: (_) => const AdminSalonsScreen()),
+                  );
+                }
+              },
+            )
+          : BottomNav(
+              selectedIndex: _selectedTab,
+              onTap: (i) {
+                switch (i) {
+                  case 0:
+                    Navigator.pushReplacement(
+                      context,
+                      MaterialPageRoute(builder: (_) => const HomeView()),
+                    );
+                    break;
+                  case 1:
+                    Navigator.pushReplacement(
+                      context,
+                      MaterialPageRoute(builder: (_) => const CalendarView()),
+                    );
+                    break;
+                  case 2:
+                    Navigator.pushReplacement(
+                      context,
+                      MaterialPageRoute(builder: (_) => const ClientsView()),
+                    );
+                    break;
+                  case 3:
+                    final user = context.read<AuthController>().user;
+                    if (user != null) {
+                      final allowed = checkPermission(
+                        context: context,
+                        user: user,
+                        permission: AppPermissions.canUseAIMentor,
+                        adminControl: AdminControls.aiMentor,
+                        deniedMessage: 'You do not have permission to use AI Mentor',
+                        disabledMessage: 'AI Mentor has been disabled',
+                      );
+                      if (!allowed) break;
+                    }
+                    Navigator.pushReplacement(
+                      context,
+                      MaterialPageRoute(builder: (_) => const AiMentorScreen(initialSelectedIndex: 3,)),
+                    );
+                    break;
+                  case 4:
+                    final user = context.read<AuthController>().user;
+                    if (user != null) {
+                      final allowed = checkPermission(
+                        context: context,
+                        user: user,
+                        permission: AppPermissions.canAccessShop,
+                        deniedMessage: 'You do not have permission to access the shop',
+                        disabledMessage: 'Shop access has been disabled',
+                      );
+                      if (!allowed) break;
+                    }
+                    Navigator.pushReplacement(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => ChangeNotifierProvider(
+                          create: (_) => ShopController(),
+                          child: const ShopScreen(),
+                        ),
+                      ),
+                    );
+                    break;
+                  case 5:
+                    Navigator.pushReplacement(
+                      context,
+                      MaterialPageRoute(builder: (_) => const SettingsScreen()),
+                    );
+                    break;
+                }
+              },
+            ),
       backgroundColor: const Color(0xFFA467DC),
 
       body: SafeArea(
-        child: Stack(
-          children: [
-            SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 100),
-              child: Column(
+        child: isAdminUser
+            ? _buildAdminSettingsView(context, auth)
+            : Stack(
                 children: [
-                  // Header Card
-                  _buildHeaderCard(),
-                  const SizedBox(height: 12),
+                  SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 100),
+                    child: Column(
+                      children: [
+                        // Header Card
+                        _buildHeaderCard(),
+                        const SizedBox(height: 12),
 
-                  // Manage Section
-                  _buildManageCard(),
-                  const SizedBox(height: 12),
+                  // Manage Section (Owner Only)
+                  if (!isAdminUser) ...[
+                    _buildManageCard(),
+                    const SizedBox(height: 12),
+                  ],
 
                   // Account Section
                   _buildSectionCard(
@@ -156,7 +216,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           );
                         },
                       ),
-                      if ((context.watch<AuthController>().user?.role.toLowerCase() ?? 'owner') == 'owner')
+                      if (!isAdminUser)
                         _buildSettingsItem(
                           icon: Icons.monetization_on_outlined,
                           iconColor: const Color(0xFFD97706),
@@ -177,6 +237,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             );
                           },
                         ),
+                      _buildSettingsItem(
+                        icon: Icons.account_balance_wallet_outlined,
+                        iconColor: const Color(0xFF10B981),
+                        iconBgColor: const Color(0xFFE8F5E9),
+                        title: 'Payment Collections',
+                        subtitle: 'Manage & collect payment records',
+                        hoverColor: const Color(0xFFF0FDF4),
+                        arrowColor: const Color(0xFFCBD5E1),
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => ChangeNotifierProvider(
+                                create: (_) => PaymentCollectionController(),
+                                child: const PaymentCollectionsScreen(),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
                       _buildSettingsItem(
                         icon: Icons.headset_mic_outlined,
                         iconColor: const Color(0xFF16A34A),
@@ -224,6 +304,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           );
                         },
                       ),
+                      if (context.watch<AuthController>().isAdmin)
+                        _buildSettingsItem(
+                          icon: Icons.admin_panel_settings_outlined,
+                          iconColor: const Color(0xFF8947C5),
+                          iconBgColor: const Color(0xFFF3E8FF),
+                          title: 'Admin Dashboard',
+                          subtitle: 'System metrics & control',
+                          hoverColor: const Color(0xFFFAF5FF),
+                          arrowColor: const Color(0xFF8947C5),
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const AdminDashboardScreen(),
+                              ),
+                            );
+                          },
+                        ),
                       _buildSettingsItem(
                         icon: Icons.info_outline,
                         iconColor: const Color(0xFF2563EB),
@@ -242,7 +340,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           );
                         },
                       ),
-                      // In your settings screen, update the Review QR Code onTap:
                       _buildSettingsItem(
                         icon: Icons.star_border,
                         iconColor: const Color(0xFF4338CA),
@@ -300,27 +397,59 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           );
                         },
                       ),
-                      _buildSettingsItem(
-                        icon: Icons.access_time,
-                        iconColor: const Color(0xFF16A34A),
-                        iconBgColor: const Color(0xFFDCFCE7),
-                        title: 'Working Hours',
-                        subtitle: 'Operating hours',
-                        hoverColor: const Color(0xFFF0FDF4),
-                        arrowColor: const Color(0xFF16A34A),
-                        onTap: () {
-                          // 🚀 यहाँ पर नेविगेशन सेटअप किया गया है
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => ChangeNotifierProvider(
-                                create: (context) => WorkingHoursController(),
-                                child: const WorkingHoursView(),
+                      if ((context.watch<AuthController>().user?.role.toLowerCase().trim() ?? 'owner') == 'owner')
+                        _buildSettingsItem(
+                          icon: Icons.access_time,
+                          iconColor: const Color(0xFF16A34A),
+                          iconBgColor: const Color(0xFFDCFCE7),
+                          title: 'Working Hours',
+                          subtitle: 'Operating hours',
+                          hoverColor: const Color(0xFFF0FDFA),
+                          arrowColor: const Color(0xFF16A34A),
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => ChangeNotifierProvider(
+                                  create: (context) => WorkingHoursController(),
+                                  child: const WorkingHoursView(),
+                                ),
                               ),
-                            ),
-                          );
-                        },
-                      ),
+                            );
+                          },
+                        ),
+                      if (((context.watch<AuthController>().user?.role.toLowerCase().trim() ?? 'owner') == 'owner') ||
+                          (context.watch<AuthController>().user?.hasPermission(AppPermissions.canAddService) ?? false))
+                        _buildSettingsItem(
+                          icon: Icons.inbox_outlined,
+                          iconColor: const Color(0xFFEA580C),
+                          iconBgColor: const Color(0xFFFFEDD5),
+                          title: 'Services',
+                          subtitle: 'Manage services',
+                          hoverColor: const Color(0xFFFFF7ED),
+                          arrowColor: const Color(0xFFEA580C),
+                          onTap: () {
+                            final user = context.read<AuthController>().user;
+                            if (user != null) {
+                              final allowed = checkPermission(
+                                context: context,
+                                user: user,
+                                permission: AppPermissions.canAddService,
+                                deniedMessage: 'You do not have permission to access services',
+                                disabledMessage: 'Services access has been disabled',
+                              );
+                              if (!allowed) return;
+                            }
+
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    const ServicesProductScreen(initialSelectedIndex: 5),
+                              ),
+                            );
+                          },
+                        ),
                     ],
                   ),
                   const SizedBox(height: 12),
@@ -479,6 +608,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   iconBgColor: const Color(0xFFF3E8FF),
                   cardBgColor: const Color(0xFFFAF5FF),
                   onTap: () {
+                    final user = context.read<AuthController>().user;
+                    if (user != null) {
+                      final allowed = checkPermission(
+                        context: context,
+                        user: user,
+                        permission: AppPermissions.canAccessShop,
+                        deniedMessage: 'You do not have permission to access the shop',
+                        disabledMessage: 'Shop access has been disabled',
+                      );
+                      if (!allowed) return;
+                    }
+
                     Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -504,6 +645,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   iconBgColor: const Color(0xFFDBEAFE),
                   cardBgColor: const Color(0xFFEFF6FF),
                   onTap: () {
+                    final user = context.read<AuthController>().user;
+                    if (user != null) {
+                      final allowed = checkPermission(
+                        context: context,
+                        user: user,
+                        permission: AppPermissions.canAddService,
+                        deniedMessage: 'You do not have permission to access services',
+                        disabledMessage: 'Services access has been disabled',
+                      );
+                      if (!allowed) return;
+                    }
+
                     Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -860,6 +1013,232 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildAdminSettingsView(BuildContext context, AuthController authController) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Header Card
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFF9333EA), Color(0xFFC084FC)],
+              ),
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.1),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  "Settings",
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                SizedBox(height: 4),
+                Text(
+                  "Manage your account settings",
+                  style: TextStyle(
+                    color: Colors.white70,
+                    fontSize: 14,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // Privacy Pill Tab
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.04),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            alignment: Alignment.center,
+            child: const Text(
+              "Privacy",
+              style: TextStyle(
+                color: Color(0xFF9333EA),
+                fontSize: 15,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+
+          // Privacy & Security Card
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(0.2),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: Colors.white.withOpacity(0.3)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  "Privacy & Security",
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                // Change Password Tile
+                InkWell(
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const ChangePasswordScreen(),
+                      ),
+                    );
+                  },
+                  borderRadius: BorderRadius.circular(16),
+                  child: Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.15),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: Colors.white.withOpacity(0.2)),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: Colors.white24,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Icon(Icons.key_rounded, color: Colors.white, size: 22),
+                        ),
+                        const SizedBox(width: 14),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                "Change Password",
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              SizedBox(height: 2),
+                              Text(
+                                "Update your password",
+                                style: TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(Icons.chevron_right, color: Colors.white70),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+
+                // Logout Tile
+                InkWell(
+                  onTap: () async {
+                    await authController.logout();
+                    if (context.mounted) {
+                      Navigator.of(context).pushAndRemoveUntil(
+                        MaterialPageRoute(builder: (_) => const LoginScreen()),
+                        (route) => false,
+                      );
+                    }
+                  },
+                  borderRadius: BorderRadius.circular(16),
+                  child: Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          const Color(0xFFE11D48).withOpacity(0.6),
+                          const Color(0xFFBE123C).withOpacity(0.7),
+                        ],
+                      ),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: Colors.redAccent.withOpacity(0.4)),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: Colors.white24,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Icon(Icons.logout_rounded, color: Colors.white, size: 22),
+                        ),
+                        const SizedBox(width: 14),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                "Logout",
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              SizedBox(height: 2),
+                              Text(
+                                "Sign out of your account",
+                                style: TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(Icons.chevron_right, color: Colors.white70),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -1,22 +1,9 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:salon_app/services/api_services.dart';
 import 'package:salon_app/widgets/voice_commands_sheet.dart';
 
-// ─────────────────────────────────────────────────────────────
-//  FILE: lib/view/ai_mentor_screen.dart
-//
-//  pubspec.yaml मध्ये add करा:
-//    http: ^1.2.0
-//
-//  API KEY setup:
-//  lib/utils/api_constants.dart मध्ये:
-//    static const String claudeApiKey = 'your-anthropic-api-key';
-// ─────────────────────────────────────────────────────────────
-
 class AiMentorScreen extends StatefulWidget {
-  /// Salon चं नाव pass करा (Dashboard वरून)
   final String salonName;
 
   const AiMentorScreen({
@@ -34,7 +21,7 @@ class _AiMentorScreenState extends State<AiMentorScreen> {
   static const _purple = Color(0xFF752FED);
   static const _deepPurple = Color(0xFF9125BF);
 
-  // ⚠️  येथे तुमची Anthropic API key टाका
+  // ⚠️ Anthropic API key
   static const _apiKey = 'YOUR_ANTHROPIC_API_KEY';
 
   // ── State ─────────────────────────────────────────────────
@@ -43,6 +30,7 @@ class _AiMentorScreenState extends State<AiMentorScreen> {
   final List<_ChatMessage> _messages = [];
   final List<Map<String, String>> _history = []; // API conversation history
   bool _isLoading = false;
+  static const String _chatHistoryKey = 'ai_chat_history_cache_v1';
 
   // ── Quick questions ───────────────────────────────────────
   final List<Map<String, String>> _quickQuestions = [
@@ -146,10 +134,16 @@ class _AiMentorScreenState extends State<AiMentorScreen> {
       });
       _scrollToBottom();
     } catch (e) {
+      debugPrint("AI CHAT ERROR => $e");
+      final String rawErr = e.toString().replaceAll('Exception: ', '');
+      final String displayErr = rawErr.isNotEmpty
+          ? rawErr
+          : 'Sorry, something went wrong. Please try again.';
+
       setState(() {
         _messages.add(
           _ChatMessage(
-            text: 'Sorry, something went wrong. Please try again.',
+            text: displayErr,
             isUser: false,
             time: _formatTime(DateTime.now()),
             isError: true,
@@ -161,16 +155,57 @@ class _AiMentorScreenState extends State<AiMentorScreen> {
     }
   }
 
+  Future<void> _clearChatHistory() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_chatHistoryKey);
+    } catch (_) {}
+
+    setState(() {
+      _messages.clear();
+      _history.clear();
+      _messages.add(
+        _ChatMessage(
+          text: 'Namaste! ✨ Chat history reset. How can I help you today?',
+          isUser: false,
+          time: _formatTime(DateTime.now()),
+        ),
+      );
+    });
+  }
+
   // ── AI Mentor Backend API Call ─────────────────────────────
   Future<String> _callClaudeApi(String userMsg) async {
     final data = await ApiService.sendAiChatMessage(userMsg);
-    if (data['response'] != null) {
+
+    if (data['response'] != null && data['response'].toString().isNotEmpty) {
       return data['response'].toString();
-    } else if (data['message'] != null) {
-      return data['message'].toString();
-    } else {
-      throw Exception('Failed to get AI response');
     }
+    if (data['reply'] != null && data['reply'].toString().isNotEmpty) {
+      return data['reply'].toString();
+    }
+    if (data['message'] != null && data['message'].toString().isNotEmpty) {
+      return data['message'].toString();
+    }
+    if (data['text'] != null && data['text'].toString().isNotEmpty) {
+      return data['text'].toString();
+    }
+    if (data['answer'] != null && data['answer'].toString().isNotEmpty) {
+      return data['answer'].toString();
+    }
+    if (data['content'] != null && data['content'].toString().isNotEmpty) {
+      return data['content'].toString();
+    }
+    if (data['data'] != null) {
+      final inner = data['data'];
+      if (inner is String && inner.isNotEmpty) return inner;
+      if (inner is Map) {
+        if (inner['reply'] != null) return inner['reply'].toString();
+        if (inner['message'] != null) return inner['message'].toString();
+        if (inner['response'] != null) return inner['response'].toString();
+      }
+    }
+    throw Exception('Empty response from AI mentor');
   }
 
   @override
@@ -268,38 +303,49 @@ class _AiMentorScreenState extends State<AiMentorScreen> {
         ),
         const SizedBox(width: 10),
 
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'AI Business Mentor',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'AI Business Mentor',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-            ),
-            Row(
-              children: [
-                Container(
-                  width: 6,
-                  height: 6,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFF4ADE80),
-                    shape: BoxShape.circle,
+              Row(
+                children: [
+                  Container(
+                    width: 6,
+                    height: 6,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFF4ADE80),
+                      shape: BoxShape.circle,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  'Online • Powered by Claude AI',
-                  style: TextStyle(
-                    color: Colors.white.withOpacity(0.8),
-                    fontSize: 11,
+                  const SizedBox(width: 4),
+                  Text(
+                    'Online • Powered by Claude AI',
+                    style: TextStyle(
+                      color: Colors.white.withOpacity(0.8),
+                      fontSize: 11,
+                    ),
                   ),
-                ),
-              ],
-            ),
-          ],
+                ],
+              ),
+            ],
+          ),
+        ),
+        IconButton(
+          icon: const Icon(
+            Icons.delete_outline_rounded,
+            color: Colors.white,
+            size: 20,
+          ),
+          tooltip: 'Clear Chat History',
+          onPressed: _clearChatHistory,
         ),
       ],
     ),

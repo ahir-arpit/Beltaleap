@@ -46,6 +46,8 @@ class AdminControlsData {
     }
   }
 
+  bool operator [](String key) => hasAdminControl(key);
+
   Map<String, dynamic> toJson() => {
         'aiMentor': aiMentor,
         'calendarAI': calendarAI,

@@ -6,6 +6,7 @@ import 'package:salon_app/controller/all_invoicecontroller.dart';
 import 'package:salon_app/controller/auth_controller.dart';
 import 'package:salon_app/controller/booking_controller.dart';
 import 'package:salon_app/controller/business_controller.dart';
+import 'package:salon_app/controller/shop_controller.dart';
 import 'package:salon_app/controller/cart_controller.dart';
 import 'package:salon_app/controller/client_controller.dart';
 import 'package:salon_app/controller/client_infocontroller.dart';
@@ -19,10 +20,20 @@ import 'package:salon_app/controller/review_controller.dart';
 import 'package:salon_app/controller/service_controller.dart';
 import 'package:salon_app/controller/staff_controller.dart';
 import 'package:salon_app/controller/working_controller.dart';
+import 'package:salon_app/controller/admin_dashboard_controller.dart';
+import 'package:salon_app/controller/admin_users_controller.dart';
+import 'package:salon_app/controller/admin_salons_controller.dart';
+import 'package:salon_app/controller/admin_agent_staff_controller.dart';
+import 'package:salon_app/controller/support_controller.dart';
+import 'package:salon_app/controller/payment_collection_controller.dart';
+import 'package:salon_app/controller/subscription_payment_controller.dart';
+import 'package:salon_app/controller/token_usage_controller.dart';
+import 'package:salon_app/controller/announcement_controller.dart';
+import 'package:salon_app/controller/coupon_controller.dart';
+import 'package:salon_app/controller/subscription_audit_controller.dart';
+import 'package:salon_app/view/admin_dashboard_screen.dart';
 import 'package:salon_app/view/home_view.dart';
-
 import 'package:salon_app/view/login_screen.dart';
-
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -47,6 +58,16 @@ class BeautyLeapApp extends StatelessWidget {
       providers: [
         ChangeNotifierProvider.value(value: authController),
 
+        ChangeNotifierProvider(create: (_) => ShopController()),
+
+        ChangeNotifierProvider(create: (_) => AdminDashboardController()),
+
+        ChangeNotifierProvider(create: (_) => AdminUsersController()),
+
+        ChangeNotifierProvider(create: (_) => AdminSalonsController()),
+
+        ChangeNotifierProvider(create: (_) => AdminAgentStaffController()),
+
         ChangeNotifierProvider(create: (_) => DashboardController()),
 
         ChangeNotifierProvider(create: (_) => ClientController()),
@@ -67,21 +88,33 @@ class BeautyLeapApp extends StatelessWidget {
 
         ChangeNotifierProvider(create: (_) => WorkingHoursController()),
 
-        ChangeNotifierProvider(create: (_) => WorkingHoursController()),
-
         ChangeNotifierProvider(create: (_) => UserProfileController()),
 
-         ChangeNotifierProvider(create: (_) => BillInvoicesController()),
+        ChangeNotifierProvider(create: (_) => BillInvoicesController()),
 
-          ChangeNotifierProvider(create: (_) => ServicesProductsController()),
+        ChangeNotifierProvider(create: (_) => ServicesProductsController()),
 
-          ChangeNotifierProvider(create: (_) => RevenueController()),
+        ChangeNotifierProvider(create: (_) => RevenueController()),
 
-          ChangeNotifierProvider(create: (_) => StaffController()),
+        ChangeNotifierProvider(create: (_) => StaffController()),
 
-          ChangeNotifierProvider(create: (_) => ReviewController()),
+        ChangeNotifierProvider(create: (_) => ReviewController()),
 
-          ChangeNotifierProvider(create: (_) => CartController()..fetchCart()),
+        ChangeNotifierProvider(create: (_) => SupportController()),
+
+        ChangeNotifierProvider(create: (_) => PaymentCollectionController()),
+
+        ChangeNotifierProvider(create: (_) => SubscriptionPaymentController()),
+
+        ChangeNotifierProvider(create: (_) => TokenUsageController()),
+
+        ChangeNotifierProvider(create: (_) => AnnouncementController()),
+
+        ChangeNotifierProvider(create: (_) => CouponController()),
+
+        ChangeNotifierProvider(create: (_) => SubscriptionAuditController()),
+
+        ChangeNotifierProvider(create: (_) => CartController()..fetchCart()),
       ],
 
       child: MaterialApp(
@@ -95,11 +128,11 @@ class BeautyLeapApp extends StatelessWidget {
           colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF8947C5)),
         ),
 
-        // home: LoginScreen(),
-
-        //  CHECK LOGIN
+        // CHECK LOGIN
         home: authController.isLoggedIn
-            ? const HomeView()
+            ? (authController.isAdmin
+                ? const AdminDashboardScreen()
+                : const HomeView())
             : const LoginScreen(),
       ),
     );

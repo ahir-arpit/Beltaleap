@@ -17,9 +17,10 @@ import 'package:salon_app/view/profile_screen.dart';
 import 'package:salon_app/view/revenue_chart.dart';
 import 'package:salon_app/view/revenue_view.dart';
 import 'package:salon_app/view/review_list_screen.dart';
-import 'package:salon_app/view/service_screen.dart';
 import 'package:salon_app/view/schedule_booking_view.dart';
 import 'package:salon_app/widgets/voice_commands_sheet.dart';
+import 'package:salon_app/widgets/booking_requests_modal.dart';
+import 'package:salon_app/widgets/announcement_banner_carousel.dart';
 import 'package:salon_app/view/setting_scrreen.dart';
 import 'package:salon_app/view/shop_screen.dart';
 import 'package:salon_app/controller/shop_controller.dart';
@@ -27,7 +28,7 @@ import 'package:salon_app/view/staff_view.dart';
 import 'package:salon_app/view/stat_card.dart';
 import 'package:salon_app/widgets/bottom_navigation.dart';
 import 'package:salon_app/utils/permission_guard.dart';
-import 'package:salon_app/widgets/permission_view.dart';
+import 'package:salon_app/widgets/permission_dialogs.dart';
 
 class HomeView extends StatefulWidget {
   const HomeView({super.key});
@@ -78,6 +79,8 @@ class _HomeViewState extends State<HomeView> {
                       else if (ctrl.error != null)
                         _ErrorCard(message: ctrl.error!, onRetry: ctrl.refresh)
                       else ...[
+                        const AnnouncementBannerCarousel(),
+                        const SizedBox(height: 8),
                         if (context.watch<AuthController>().user?.hasPermission('canViewMonthlyRevenue') ?? true) ...[
                           _RevenueCard(ctrl: ctrl),
                           const SizedBox(height: 8),
@@ -118,6 +121,19 @@ class _HomeViewState extends State<HomeView> {
 
           // AI Mentor ✅
           if (i == 3) {
+            final user = context.read<AuthController>().user;
+            if (user != null) {
+              final allowed = checkPermission(
+                context: context,
+                user: user,
+                permission: AppPermissions.canUseAIMentor,
+                adminControl: AdminControls.aiMentor,
+                deniedMessage: 'You do not have permission to use AI Mentor',
+                disabledMessage: 'AI Mentor has been disabled',
+              );
+              if (!allowed) return;
+            }
+
             Navigator.push(
               context,
               MaterialPageRoute(
@@ -129,6 +145,18 @@ class _HomeViewState extends State<HomeView> {
 
           // Shop
           if (i == 4) {
+            final user = context.read<AuthController>().user;
+            if (user != null) {
+              final allowed = checkPermission(
+                context: context,
+                user: user,
+                permission: AppPermissions.canAccessShop,
+                deniedMessage: 'You do not have permission to access the shop',
+                disabledMessage: 'Shop access has been disabled',
+              );
+              if (!allowed) return;
+            }
+
             Navigator.push(
               context,
               MaterialPageRoute(
@@ -225,10 +253,25 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
                   onTap: () {},
                 ),
                 const SizedBox(width: 8),
-                // ── Notification icon only — no badge, no API call ──
+                // ── Notification icon — opens Booking Requests Modal ──
                 _HeaderBtn(
                   icon: Icons.notifications_none_rounded,
-                  onTap: () {},
+                  onTap: () {
+                    showDialog(
+                      context: context,
+                      builder: (dialogCtx) => BookingRequestsModal(
+                        onViewAllBookings: () {
+                          Navigator.pop(dialogCtx);
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const BookingView(initialSelectedIndex: 0),
+                            ),
+                          );
+                        },
+                      ),
+                    );
+                  },
                 ),
                 const SizedBox(width: 8),
                 GestureDetector(
@@ -376,6 +419,7 @@ class _StatsGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final user = context.watch<AuthController>().user;
     final fmt = NumberFormat.currency(locale: 'en_IN', symbol: '₹');
     final s = ctrl.stats;
 
@@ -387,18 +431,19 @@ class _StatsGrid extends StatelessWidget {
       crossAxisSpacing: 8,
       childAspectRatio: 1.6,
       children: [
-        StatCard(
-          icon: Icons.currency_rupee,
-          label: 'Monthly Revenue',
-          value: fmt.format(s.monthlyRevenue),
-          subtitle: s.currentMonth,
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => RevenueView(initialSelectedIndex: 1),
+        if (user?.hasPermission(AppPermissions.canViewMonthlyRevenue) == true)
+          StatCard(
+            icon: Icons.currency_rupee,
+            label: 'Monthly Revenue',
+            value: fmt.format(s.monthlyRevenue),
+            subtitle: s.currentMonth,
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => RevenueView(initialSelectedIndex: 1),
+              ),
             ),
           ),
-        ),
         StatCard(
           icon: Icons.people_outline_rounded,
           label: 'Total Clients',
@@ -457,6 +502,35 @@ class _QuickActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final user = context.watch<AuthController>().user;
+
+    final List<Map<String, dynamic>> availableActions = [];
+
+    for (final action in actions) {
+      final label = action['label'] as String;
+      bool allowed = true;
+
+      if (label == 'Add Client') {
+        allowed = user?.canAccess(AppPermissions.canAddClient) ?? true;
+      } else if (label == 'New Booking' || label == 'Manage Bookings') {
+        allowed = user?.canAccess(AppPermissions.canViewBookings) ?? true;
+      } else if (label == 'Staff') {
+        allowed = user?.canAccess(AppPermissions.canManageEmployees, adminControl: AdminControls.staffManagement) ?? true;
+      } else if (label == 'Create Invoice') {
+        allowed = user?.canAccess(AppPermissions.canBillClient, adminControl: AdminControls.canCreateInvoice) ?? true;
+      } else if (label == 'All Bills') {
+        allowed = user?.canAccess(AppPermissions.canBillClient, adminControl: AdminControls.canViewInvoice) ?? true;
+      }
+
+      if (allowed) {
+        availableActions.add(action);
+      }
+    }
+
+    if (availableActions.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -476,7 +550,7 @@ class _QuickActions extends StatelessWidget {
         GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          itemCount: actions.length,
+          itemCount: availableActions.length,
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 3,
             crossAxisSpacing: 6,
@@ -484,7 +558,7 @@ class _QuickActions extends StatelessWidget {
             childAspectRatio: 0.92,
           ),
           itemBuilder: (context, index) {
-            final action = actions[index];
+            final action = availableActions[index];
 
             return GestureDetector(
               onTap: () {
@@ -521,6 +595,19 @@ class _QuickActions extends StatelessWidget {
                     ),
                   );
                 } else if (action['label'] == 'AI Mentor') {
+                  final user = context.read<AuthController>().user;
+                  if (user != null) {
+                    final allowed = checkPermission(
+                      context: context,
+                      user: user,
+                      permission: AppPermissions.canUseAIMentor,
+                      adminControl: AdminControls.aiMentor,
+                      deniedMessage: 'You do not have permission to use AI Mentor',
+                      disabledMessage: 'AI Mentor has been disabled',
+                    );
+                    if (!allowed) return;
+                  }
+
                   Navigator.push(
                     context,
                     MaterialPageRoute(

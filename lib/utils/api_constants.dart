@@ -1,3 +1,5 @@
+import 'dart:io';
+
 class ApiConstants {
   static const String baseUrl = 'https://beautyleap.onrender.com/api';
 
@@ -5,10 +7,17 @@ class ApiConstants {
     if (path == null || path.trim().isEmpty) {
       return '';
     }
-    final trimmed = path.trim();
+    final trimmed = path.trim().replaceAll('\\', '/');
     if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
       return trimmed;
     }
+    // Return original path if it exists on local device/disk
+    try {
+      if (File(path).existsSync()) {
+        return path;
+      }
+    } catch (_) {}
+
     final domain = baseUrl.replaceAll('/api', '');
     if (trimmed.startsWith('/')) {
       return '$domain$trimmed';
@@ -74,8 +83,10 @@ class ApiConstants {
   // Invoices
   static const String invoices = '$baseUrl/invoices';
   static const String createInvoice = '$baseUrl/invoices';
-  static String clientInvoices(String clientId) => '$baseUrl/invoices/client/$clientId';
-  static String recordPartialPayment(String id) => '$baseUrl/invoices/$id/partial-payment';
+  static String clientInvoices(String clientId) =>
+      '$baseUrl/invoices/client/$clientId';
+  static String recordPartialPayment(String id) =>
+      '$baseUrl/invoices/$id/partial-payment';
   static String invoicePdf(int id) => '$baseUrl/invoices/$id/pdf';
 
   // Notifications
@@ -100,18 +111,23 @@ class ApiConstants {
     }
     return '$baseUrl/shop/orders/received?status=${status.toLowerCase()}';
   }
-  static String updateOrderStatus(String id) => '$baseUrl/shop/orders/$id/status';
+
+  static String updateOrderStatus(String id) =>
+      '$baseUrl/shop/orders/$id/status';
 
   // Shop Items
   static String shopItems({String? type, bool? isActive}) {
     final params = <String>[];
-    final selectedType = (type == null || type.isEmpty) ? 'all' : type.toLowerCase();
+    final selectedType = (type == null || type.isEmpty)
+        ? 'all'
+        : type.toLowerCase();
     params.add('type=$selectedType');
     if (isActive != null) {
       params.add('isActive=$isActive');
     }
     return '$baseUrl/shop?${params.join('&')}';
   }
+
   static const String createShopItem = '$baseUrl/shop';
   static String updateShopItem(String id) => '$baseUrl/shop/$id';
   static String deleteShopItem(String id) => '$baseUrl/shop/$id';
@@ -132,15 +148,108 @@ class ApiConstants {
 
   // Support Tickets
   static const String supportTickets = '$baseUrl/support/tickets';
+  static const String createTicketEndpoint = '$baseUrl/support';
+  static const String adminSupport = '$baseUrl/admin/support';
+  static String adminSupportById(String id) => '$baseUrl/admin/support/$id';
+  static String adminSupportStatus(String id) =>
+      '$baseUrl/admin/support/$id/status';
   static String supportTicketById(String id) => '$baseUrl/support/tickets/$id';
-  static String supportTicketResponse(String id) => '$baseUrl/support/tickets/$id/response';
+  static String supportTicketResponse(String id) =>
+      '$baseUrl/support/tickets/$id/response';
 
   // Subscriptions & Coupons
   static const String subscriptionPlans = '$baseUrl/subscription-plans';
   static const String subscription = '$baseUrl/subscription';
+  static const String coupons = '$baseUrl/coupons';
+  static String couponDetail(String id) => '$baseUrl/coupons/$id';
+  static const String couponUsageLogs = '$baseUrl/coupons/logs/usage';
   static const String validateCoupon = '$baseUrl/coupons/validate';
-  static const String activateFreeTrial = '$baseUrl/subscription-activation/activate-free';
-  static const String redeemExtraDays = '$baseUrl/subscription-activation/redeem-days';
+  static const String activateFreeTrial =
+      '$baseUrl/subscription-activation/activate-free';
+  static const String redeemExtraDays =
+      '$baseUrl/subscription-activation/redeem-days';
+
+  // Admin Dashboard, User & Salon Endpoints
+  static const String adminStats = '$baseUrl/admin/stats';
+  static const String adminUsers = '$baseUrl/admin/users';
+  static const String adminSalons = '$baseUrl/admin/salons';
+  static const String aiCurrentMonthStats = '$baseUrl/ai/current-month-stats';
+
+  static const String adminSubscriptionPayments =
+      '$baseUrl/admin/subscription-payments';
+  static const String adminPaymentCollections =
+      '$baseUrl/admin/payment-collections';
+  static String subscriptionActivation(String collectionId) =>
+      '$baseUrl/subscription-activation/$collectionId';
+  static String subscriptionByOwner(String ownerId) =>
+      '$baseUrl/subscription/by-owner/$ownerId';
+
+  // Token Usage & Analytics Endpoints
+  static const String tokenUsage = '$baseUrl/admin/token-usage';
+  static const String tokenEndpoints = '$baseUrl/admin/token-usage/endpoints';
+  static String tokenOwnerUsage(String ownerId) =>
+      '$baseUrl/admin/token-usage/owners/$ownerId';
+  static String paymentHistoryByOwner(String ownerId) =>
+      '$baseUrl/subscription/payments/by-owner/$ownerId';
+  static String adminControls(String userId) =>
+      '$baseUrl/admin-controls/$userId';
+  static String toggleUserStatus(String userId) =>
+      '$baseUrl/admin/users/$userId/toggle-status';
+  static String adminUserDetail(String userId) =>
+      '$baseUrl/admin/users/$userId';
+  static String adminSalonDetail(String salonId) =>
+      '$baseUrl/admin/salons/$salonId';
+  static String adminSalonStatus(String salonId) =>
+      '$baseUrl/admin/salons/$salonId/status';
+
+  // Agent / Staff Management & Team Performance Endpoints
+  static const String adminRegisterAgentStaff =
+      '$baseUrl/admin/register-agent-staff';
+  static const String adminAgentsStaff = '$baseUrl/admin/agents-staff';
+  static const String teamPerformance = '$baseUrl/admin/team-performance';
+  static const String commissionConfigEmployees =
+      '$baseUrl/commission-config/employees';
+  static const String assignArea = '$baseUrl/admin/assign-area';
+  static const String agentsWithAreas = '$baseUrl/admin/agents-with-areas';
+  static String memberPerformance(String userId) =>
+      '$baseUrl/admin/team-performance/$userId';
+  static String areaHistory(String userId) =>
+      '$baseUrl/admin/area-history/$userId';
+  static String adminChangeUserPassword(String userId) =>
+      '$baseUrl/admin/users/$userId/password';
+  static String adminAssignArea(String userId) =>
+      '$baseUrl/admin/agents-staff/$userId/area';
+
+  // Announcements Endpoints
+  static const String adminAnnouncements = '$baseUrl/announcements/admin/all';
+  static const String announcements = '$baseUrl/announcements';
+  static String announcementDetail(String id) => '$baseUrl/announcements/$id';
+
+  // Admin Subscription Management Endpoints
+  static const String subscriptionUsersAll = '$baseUrl/subscription/users/all';
+  static String pauseSubscription(String userId) =>
+      '$baseUrl/subscription/admin/pause-subscription/$userId';
+  static String resumeSubscription(String userId) =>
+      '$baseUrl/subscription/admin/resume-subscription/$userId';
+  static String addExtraDays(String userId) =>
+      '$baseUrl/subscription/admin/add-extra-days/$userId';
+  static String subscriptionByO0wner(String ownerId) =>
+      '$baseUrl/subscription/by-owner/$ownerId';
+
+  // Subscription Plans Endpoints
+  static const String seedSubscriptionPlans = '$baseUrl/subscription-plans/seed';
+  static String subscriptionPlanDetail(String planId) =>
+      '$baseUrl/subscription-plans/$planId';
+
+  // Subscription Audit Logs Endpoint
+  static String subscriptionAuditLogs({String? actionType}) {
+    if (actionType == null ||
+        actionType.isEmpty ||
+        actionType.toLowerCase() == 'all') {
+      return '$baseUrl/subscription/audit-logs/all';
+    }
+    return '$baseUrl/subscription/audit-logs/all?actionType=${Uri.encodeComponent(actionType)}';
+  }
 }
 
 // https://beautyleap.onrender.com/api/auth/business

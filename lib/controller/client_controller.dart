@@ -200,6 +200,18 @@ class ClientController extends ChangeNotifier {
     }
   }
 
+  // ── Delete Client ─────────────────────────────────────────
+  Future<void> deleteClient(String id) async {
+    try {
+      await ApiService.deleteClient(id);
+      await loadClients();
+    } catch (e) {
+      _error = e.toString().replaceFirst('Exception: ', '');
+      notifyListeners();
+      rethrow;
+    }
+  }
+
   // ── Search ────────────────────────────────────────────────
 
   void setSearch(String query) {
