@@ -79,8 +79,10 @@ class _HomeViewState extends State<HomeView> {
                       else if (ctrl.error != null)
                         _ErrorCard(message: ctrl.error!, onRetry: ctrl.refresh)
                       else ...[
-                        const AnnouncementBannerCarousel(),
-                        const SizedBox(height: 8),
+                        if (context.watch<AuthController>().user?.isOwner ?? false) ...[
+                          const AnnouncementBannerCarousel(),
+                          const SizedBox(height: 8),
+                        ],
                         if (context.watch<AuthController>().user?.hasPermission('canViewMonthlyRevenue') ?? true) ...[
                           _RevenueCard(ctrl: ctrl),
                           const SizedBox(height: 8),

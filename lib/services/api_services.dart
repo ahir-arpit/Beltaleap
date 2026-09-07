@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'dart:io'; // Added for File support
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:salon_app/model/booking_model.dart';
@@ -622,7 +622,9 @@ class ApiService {
     return [];
   }
 
-  static Future<Map<String, dynamic>> addEmployee(Map<String, dynamic> body) async {
+  static Future<Map<String, dynamic>> addEmployee(
+    Map<String, dynamic> body,
+  ) async {
     print("ADD EMPLOYEE BODY => ${jsonEncode(body)}");
     final res = await http.post(
       Uri.parse(ApiConstants.employees),
@@ -634,7 +636,10 @@ class ApiService {
     return _handleResponse(res);
   }
 
-  static Future<Map<String, dynamic>> updateEmployee(String id, Map<String, dynamic> body) async {
+  static Future<Map<String, dynamic>> updateEmployee(
+    String id,
+    Map<String, dynamic> body,
+  ) async {
     print("UPDATE EMPLOYEE ID => $id");
     print("UPDATE EMPLOYEE BODY => ${jsonEncode(body)}");
     final res = await http.put(
@@ -826,7 +831,8 @@ class ApiService {
         return data;
       }
       if (data is Map) {
-        final items = data['invoices'] ?? data['data'] ?? data['items'] ?? data['docs'];
+        final items =
+            data['invoices'] ?? data['data'] ?? data['items'] ?? data['docs'];
         if (items is List) return items;
       }
       return [];
@@ -976,8 +982,10 @@ class ApiService {
       );
       final data = _handleResponse(res);
       if (data is List) return data;
-      if (data is Map && data['history'] is List) return data['history'] as List;
-      if (data is Map && data['messages'] is List) return data['messages'] as List;
+      if (data is Map && data['history'] is List)
+        return data['history'] as List;
+      if (data is Map && data['messages'] is List)
+        return data['messages'] as List;
       if (data is Map && data['data'] is List) return data['data'] as List;
       return [];
     } catch (e) {
@@ -994,10 +1002,7 @@ class ApiService {
     final url = category != null && category.isNotEmpty && category != 'All'
         ? '${ApiConstants.portfolio}?category=$category'
         : ApiConstants.portfolio;
-    final res = await http.get(
-      Uri.parse(url),
-      headers: await _headers(),
-    );
+    final res = await http.get(Uri.parse(url), headers: await _headers());
     final data = _handleResponse(res);
     if (data is List) return data;
     if (data is Map && data['items'] is List) return data['items'] as List;
@@ -1051,13 +1056,12 @@ class ApiService {
   Future<List<SupportTicket>> getSupportTickets({String? status}) async {
     try {
       String url = ApiConstants.supportTickets;
-      if (status != null && status.isNotEmpty && status.toLowerCase() != 'all') {
+      if (status != null &&
+          status.isNotEmpty &&
+          status.toLowerCase() != 'all') {
         url = '$url?status=${status.toLowerCase()}';
       }
-      final res = await http.get(
-        Uri.parse(url),
-        headers: await _headers(),
-      );
+      final res = await http.get(Uri.parse(url), headers: await _headers());
       if (res.statusCode == 200) {
         final List data = jsonDecode(res.body);
         return data.map((e) => SupportTicket.fromJson(e)).toList();
@@ -1088,7 +1092,10 @@ class ApiService {
     return SupportTicket.fromJson(data);
   }
 
-  Future<SupportTicket> addSupportTicketResponse(String id, String message) async {
+  Future<SupportTicket> addSupportTicketResponse(
+    String id,
+    String message,
+  ) async {
     final res = await http.post(
       Uri.parse(ApiConstants.supportTicketResponse(id)),
       headers: await _headers(),
@@ -1133,33 +1140,34 @@ class ApiService {
     }
   }
 
-  Future<CurrentSubscription> createSubscription({required String planId}) async {
+  Future<CurrentSubscription> createSubscription({
+    required String planId,
+  }) async {
     final res = await http.post(
       Uri.parse(ApiConstants.subscription),
       headers: await _headers(),
-      body: jsonEncode({
-        'plan': planId,
-        'paymentMethod': 'razorpay',
-      }),
+      body: jsonEncode({'plan': planId, 'paymentMethod': 'razorpay'}),
     );
     final data = _handleResponse(res);
     return CurrentSubscription.fromJson(data);
   }
 
-  Future<CouponValidationResponse> validateCoupon({required String code, String? planId}) async {
+  Future<CouponValidationResponse> validateCoupon({
+    required String code,
+    String? planId,
+  }) async {
     final res = await http.post(
       Uri.parse(ApiConstants.validateCoupon),
       headers: await _headers(),
-      body: jsonEncode({
-        'code': code,
-        if (planId != null) 'planId': planId,
-      }),
+      body: jsonEncode({'code': code, if (planId != null) 'planId': planId}),
     );
     final data = jsonDecode(res.body);
     return CouponValidationResponse.fromJson(data);
   }
 
-  Future<CurrentSubscription> activateFreeTrial({required String couponCode}) async {
+  Future<CurrentSubscription> activateFreeTrial({
+    required String couponCode,
+  }) async {
     final res = await http.post(
       Uri.parse(ApiConstants.activateFreeTrial),
       headers: await _headers(),
@@ -1170,7 +1178,9 @@ class ApiService {
     return CurrentSubscription.fromJson(subData);
   }
 
-  Future<CurrentSubscription> redeemExtraDays({required String couponCode}) async {
+  Future<CurrentSubscription> redeemExtraDays({
+    required String couponCode,
+  }) async {
     final res = await http.post(
       Uri.parse(ApiConstants.redeemExtraDays),
       headers: await _headers(),

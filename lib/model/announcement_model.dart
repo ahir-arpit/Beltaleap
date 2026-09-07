@@ -34,6 +34,7 @@ class Announcement {
   final bool isActive;
   final String date;
   final String time;
+  final String badge;
   final AnnouncementActionButton actionButton;
   final String createdAt;
   final String updatedAt;
@@ -47,6 +48,7 @@ class Announcement {
     required this.isActive,
     required this.date,
     required this.time,
+    this.badge = 'ANNOUNCEMENT',
     required this.actionButton,
     required this.createdAt,
     required this.updatedAt,
@@ -56,7 +58,7 @@ class Announcement {
     final actionBtnData = json['actionButton'] ?? json['action_button'];
     final btnObj = AnnouncementActionButton.fromJson(actionBtnData);
 
-    // Support flat actionButtonText / actionButtonLink returned by backend
+    // Support flat actionButtonText / actionButtonLink / buttonText returned by backend
     final btnText = btnObj.text.isNotEmpty
         ? btnObj.text
         : (json['actionButtonText']?.toString() ?? json['buttonText']?.toString() ?? '');
@@ -78,15 +80,33 @@ class Announcement {
       normalizedPriority = 'medium';
     }
 
+    String formattedDate = json['date']?.toString() ?? '';
+    if (formattedDate.isEmpty && json['validFrom'] != null) {
+      try {
+        final dt = DateTime.parse(json['validFrom'].toString());
+        const months = [
+          'January', 'February', 'March', 'April', 'May', 'June',
+          'July', 'August', 'September', 'October', 'November', 'December'
+        ];
+        formattedDate = '${dt.day} ${months[dt.month - 1]} ${dt.year}';
+      } catch (_) {}
+    }
+
+    final status = json['status']?.toString() ?? '';
+    final bool isItemActive = status.isNotEmpty
+        ? status == 'active'
+        : (json['isActive'] == true || json['isActive'] == 'true' || json['active'] == true);
+
     return Announcement(
       id: json['_id']?.toString() ?? json['id']?.toString() ?? '',
       title: json['title']?.toString() ?? '',
       description: json['description']?.toString() ?? '',
       image: rawImage,
       priority: normalizedPriority,
-      isActive: json['isActive'] == true || json['isActive'] == 'true' || json['active'] == true,
-      date: json['date']?.toString() ?? '',
+      isActive: isItemActive,
+      date: formattedDate,
       time: json['time']?.toString() ?? '',
+      badge: json['badge']?.toString() ?? 'ANNOUNCEMENT',
       actionButton: AnnouncementActionButton(text: btnText, link: btnLink),
       createdAt: json['createdAt']?.toString() ?? '',
       updatedAt: json['updatedAt']?.toString() ?? '',

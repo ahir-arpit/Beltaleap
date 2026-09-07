@@ -49,6 +49,7 @@ class AnnouncementService {
   Future<List<Announcement>> fetchAdminAnnouncements({String? token}) async {
     final headers = await _headers(token);
     final urls = [
+      ApiConstants.ownerOffers(status: 'active', limit: 5),
       ApiConstants.adminAnnouncements,
       ApiConstants.announcements,
     ];
@@ -66,7 +67,9 @@ class AnnouncementService {
             !response.body.trim().startsWith('<')) {
           final decoded = _safeJsonDecode(response.body);
           List listData = [];
-          if (decoded is Map && decoded['announcements'] is List) {
+          if (decoded is Map && decoded['offers'] is List) {
+            listData = decoded['offers'] as List;
+          } else if (decoded is Map && decoded['announcements'] is List) {
             listData = decoded['announcements'] as List;
           } else if (decoded is Map && decoded['data'] is List) {
             listData = decoded['data'] as List;

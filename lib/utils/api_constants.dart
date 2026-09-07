@@ -40,6 +40,7 @@ class ApiConstants {
       '$baseUrl/dashboard/revenue?filter=$filter';
 
   static const String monthlyRevenue = '$baseUrl/dashboard/monthly-revenue';
+  static const String companyAgentDashboard = '$baseUrl/salesperson/dashboard';
   static const String revenueChart = '$baseUrl/revenue';
   static const String myBusiness = '$baseUrl/auth/my-business';
   static const String business = '$baseUrl/auth/business';
@@ -49,6 +50,13 @@ class ApiConstants {
   static const String revenue = '$baseUrl/dashboard/all-revenue';
 
   static const String todayBookings = '$baseUrl/bookings';
+  static const String registerOwner = '$baseUrl/referral/register-owner';
+  static const String myReferrals = '$baseUrl/referral/my-referrals';
+  static const String paymentCollection = '$baseUrl/referral/payment-collection';
+  static String referralPaymentHistory(String referralId) =>
+      '$baseUrl/referral/payment-collection/referral/$referralId';
+  static String ownerOffers({String status = 'active', int limit = 5}) =>
+      '$baseUrl/offers/owner?status=$status&limit=$limit';
   static const String allBookings = '$baseUrl/bookings';
   static const String bookingUrl = '$baseUrl/bookings';
   static const String createBooking = '$baseUrl/bookings';
@@ -156,6 +164,17 @@ class ApiConstants {
   static String supportTicketById(String id) => '$baseUrl/support/tickets/$id';
   static String supportTicketResponse(String id) =>
       '$baseUrl/support/tickets/$id/response';
+
+  // Support Team Endpoints
+  static const String supportTeamStats = '$baseUrl/support-team/stats';
+  static String supportTeamTickets({String? status}) {
+    if (status == null || status.isEmpty || status.toLowerCase() == 'all') {
+      return '$baseUrl/support-team/tickets';
+    }
+    return '$baseUrl/support-team/tickets?status=${status.toLowerCase()}';
+  }
+  static String supportTeamLockTicket(String ticketId) =>
+      '$baseUrl/support-team/tickets/$ticketId/lock';
 
   // Subscriptions & Coupons
   static const String subscriptionPlans = '$baseUrl/subscription-plans';

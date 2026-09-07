@@ -93,6 +93,26 @@ class UserModel {
   bool get isManager => role.toLowerCase().trim() == 'manager';
   bool get isStaff => role.toLowerCase().trim() == 'staff';
   bool get isAdmin => role.toLowerCase().trim() == 'admin';
+  bool get isSalesperson {
+    final r = role.toLowerCase().trim();
+    return r == 'salesperson' || r == 'sales_person' || r == 'sales';
+  }
+
+  bool get isCompanyAgent {
+    final r = role.toLowerCase().trim();
+    return r == 'company_agent' ||
+        r == 'agent' ||
+        r == 'companyagent';
+  }
+
+  bool get isSupportTeam {
+    final r = role.toLowerCase().trim();
+    return r == 'support_team' ||
+        r == 'support' ||
+        r == 'support_staff' ||
+        r == 'support_agent' ||
+        r == 'supportteam';
+  }
 
   /// Returns true if role is owner or if permissions[key] == true
   bool hasPermission(String key) {

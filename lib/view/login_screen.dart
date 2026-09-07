@@ -3,6 +3,9 @@ import 'package:provider/provider.dart';
 
 import 'package:salon_app/controller/auth_controller.dart';
 import 'package:salon_app/view/admin_dashboard_screen.dart';
+import 'package:salon_app/view/company_agent_dashboard_screen.dart';
+import 'package:salon_app/view/salesperson_dashboard_screen.dart';
+import 'package:salon_app/view/support_team_dashboard_screen.dart';
 import 'package:salon_app/view/signup_screen.dart';
 import 'package:salon_app/view/home_view.dart';
 
@@ -75,9 +78,18 @@ class _LoginScreenState extends State<LoginScreen>
       if (!mounted) return;
 
       if (success) {
-        final targetScreen = authController.isAdmin
-            ? const AdminDashboardScreen()
-            : const HomeView();
+        final Widget targetScreen;
+        if (authController.isAdmin) {
+          targetScreen = const AdminDashboardScreen();
+        } else if (authController.isSupportTeam) {
+          targetScreen = const SupportTeamDashboardScreen();
+        } else if (authController.isSalesperson) {
+          targetScreen = const SalespersonDashboardScreen();
+        } else if (authController.isCompanyAgent) {
+          targetScreen = const CompanyAgentDashboardScreen();
+        } else {
+          targetScreen = const HomeView();
+        }
 
         Navigator.of(context).pushReplacement(
           PageRouteBuilder(

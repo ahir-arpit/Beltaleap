@@ -31,7 +31,13 @@ import 'package:salon_app/controller/token_usage_controller.dart';
 import 'package:salon_app/controller/announcement_controller.dart';
 import 'package:salon_app/controller/coupon_controller.dart';
 import 'package:salon_app/controller/subscription_audit_controller.dart';
+import 'package:salon_app/controller/company_agent_dashboard_controller.dart';
+import 'package:salon_app/controller/salesperson_dashboard_controller.dart';
+import 'package:salon_app/controller/support_team_controller.dart';
 import 'package:salon_app/view/admin_dashboard_screen.dart';
+import 'package:salon_app/view/company_agent_dashboard_screen.dart';
+import 'package:salon_app/view/salesperson_dashboard_screen.dart';
+import 'package:salon_app/view/support_team_dashboard_screen.dart';
 import 'package:salon_app/view/home_view.dart';
 import 'package:salon_app/view/login_screen.dart';
 
@@ -114,6 +120,12 @@ class BeautyLeapApp extends StatelessWidget {
 
         ChangeNotifierProvider(create: (_) => SubscriptionAuditController()),
 
+        ChangeNotifierProvider(create: (_) => CompanyAgentDashboardController()),
+
+        ChangeNotifierProvider(create: (_) => SalespersonDashboardController()),
+
+        ChangeNotifierProvider(create: (_) => SupportTeamController()),
+
         ChangeNotifierProvider(create: (_) => CartController()..fetchCart()),
       ],
 
@@ -132,7 +144,13 @@ class BeautyLeapApp extends StatelessWidget {
         home: authController.isLoggedIn
             ? (authController.isAdmin
                 ? const AdminDashboardScreen()
-                : const HomeView())
+                : (authController.isSupportTeam
+                    ? const SupportTeamDashboardScreen()
+                    : (authController.isSalesperson
+                        ? const SalespersonDashboardScreen()
+                        : (authController.isCompanyAgent
+                            ? const CompanyAgentDashboardScreen()
+                            : const HomeView()))))
             : const LoginScreen(),
       ),
     );

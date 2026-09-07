@@ -28,8 +28,7 @@ import 'package:salon_app/view/working_hour_view.dart';
 import 'package:salon_app/controller/support_controller.dart';
 import 'package:salon_app/view/support_tickets_screen.dart';
 import 'package:salon_app/controller/subscription_controller.dart';
-import '../controller/payment_collection_controller.dart';
-import 'payment_collections_screen.dart';
+
 import 'package:salon_app/view/subscription_screen.dart';
 
 import 'package:salon_app/controller/profile_controller.dart';
@@ -64,6 +63,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final auth = context.watch<AuthController>();
     final role = auth.user?.role.toLowerCase().trim() ?? '';
     final isAdminUser = auth.isAdmin || role == 'admin' || role == 'superadmin';
+    final isOwnerUser =
+        (auth.user?.isOwner ?? true) && role != 'staff' && role != 'manager';
 
     return Scaffold(
       bottomNavigationBar: isAdminUser
@@ -73,7 +74,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 if (i == 0) {
                   Navigator.pushReplacement(
                     context,
-                    MaterialPageRoute(builder: (_) => const AdminDashboardScreen()),
+                    MaterialPageRoute(
+                      builder: (_) => const AdminDashboardScreen(),
+                    ),
                   );
                 } else if (i == 1) {
                   Navigator.pushReplacement(
@@ -83,7 +86,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 } else if (i == 2) {
                   Navigator.pushReplacement(
                     context,
-                    MaterialPageRoute(builder: (_) => const AdminSalonsScreen()),
+                    MaterialPageRoute(
+                      builder: (_) => const AdminSalonsScreen(),
+                    ),
                   );
                 }
               },
@@ -118,14 +123,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         user: user,
                         permission: AppPermissions.canUseAIMentor,
                         adminControl: AdminControls.aiMentor,
-                        deniedMessage: 'You do not have permission to use AI Mentor',
+                        deniedMessage:
+                            'You do not have permission to use AI Mentor',
                         disabledMessage: 'AI Mentor has been disabled',
                       );
                       if (!allowed) break;
                     }
                     Navigator.pushReplacement(
                       context,
-                      MaterialPageRoute(builder: (_) => const AiMentorScreen(initialSelectedIndex: 3,)),
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            const AiMentorScreen(initialSelectedIndex: 3),
+                      ),
                     );
                     break;
                   case 4:
@@ -135,7 +144,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         context: context,
                         user: user,
                         permission: AppPermissions.canAccessShop,
-                        deniedMessage: 'You do not have permission to access the shop',
+                        deniedMessage:
+                            'You do not have permission to access the shop',
                         disabledMessage: 'Shop access has been disabled',
                       );
                       if (!allowed) break;
@@ -174,328 +184,349 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         _buildHeaderCard(),
                         const SizedBox(height: 12),
 
-                  // Manage Section (Owner Only)
-                  if (!isAdminUser) ...[
-                    _buildManageCard(),
-                    const SizedBox(height: 12),
-                  ],
+                        // Manage Section (Owner Only)
+                        if (!isAdminUser && isOwnerUser) ...[
+                          _buildManageCard(),
+                          const SizedBox(height: 12),
+                        ],
 
-                  // Account Section
-                  _buildSectionCard(
-                    title: 'Account',
-                    children: [
-                      _buildSettingsItem(
-                        icon: Icons.account_circle_outlined,
-                        iconColor: const Color(0xFFEC4899),
-                        iconBgColor: const Color(0xFFFCE7F3),
-                        title: 'Edit Profile',
-                        subtitle: 'Update personal info',
-                        hoverColor: const Color(0xFFFDF2F8),
-                        arrowColor: const Color(0xFFEC4899),
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (_) => ProfileScreen()),
-                          );
-                        },
-                      ),
-                      _buildSettingsItem(
-                        icon: Icons.vpn_key_outlined,
-                        iconColor: const Color(0xFF9333EA),
-                        iconBgColor: const Color(0xFFF3E8FF),
-                        title: 'Change Password',
-                        subtitle: 'Update security',
-                        hoverColor: const Color(0xFFFAF5FF),
-                        arrowColor: const Color(0xFF9333EA),
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => ChangePasswordScreen(),
+                        // Account Section
+                        _buildSectionCard(
+                          title: 'Account',
+                          children: [
+                            _buildSettingsItem(
+                              icon: Icons.account_circle_outlined,
+                              iconColor: const Color(0xFFEC4899),
+                              iconBgColor: const Color(0xFFFCE7F3),
+                              title: 'Edit Profile',
+                              subtitle: 'Update personal info',
+                              hoverColor: const Color(0xFFFDF2F8),
+                              arrowColor: const Color(0xFFEC4899),
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => ProfileScreen(),
+                                  ),
+                                );
+                              },
                             ),
-                          );
-                        },
-                      ),
-                      if (!isAdminUser)
-                        _buildSettingsItem(
-                          icon: Icons.monetization_on_outlined,
-                          iconColor: const Color(0xFFD97706),
-                          iconBgColor: const Color(0xFFFEF3C7),
-                          title: 'Subscription',
-                          subtitle: 'Manage your plan',
-                          hoverColor: const Color(0xFFFFFBEB),
-                          arrowColor: const Color(0xFFD97706),
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => ChangeNotifierProvider(
-                                  create: (_) => SubscriptionController(),
-                                  child: const SubscriptionScreen(),
-                                ),
+                            _buildSettingsItem(
+                              icon: Icons.vpn_key_outlined,
+                              iconColor: const Color(0xFF9333EA),
+                              iconBgColor: const Color(0xFFF3E8FF),
+                              title: 'Change Password',
+                              subtitle: 'Update security',
+                              hoverColor: const Color(0xFFFAF5FF),
+                              arrowColor: const Color(0xFF9333EA),
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => ChangePasswordScreen(),
+                                  ),
+                                );
+                              },
+                            ),
+                            if (!isAdminUser && isOwnerUser)
+                              _buildSettingsItem(
+                                icon: Icons.monetization_on_outlined,
+                                iconColor: const Color(0xFFD97706),
+                                iconBgColor: const Color(0xFFFEF3C7),
+                                title: 'Subscription',
+                                subtitle: 'Manage your plan',
+                                hoverColor: const Color(0xFFFFFBEB),
+                                arrowColor: const Color(0xFFD97706),
+                                onTap: () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => ChangeNotifierProvider(
+                                        create: (_) => SubscriptionController(),
+                                        child: const SubscriptionScreen(),
+                                      ),
+                                    ),
+                                  );
+                                },
                               ),
-                            );
-                          },
+
+                            _buildSettingsItem(
+                              icon: Icons.headset_mic_outlined,
+                              iconColor: const Color(0xFF16A34A),
+                              iconBgColor: const Color(0xFFDCFCE7),
+                              title: 'Support',
+                              subtitle: 'Get help & support',
+                              hoverColor: const Color(0xFFF0FDF4),
+                              arrowColor: const Color(0xFF16A34A),
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => ChangeNotifierProvider(
+                                      create: (_) => SupportController(),
+                                      child: const SupportTicketsScreen(),
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ],
                         ),
-                      _buildSettingsItem(
-                        icon: Icons.account_balance_wallet_outlined,
-                        iconColor: const Color(0xFF10B981),
-                        iconBgColor: const Color(0xFFE8F5E9),
-                        title: 'Payment Collections',
-                        subtitle: 'Manage & collect payment records',
-                        hoverColor: const Color(0xFFF0FDF4),
-                        arrowColor: const Color(0xFFCBD5E1),
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => ChangeNotifierProvider(
-                                create: (_) => PaymentCollectionController(),
-                                child: const PaymentCollectionsScreen(),
-                              ),
+                        const SizedBox(height: 12),
+
+                        // Business Section
+                        _buildSectionCard(
+                          title: 'Business',
+                          titleIcon: Icons.storefront_outlined,
+                          children: [
+                            _buildSettingsItem(
+                              icon: Icons.storefront_rounded,
+                              iconColor: const Color(0xFFEC4899),
+                              iconBgColor: const Color(0xFFFCE7F3),
+                              title: 'Edit Business',
+                              subtitle: 'Business details & settings',
+                              hoverColor: const Color(0xFFFDF2F8),
+                              arrowColor: const Color(0xFFEC4899),
+                              onTap: () {
+                                context
+                                    .read<BusinessController>()
+                                    .getBusinessProfile();
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        const BusinessInfoScreen(isPink: true),
+                                  ),
+                                );
+                              },
                             ),
-                          );
-                        },
-                      ),
-                      _buildSettingsItem(
-                        icon: Icons.headset_mic_outlined,
-                        iconColor: const Color(0xFF16A34A),
-                        iconBgColor: const Color(0xFFDCFCE7),
-                        title: 'Support',
-                        subtitle: 'Get help & support',
-                        hoverColor: const Color(0xFFF0FDF4),
-                        arrowColor: const Color(0xFF16A34A),
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => ChangeNotifierProvider(
-                                create: (_) => SupportController(),
-                                child: const SupportTicketsScreen(),
+                            if (context.watch<AuthController>().isAdmin)
+                              _buildSettingsItem(
+                                icon: Icons.admin_panel_settings_outlined,
+                                iconColor: const Color(0xFF8947C5),
+                                iconBgColor: const Color(0xFFF3E8FF),
+                                title: 'Admin Dashboard',
+                                subtitle: 'System metrics & control',
+                                hoverColor: const Color(0xFFFAF5FF),
+                                arrowColor: const Color(0xFF8947C5),
+                                onTap: () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) =>
+                                          const AdminDashboardScreen(),
+                                    ),
+                                  );
+                                },
                               ),
+                            if ((context
+                                        .watch<AuthController>()
+                                        .user
+                                        ?.role
+                                        .toLowerCase()
+                                        .trim() ??
+                                    'owner') ==
+                                'owner')
+                              _buildSettingsItem(
+                                icon: Icons.info_outline,
+                                iconColor: const Color(0xFF2563EB),
+                                iconBgColor: const Color(0xFFDBEAFE),
+                                title: 'Business Info',
+                                subtitle: 'Salon details',
+                                hoverColor: const Color(0xFFEFF6FF),
+                                arrowColor: const Color(0xFF2563EB),
+                                onTap: () {
+                                  context
+                                      .read<BusinessController>()
+                                      .getBusinessProfile();
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => const BusinessInfoScreen(
+                                        isPink: false,
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            _buildSettingsItem(
+                              icon: Icons.star_border,
+                              iconColor: const Color(0xFF4338CA),
+                              iconBgColor: const Color(0xFFE0E7FF),
+                              title: 'Review QR Code',
+                              subtitle: 'Get customer reviews',
+                              hoverColor: const Color(0xFFEEF2FF),
+                              arrowColor: const Color(0xFF4338CA),
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => ReviewQRScreen(
+                                      businessId: "123456",
+                                      businessName: "Our Salon",
+                                    ),
+                                  ),
+                                );
+                              },
                             ),
-                          );
-                        },
-                      ),
-                    ],
+                            _buildSettingsItem(
+                              icon: Icons.star_rate_rounded,
+                              iconColor: const Color(0xFFD97706),
+                              iconBgColor: const Color(0xFFFEF3C7),
+                              title: 'Customer Reviews',
+                              subtitle: 'Manage ratings & feedback',
+                              hoverColor: const Color(0xFFFFFBEB),
+                              arrowColor: const Color(0xFFD97706),
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => ChangeNotifierProvider(
+                                      create: (_) => ReviewController(),
+                                      child: const ReviewListScreen(),
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                            _buildSettingsItem(
+                              icon: Icons.image_outlined,
+                              iconColor: const Color(0xFF9333EA),
+                              iconBgColor: const Color(0xFFF3E8FF),
+                              title: 'Share Portfolio',
+                              subtitle: 'Portfolio QR code',
+                              hoverColor: const Color(0xFFFAF5FF),
+                              arrowColor: const Color(0xFF9333EA),
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => PortfolioQRScreen(),
+                                  ),
+                                );
+                              },
+                            ),
+                            if ((context
+                                        .watch<AuthController>()
+                                        .user
+                                        ?.role
+                                        .toLowerCase()
+                                        .trim() ??
+                                    'owner') ==
+                                'owner')
+                              _buildSettingsItem(
+                                icon: Icons.access_time,
+                                iconColor: const Color(0xFF16A34A),
+                                iconBgColor: const Color(0xFFDCFCE7),
+                                title: 'Working Hours',
+                                subtitle: 'Operating hours',
+                                hoverColor: const Color(0xFFF0FDFA),
+                                arrowColor: const Color(0xFF16A34A),
+                                onTap: () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) =>
+                                          ChangeNotifierProvider(
+                                            create: (context) =>
+                                                WorkingHoursController(),
+                                            child: const WorkingHoursView(),
+                                          ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            if ((context
+                                            .watch<AuthController>()
+                                            .user
+                                            ?.role
+                                            .toLowerCase()
+                                            .trim() ??
+                                        'owner') !=
+                                    'owner' &&
+                                ((context
+                                            .watch<AuthController>()
+                                            .user
+                                            ?.isManager ??
+                                        false) ||
+                                    (context
+                                            .watch<AuthController>()
+                                            .user
+                                            ?.isStaff ??
+                                        false) ||
+                                    (context
+                                            .watch<AuthController>()
+                                            .user
+                                            ?.hasPermission(
+                                              AppPermissions.canAddService,
+                                            ) ??
+                                        false)))
+                              _buildSettingsItem(
+                                icon: Icons.design_services_outlined,
+                                iconColor: const Color(0xFF2563EB),
+                                iconBgColor: const Color(0xFFDBEAFE),
+                                title: 'Services',
+                                subtitle: 'Manage services & packages',
+                                hoverColor: const Color(0xFFEFF6FF),
+                                arrowColor: const Color(0xFF2563EB),
+                                onTap: () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) =>
+                                          const ServicesProductScreen(
+                                            initialSelectedIndex: 5,
+                                          ),
+                                    ),
+                                  );
+                                },
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+
+                        // Notifications Section
+                        _buildSectionCard(
+                          title: 'Notifications',
+                          titleIcon: Icons.notifications_none,
+                          children: [
+                            _buildSettingsItem(
+                              icon: Icons.smartphone,
+                              iconColor: const Color(0xFFEA580C),
+                              iconBgColor: const Color(0xFFFFEDD5),
+                              title: 'Push Notifications',
+                              subtitle: 'App alerts',
+                              hoverColor: const Color(0xFFFFF7ED),
+                              arrowColor: const Color(0xFFEA580C),
+                              onTap: () {},
+                            ),
+                            _buildSettingsItem(
+                              icon: Icons.email_outlined,
+                              iconColor: const Color(0xFF0D9488),
+                              iconBgColor: const Color(0xFFCCFBF1),
+                              title: 'Email Notifications',
+                              subtitle: 'Email alerts',
+                              hoverColor: const Color(0xFFF0FDFA),
+                              arrowColor: const Color(0xFF0D9488),
+                              onTap: () {},
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+
+                        // About Section
+                        _buildAboutCard(),
+                        const SizedBox(height: 12),
+
+                        // Logout Button
+                        _buildLogoutButton(),
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: 12),
 
-                  // Business Section
-                  _buildSectionCard(
-                    title: 'Business',
-                    titleIcon: Icons.storefront_outlined,
-                    children: [
-                      _buildSettingsItem(
-                        icon: Icons.storefront_rounded,
-                        iconColor: const Color(0xFFEC4899),
-                        iconBgColor: const Color(0xFFFCE7F3),
-                        title: 'Edit Business',
-                        subtitle: 'Business details & settings',
-                        hoverColor: const Color(0xFFFDF2F8),
-                        arrowColor: const Color(0xFFEC4899),
-                        onTap: () {
-                          context.read<BusinessController>().getBusinessProfile();
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const BusinessInfoScreen(isPink: true),
-                            ),
-                          );
-                        },
-                      ),
-                      if (context.watch<AuthController>().isAdmin)
-                        _buildSettingsItem(
-                          icon: Icons.admin_panel_settings_outlined,
-                          iconColor: const Color(0xFF8947C5),
-                          iconBgColor: const Color(0xFFF3E8FF),
-                          title: 'Admin Dashboard',
-                          subtitle: 'System metrics & control',
-                          hoverColor: const Color(0xFFFAF5FF),
-                          arrowColor: const Color(0xFF8947C5),
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => const AdminDashboardScreen(),
-                              ),
-                            );
-                          },
-                        ),
-                      _buildSettingsItem(
-                        icon: Icons.info_outline,
-                        iconColor: const Color(0xFF2563EB),
-                        iconBgColor: const Color(0xFFDBEAFE),
-                        title: 'Business Info',
-                        subtitle: 'Salon details',
-                        hoverColor: const Color(0xFFEFF6FF),
-                        arrowColor: const Color(0xFF2563EB),
-                        onTap: () {
-                          context.read<BusinessController>().getBusinessProfile();
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const BusinessInfoScreen(isPink: false),
-                            ),
-                          );
-                        },
-                      ),
-                      _buildSettingsItem(
-                        icon: Icons.star_border,
-                        iconColor: const Color(0xFF4338CA),
-                        iconBgColor: const Color(0xFFE0E7FF),
-                        title: 'Review QR Code',
-                        subtitle: 'Get customer reviews',
-                        hoverColor: const Color(0xFFEEF2FF),
-                        arrowColor: const Color(0xFF4338CA),
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => ReviewQRScreen(
-                                businessId: "123456",
-                                businessName: "Our Salon",
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                      _buildSettingsItem(
-                        icon: Icons.star_rate_rounded,
-                        iconColor: const Color(0xFFD97706),
-                        iconBgColor: const Color(0xFFFEF3C7),
-                        title: 'Customer Reviews',
-                        subtitle: 'Manage ratings & feedback',
-                        hoverColor: const Color(0xFFFFFBEB),
-                        arrowColor: const Color(0xFFD97706),
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => ChangeNotifierProvider(
-                                create: (_) => ReviewController(),
-                                child: const ReviewListScreen(),
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                      _buildSettingsItem(
-                        icon: Icons.image_outlined,
-                        iconColor: const Color(0xFF9333EA),
-                        iconBgColor: const Color(0xFFF3E8FF),
-                        title: 'Share Portfolio',
-                        subtitle: 'Portfolio QR code',
-                        hoverColor: const Color(0xFFFAF5FF),
-                        arrowColor: const Color(0xFF9333EA),
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => PortfolioQRScreen(),
-                            ),
-                          );
-                        },
-                      ),
-                      if ((context.watch<AuthController>().user?.role.toLowerCase().trim() ?? 'owner') == 'owner')
-                        _buildSettingsItem(
-                          icon: Icons.access_time,
-                          iconColor: const Color(0xFF16A34A),
-                          iconBgColor: const Color(0xFFDCFCE7),
-                          title: 'Working Hours',
-                          subtitle: 'Operating hours',
-                          hoverColor: const Color(0xFFF0FDFA),
-                          arrowColor: const Color(0xFF16A34A),
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => ChangeNotifierProvider(
-                                  create: (context) => WorkingHoursController(),
-                                  child: const WorkingHoursView(),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      if (((context.watch<AuthController>().user?.role.toLowerCase().trim() ?? 'owner') == 'owner') ||
-                          (context.watch<AuthController>().user?.hasPermission(AppPermissions.canAddService) ?? false))
-                        _buildSettingsItem(
-                          icon: Icons.inbox_outlined,
-                          iconColor: const Color(0xFFEA580C),
-                          iconBgColor: const Color(0xFFFFEDD5),
-                          title: 'Services',
-                          subtitle: 'Manage services',
-                          hoverColor: const Color(0xFFFFF7ED),
-                          arrowColor: const Color(0xFFEA580C),
-                          onTap: () {
-                            final user = context.read<AuthController>().user;
-                            if (user != null) {
-                              final allowed = checkPermission(
-                                context: context,
-                                user: user,
-                                permission: AppPermissions.canAddService,
-                                deniedMessage: 'You do not have permission to access services',
-                                disabledMessage: 'Services access has been disabled',
-                              );
-                              if (!allowed) return;
-                            }
-
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) =>
-                                    const ServicesProductScreen(initialSelectedIndex: 5),
-                              ),
-                            );
-                          },
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-
-                  // Notifications Section
-                  _buildSectionCard(
-                    title: 'Notifications',
-                    titleIcon: Icons.notifications_none,
-                    children: [
-                      _buildSettingsItem(
-                        icon: Icons.smartphone,
-                        iconColor: const Color(0xFFEA580C),
-                        iconBgColor: const Color(0xFFFFEDD5),
-                        title: 'Push Notifications',
-                        subtitle: 'App alerts',
-                        hoverColor: const Color(0xFFFFF7ED),
-                        arrowColor: const Color(0xFFEA580C),
-                        onTap: () {},
-                      ),
-                      _buildSettingsItem(
-                        icon: Icons.email_outlined,
-                        iconColor: const Color(0xFF0D9488),
-                        iconBgColor: const Color(0xFFCCFBF1),
-                        title: 'Email Notifications',
-                        subtitle: 'Email alerts',
-                        hoverColor: const Color(0xFFF0FDFA),
-                        arrowColor: const Color(0xFF0D9488),
-                        onTap: () {},
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-
-                  // About Section
-                  _buildAboutCard(),
-                  const SizedBox(height: 12),
-
-                  // Logout Button
-                  _buildLogoutButton(),
+                  // Bottom Navigation Bar
                 ],
               ),
-            ),
-
-            // Bottom Navigation Bar
-          ],
-        ),
       ),
     );
   }
@@ -614,7 +645,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         context: context,
                         user: user,
                         permission: AppPermissions.canAccessShop,
-                        deniedMessage: 'You do not have permission to access the shop',
+                        deniedMessage:
+                            'You do not have permission to access the shop',
                         disabledMessage: 'Shop access has been disabled',
                       );
                       if (!allowed) return;
@@ -651,7 +683,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         context: context,
                         user: user,
                         permission: AppPermissions.canAddService,
-                        deniedMessage: 'You do not have permission to access services',
+                        deniedMessage:
+                            'You do not have permission to access services',
                         disabledMessage: 'Services access has been disabled',
                       );
                       if (!allowed) return;
@@ -660,8 +693,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (_) =>
-                            const ServicesProductScreen(initialSelectedIndex: 5),
+                        builder: (_) => const ServicesProductScreen(
+                          initialSelectedIndex: 5,
+                        ),
                       ),
                     );
                   },
@@ -678,9 +712,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   onTap: () {
                     Navigator.push(
                       context,
-                      MaterialPageRoute(
-                        builder: (_) => const CartScreen(),
-                      ),
+                      MaterialPageRoute(builder: (_) => const CartScreen()),
                     );
                   },
                 ),
@@ -848,12 +880,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final authUser = context.watch<AuthController>().user;
     final profileUser = context.watch<ProfileController>().profileModel;
 
-    final String? roleStr = (authUser?.role != null && authUser!.role.isNotEmpty)
+    final String? roleStr =
+        (authUser?.role != null && authUser!.role.isNotEmpty)
         ? authUser.role
         : profileUser?.role;
 
     final rawRole = (roleStr != null && roleStr.isNotEmpty) ? roleStr : 'owner';
-    final roleBadge = rawRole[0].toUpperCase() + rawRole.substring(1).toLowerCase();
+    final roleBadge =
+        rawRole[0].toUpperCase() + rawRole.substring(1).toLowerCase();
 
     String memberSince = 'N/A';
     if (authUser?.parsedCreatedAt != null) {
@@ -1017,7 +1051,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  Widget _buildAdminSettingsView(BuildContext context, AuthController authController) {
+  Widget _buildAdminSettingsView(
+    BuildContext context,
+    AuthController authController,
+  ) {
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
       child: Column(
@@ -1054,10 +1091,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 SizedBox(height: 4),
                 Text(
                   "Manage your account settings",
-                  style: TextStyle(
-                    color: Colors.white70,
-                    fontSize: 14,
-                  ),
+                  style: TextStyle(color: Colors.white70, fontSize: 14),
                 ),
               ],
             ),
@@ -1139,7 +1173,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             color: Colors.white24,
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: const Icon(Icons.key_rounded, color: Colors.white, size: 22),
+                          child: const Icon(
+                            Icons.key_rounded,
+                            color: Colors.white,
+                            size: 22,
+                          ),
                         ),
                         const SizedBox(width: 14),
                         const Expanded(
@@ -1194,7 +1232,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ],
                       ),
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: Colors.redAccent.withOpacity(0.4)),
+                      border: Border.all(
+                        color: Colors.redAccent.withOpacity(0.4),
+                      ),
                     ),
                     child: Row(
                       children: [
@@ -1204,7 +1244,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             color: Colors.white24,
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: const Icon(Icons.logout_rounded, color: Colors.white, size: 22),
+                          child: const Icon(
+                            Icons.logout_rounded,
+                            color: Colors.white,
+                            size: 22,
+                          ),
                         ),
                         const SizedBox(width: 14),
                         const Expanded(

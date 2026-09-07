@@ -223,16 +223,18 @@ class _AnnouncementBannerCarouselState
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
-                          children: const [
-                            Icon(
+                          children: [
+                            const Icon(
                               Icons.campaign_rounded,
                               size: 14,
                               color: Color(0xFF9333EA),
                             ),
-                            SizedBox(width: 4),
+                            const SizedBox(width: 4),
                             Text(
-                              'ANNOUNCEMENT',
-                              style: TextStyle(
+                              announcement.badge.isNotEmpty
+                                  ? announcement.badge.toUpperCase()
+                                  : 'ANNOUNCEMENT',
+                              style: const TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w800,
                                 color: Color(0xFF9333EA),

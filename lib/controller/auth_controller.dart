@@ -24,6 +24,9 @@ class AuthController extends ChangeNotifier {
   bool get isManager => _user?.isManager ?? false;
   bool get isStaff => _user?.isStaff ?? false;
   bool get isAdmin => _user?.isAdmin ?? false;
+  bool get isSalesperson => _user?.isSalesperson ?? false;
+  bool get isCompanyAgent => _user?.isCompanyAgent ?? false;
+  bool get isSupportTeam => _user?.isSupportTeam ?? false;
 
   bool hasPermission(String permission) {
     if (_user == null) return false;
