@@ -10,7 +10,16 @@ import '../controller/booking_controller.dart';
 import '../utils/app_colours.dart';
 
 class BookingView extends StatefulWidget {
-  const BookingView({super.key, required int initialSelectedIndex});
+  final int initialSelectedIndex;
+  final String? filterClientId;
+  final String? filterClientName;
+
+  const BookingView({
+    super.key,
+    this.initialSelectedIndex = 0,
+    this.filterClientId,
+    this.filterClientName,
+  });
 
   @override
   State<BookingView> createState() => _BookingViewState();
@@ -34,7 +43,13 @@ class _BookingViewState extends State<BookingView> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<BookingController>().fetchBookings();
+      final ctrl = context.read<BookingController>();
+      if (widget.filterClientName != null && widget.filterClientName!.isNotEmpty) {
+        ctrl.setClientFilter(widget.filterClientName!);
+      } else if (widget.filterClientId != null && widget.filterClientId!.isNotEmpty) {
+        ctrl.setClientFilter(widget.filterClientId!);
+      }
+      ctrl.fetchBookings();
     });
   }
 
@@ -62,6 +77,14 @@ class _BookingViewState extends State<BookingView> {
 
   void _showStatusDialog(BuildContext context, BookingModel booking) {
     final controller = context.read<BookingController>();
+    final statusOptions = [
+      {'value': 'scheduled', 'label': 'Scheduled'},
+      {'value': 'confirmed', 'label': 'Confirmed'},
+      {'value': 'completed', 'label': 'Completed'},
+      {'value': 'cancelled', 'label': 'Cancelled'},
+      {'value': 'no-show', 'label': 'No Show'},
+    ];
+
     showDialog(
       context: context,
       builder: (context) {
@@ -79,50 +102,45 @@ class _BookingViewState extends State<BookingView> {
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
-            children:
-                [
-                  'scheduled',
-                  'pending',
-                  'confirmed',
-                  'completed',
-                  'cancelled',
-                ].map((status) {
-                  final isCurrent = booking.status.toLowerCase() == status;
-                  return ListTile(
-                    title: Text(
-                      status.toUpperCase(),
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: isCurrent
-                            ? FontWeight.bold
-                            : FontWeight.normal,
-                      ),
-                    ),
-                    leading: Radio<String>(
-                      value: status,
-                      groupValue: booking.status.toLowerCase(),
-                      activeColor: Colors.white,
-                      onChanged: (val) async {
-                        Navigator.pop(context);
-                        if (val != null) {
-                          final success = await controller.updateBookingStatus(
-                            booking.id,
-                            val,
-                          );
-                          if (context.mounted && !success) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  controller.error ?? 'Failed to update status',
-                                ),
-                              ),
-                            );
-                          }
-                        }
-                      },
-                    ),
-                  );
-                }).toList(),
+            children: statusOptions.map((opt) {
+              final val = opt['value']!;
+              final label = opt['label']!;
+              final isCurrent = booking.status.toLowerCase() == val;
+              return ListTile(
+                title: Text(
+                  label,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: isCurrent
+                        ? FontWeight.bold
+                        : FontWeight.normal,
+                  ),
+                ),
+                leading: Radio<String>(
+                  value: val,
+                  groupValue: booking.status.toLowerCase(),
+                  activeColor: Colors.white,
+                  onChanged: (val) async {
+                    Navigator.pop(context);
+                    if (val != null) {
+                      final success = await controller.updateBookingStatus(
+                        booking.id,
+                        val,
+                      );
+                      if (context.mounted && !success) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              controller.error ?? 'Failed to update status',
+                            ),
+                          ),
+                        );
+                      }
+                    }
+                  },
+                ),
+              );
+            }).toList(),
           ),
         );
       },
@@ -393,13 +411,17 @@ class _BookingViewState extends State<BookingView> {
                 _buildSegmentTab(
                   'Requests',
                   isSelected: _selectedMainTab == 'Requests',
-                  badge: null,
+                  badge: controller.pendingRequestsCount > 0
+                      ? '${controller.pendingRequestsCount}'
+                      : null,
                   onTap: () => setState(() => _selectedMainTab = 'Requests'),
                 ),
                 _buildSegmentTab(
                   'Home Invite',
                   isSelected: _selectedMainTab == 'Home Invite',
-                  badge: null,
+                  badge: controller.pendingHomeInvitesCount > 0
+                      ? '${controller.pendingHomeInvitesCount}'
+                      : null,
                   onTap: () => setState(() => _selectedMainTab = 'Home Invite'),
                 ),
               ],
@@ -671,29 +693,48 @@ class _BookingViewState extends State<BookingView> {
 
         if (st == 'pending') {
           badgeLabel = 'Pending';
-          badgeBg = Colors.orange.withOpacity(0.25);
-          badgeFg = Colors.orangeAccent;
+          badgeBg = const Color(0xFFD97706);
+          badgeFg = Colors.white;
         } else if (st == 'expired' || st == 'cancelled') {
           badgeLabel = st == 'expired' ? 'Expired' : 'Cancelled';
           badgeBg = Colors.white.withOpacity(0.2);
           badgeFg = Colors.white70;
         } else if (st == 'confirmed' || st == 'accepted' || st == 'completed') {
           badgeLabel = 'Accepted';
-          badgeBg = Colors.green.withOpacity(0.25);
-          badgeFg = Colors.lightGreenAccent;
+          badgeBg = const Color(0xFF22C55E);
+          badgeFg = Colors.white;
         }
 
         final clientInitial = b.client.name.trim().isNotEmpty
             ? b.client.name.trim()[0].toUpperCase()
             : 'A';
 
-        return Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.15),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Colors.white.withOpacity(0.2)),
+        return GestureDetector(
+          onTap: () => _showHomeInviteDetailsModal(
+            context,
+            {
+              '_id': b.id,
+              'status': b.status,
+              'customer': {
+                'name': b.client.name,
+                'phone': b.client.phone,
+                'address': '',
+              },
+              'totalAmount': b.totalPrice,
+              'scheduledDate': b.date.toIso8601String().split('T')[0],
+              'scheduledTime': b.time,
+              'services': b.services.map((s) => s.name).toList(),
+              'notes': b.notes,
+            },
+            controller,
           ),
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(0.15),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: Colors.white.withOpacity(0.2)),
+            ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -813,7 +854,7 @@ class _BookingViewState extends State<BookingView> {
                           ),
                         ),
                         Text(
-                          '₹${b.totalPrice} • ${b.totalDuration > 0 ? "${b.totalDuration} min" : "1 min"}',
+                          '₹${b.totalPrice} • ${b.totalDuration > 0 ? "${b.totalDuration} min" : "60 min"}',
                           style: const TextStyle(
                             color: Colors.white,
                             fontWeight: FontWeight.bold,
@@ -848,7 +889,7 @@ class _BookingViewState extends State<BookingView> {
                   ),
                   const SizedBox(width: 4),
                   Text(
-                    b.time.isNotEmpty ? b.time : '14:00',
+                    b.time.isNotEmpty ? b.time : '12:00',
                     style: const TextStyle(color: Colors.white70, fontSize: 12),
                   ),
                 ],
@@ -881,30 +922,68 @@ class _BookingViewState extends State<BookingView> {
 
               // Pending Action Buttons
               if (st == 'pending') ...[
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
                 Row(
                   children: [
                     Expanded(
-                      child: OutlinedButton(
+                      child: ElevatedButton(
                         onPressed: () =>
-                            controller.rejectBookingRequest(b.id),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.redAccent,
-                          side: const BorderSide(color: Colors.redAccent),
+                            controller.acceptBookingRequest(b.id),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF00C853),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 11),
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
-                        child: const Text('Reject'),
+                        child: const Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.check_rounded, size: 18, color: Colors.white),
+                            SizedBox(width: 6),
+                            Text(
+                              'Accept',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 14,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: ElevatedButton(
                         onPressed: () =>
-                            controller.acceptBookingRequest(b.id),
+                            controller.rejectBookingRequest(b.id),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          foregroundColor: AppColors.purple700,
+                          backgroundColor: const Color(0xFFD81B60),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 11),
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
-                        child: const Text('Approve'),
+                        child: const Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.close_rounded, size: 18, color: Colors.white),
+                            SizedBox(width: 6),
+                            Text(
+                              'Reject',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 14,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ],
@@ -912,10 +991,11 @@ class _BookingViewState extends State<BookingView> {
               ],
             ],
           ),
-        );
-      },
-    );
-  }
+        ),
+      );
+    },
+  );
+}
 
   Widget _buildHomeInviteContent(BookingController controller) {
     final invites = controller.homeInvites;
@@ -976,26 +1056,41 @@ class _BookingViewState extends State<BookingView> {
         final customer = item['customer'] as Map<String, dynamic>? ?? {};
         final cName = customer['name']?.toString() ?? 'Customer';
         final cPhone = customer['phone']?.toString() ?? '';
-        final cAddress = customer['address']?.toString() ?? '';
         final totalAmount = item['totalAmount'] ?? 0;
         final dateStr = item['scheduledDate']?.toString() ?? '';
         final timeStr = item['scheduledTime']?.toString() ?? '';
 
-        return Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.15),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Colors.white.withOpacity(0.2)),
+        List<String> serviceNames = [];
+        if (item['services'] is List) {
+          for (var s in item['services'] as List) {
+            if (s is String) {
+              serviceNames.add(s);
+            } else if (s is Map && s['name'] != null) {
+              serviceNames.add(s['name'].toString());
+            }
+          }
+        }
+
+        return GestureDetector(
+          onTap: () => _showHomeInviteDetailsModal(
+            context,
+            item,
+            controller,
           ),
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(0.15),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: Colors.white.withOpacity(0.2)),
+            ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  Row(
                     children: [
                       Text(
                         cName,
@@ -1005,122 +1100,536 @@ class _BookingViewState extends State<BookingView> {
                           fontSize: 16,
                         ),
                       ),
-                      if (cPhone.isNotEmpty)
-                        Text(
-                          cPhone,
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: status == 'accepted'
+                              ? const Color(0xFF22C55E)
+                              : (status == 'rejected'
+                                  ? const Color(0xFFEF4444)
+                                  : const Color(0xFFEAB308)),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          status == 'pending' ? 'Pending' : status.toUpperCase(),
                           style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 12,
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
                           ),
                         ),
+                      ),
                     ],
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: status == 'accepted'
-                          ? Colors.green.withOpacity(0.25)
-                          : (status == 'rejected'
-                              ? Colors.red.withOpacity(0.25)
-                              : Colors.orange.withOpacity(0.25)),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      status.toUpperCase(),
-                      style: TextStyle(
-                        color: status == 'accepted'
-                            ? Colors.lightGreenAccent
-                            : (status == 'rejected'
-                                ? Colors.redAccent
-                                : Colors.orangeAccent),
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              if (cAddress.isNotEmpty) ...[
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.location_on_outlined,
-                      size: 13,
-                      color: Colors.white70,
-                    ),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Text(
-                        cAddress,
-                        style: const TextStyle(
-                          color: Colors.white70,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-              const SizedBox(height: 10),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Scheduled: $dateStr $timeStr',
-                    style: const TextStyle(color: Colors.white70, fontSize: 12),
                   ),
                   Text(
                     '₹$totalAmount',
                     style: const TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.bold,
-                      fontSize: 14,
+                      fontSize: 16,
                     ),
                   ),
                 ],
               ),
-              if (status == 'pending') ...[
-                const SizedBox(height: 12),
+              const SizedBox(height: 6),
+              Text(
+                '$cPhone${cPhone.isNotEmpty && (dateStr.isNotEmpty || timeStr.isNotEmpty) ? '  |  ' : ''}$dateStr${dateStr.isNotEmpty && timeStr.isNotEmpty ? '  |  ' : ''}$timeStr',
+                style: TextStyle(
+                  color: Colors.white.withOpacity(0.7),
+                  fontSize: 12,
+                ),
+              ),
+              if (serviceNames.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  children: serviceNames
+                      .map(
+                        (s) => Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(0.2),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            s,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                ),
+              ],
+              const SizedBox(height: 10),
+              Divider(color: Colors.white.withOpacity(0.15), height: 1),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  if (status == 'pending') ...[
+                    GestureDetector(
+                      onTap: () => controller.updateHomeInviteStatus(
+                        reqId,
+                        'accepted',
+                      ),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 7,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF22C55E),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Text(
+                          'Accept',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    GestureDetector(
+                      onTap: () => controller.updateHomeInviteStatus(
+                        reqId,
+                        'rejected',
+                      ),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 7,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEF4444),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Text(
+                          'Reject',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ] else if (status == 'accepted') ...[
+                    GestureDetector(
+                      onTap: () => controller.updateHomeInviteStatus(
+                        reqId,
+                        'completed',
+                      ),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 7,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF3B82F6),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Text(
+                          'Complete',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                  const Spacer(),
+                  GestureDetector(
+                    onTap: () => _showHomeInviteDetailsModal(
+                      context,
+                      item,
+                      controller,
+                    ),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.25),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Text(
+                        'View',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
+  void _showHomeInviteDetailsModal(
+    BuildContext context,
+    Map<String, dynamic> item,
+    BookingController controller,
+  ) {
+    final reqId = item['_id']?.toString() ?? '';
+    final status = (item['status'] ?? 'pending').toString().toLowerCase();
+    final customer = item['customer'] as Map<String, dynamic>? ?? {};
+    final cName = customer['name']?.toString() ?? 'Customer';
+    final cPhone = customer['phone']?.toString() ?? '';
+    final cAddress = customer['address']?.toString() ?? '';
+    final totalAmount = item['totalAmount'] ?? 0;
+    final dateRaw = item['scheduledDate']?.toString() ?? '';
+    String dateStr = dateRaw;
+    if (dateRaw.isNotEmpty) {
+      try {
+        final dt = DateTime.parse(dateRaw);
+        final months = [
+          'Jan',
+          'Feb',
+          'Mar',
+          'Apr',
+          'May',
+          'Jun',
+          'Jul',
+          'Aug',
+          'Sep',
+          'Oct',
+          'Nov',
+          'Dec'
+        ];
+        dateStr = '${months[dt.month - 1]} ${dt.day}, ${dt.year}';
+      } catch (_) {}
+    }
+    final timeStr = item['scheduledTime']?.toString() ?? '';
+    final notes = item['notes']?.toString() ?? '';
+
+    List<String> serviceNames = [];
+    if (item['services'] is List) {
+      for (var s in item['services'] as List) {
+        if (s is String) {
+          serviceNames.add(s);
+        } else if (s is Map && s['name'] != null) {
+          serviceNames.add(s['name'].toString());
+        }
+      }
+    }
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        margin: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(24),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text(
+                  'Request Details',
+                  style: GoogleFonts.playfairDisplay(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: const Color(0xFF1F2937),
+                  ),
+                ),
+                const Spacer(),
+                IconButton(
+                  icon: const Icon(Icons.close, size: 20),
+                  onPressed: () => Navigator.pop(ctx),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'Customer',
+              style: TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 4),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF9FAFB),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    cName,
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.black87),
+                  ),
+                  if (cPhone.isNotEmpty)
+                    Text(
+                      cPhone,
+                      style: const TextStyle(fontSize: 12, color: Colors.black54),
+                    ),
+                ],
+              ),
+            ),
+            if (cAddress.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              const Text(
+                'Address',
+                style: TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 4),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF9FAFB),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  cAddress,
+                  style: const TextStyle(fontSize: 13, color: Colors.black87),
+                ),
+              ),
+            ],
+            const SizedBox(height: 12),
+            const Text(
+              'Schedule',
+              style: TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF9FAFB),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('Date', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                        const SizedBox(height: 2),
+                        Text(
+                          dateStr.isNotEmpty ? dateStr : 'N/A',
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.black87),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF9FAFB),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('Time', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                        const SizedBox(height: 2),
+                        Text(
+                          timeStr.isNotEmpty ? timeStr : 'N/A',
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.black87),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (serviceNames.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              const Text(
+                'Services',
+                style: TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: serviceNames
+                    .map(
+                      (s) => Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF3E8FF),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          s,
+                          style: const TextStyle(color: AppColors.purple700, fontWeight: FontWeight.w600, fontSize: 12),
+                        ),
+                      ),
+                    )
+                    .toList(),
+              ),
+            ],
+            if (notes.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              const Text(
+                'Notes',
+                style: TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 4),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF9FAFB),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  notes,
+                  style: const TextStyle(fontSize: 13, color: Colors.black87),
+                ),
+              ),
+            ],
+            const SizedBox(height: 16),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'Total Amount',
+                  style: TextStyle(fontSize: 14, color: Colors.grey, fontWeight: FontWeight.w600),
+                ),
+                Text(
+                  '₹$totalAmount',
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.purple700),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'Status',
+                  style: TextStyle(fontSize: 14, color: Colors.grey, fontWeight: FontWeight.w600),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: status == 'completed'
+                        ? const Color(0xFFDBEAFE)
+                        : (status == 'accepted'
+                            ? const Color(0xFFDCFCE7)
+                            : (status == 'rejected'
+                                ? const Color(0xFFFEE2E2)
+                                : const Color(0xFFFEF3C7))),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Text(
+                    status == 'completed'
+                        ? 'Completed'
+                        : (status == 'accepted'
+                            ? 'Accepted'
+                            : (status == 'rejected'
+                                ? 'Rejected'
+                                : 'Pending')),
+                    style: TextStyle(
+                      color: status == 'completed'
+                          ? const Color(0xFF2563EB)
+                          : (status == 'accepted'
+                              ? const Color(0xFF16A34A)
+                              : (status == 'rejected'
+                                  ? const Color(0xFFDC2626)
+                                  : const Color(0xFFD97706))),
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (status == 'pending' || status == 'accepted') ...[
+              const SizedBox(height: 16),
+              if (status == 'pending')
                 Row(
                   children: [
                     Expanded(
-                      child: OutlinedButton(
-                        onPressed: () => controller.updateHomeInviteStatus(
-                          reqId,
-                          'rejected',
+                      child: ElevatedButton(
+                        onPressed: () async {
+                          Navigator.pop(ctx);
+                          await controller.updateHomeInviteStatus(reqId, 'accepted');
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF10B981),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                         ),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.redAccent,
-                          side: const BorderSide(color: Colors.redAccent),
-                        ),
-                        child: const Text('Reject'),
+                        child: const Text('Accept', style: TextStyle(fontWeight: FontWeight.bold)),
                       ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: ElevatedButton(
-                        onPressed: () => controller.updateHomeInviteStatus(
-                          reqId,
-                          'accepted',
-                        ),
+                        onPressed: () async {
+                          Navigator.pop(ctx);
+                          await controller.updateHomeInviteStatus(reqId, 'rejected');
+                        },
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          foregroundColor: AppColors.purple700,
+                          backgroundColor: const Color(0xFFEF4444),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                         ),
-                        child: const Text('Accept'),
+                        child: const Text('Reject', style: TextStyle(fontWeight: FontWeight.bold)),
                       ),
                     ),
                   ],
+                )
+              else if (status == 'accepted')
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: () async {
+                      Navigator.pop(ctx);
+                      await controller.updateHomeInviteStatus(reqId, 'completed');
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF2563EB),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    child: const Text('Complete', style: TextStyle(fontWeight: FontWeight.bold)),
+                  ),
                 ),
-              ],
             ],
-          ),
-        );
-      },
+          ],
+        ),
+      ),
     );
   }
 
@@ -1281,23 +1790,30 @@ class _BookingViewState extends State<BookingView> {
   }
 
   Widget _buildBookingCard(BuildContext context, BookingModel booking) {
-    Color badgeBg;
+    Color statusColor;
+    Color statusBgColor;
     switch (booking.status.toLowerCase()) {
       case 'confirmed':
-        badgeBg = Colors.green;
+      case 'completed':
+        statusColor = const Color(0xFF15803D);
+        statusBgColor = const Color(0xFFDCFCE7);
         break;
       case 'scheduled':
-        badgeBg = Colors.teal;
-        break;
-      case 'completed':
-        badgeBg = AppColors.purple500;
+        statusColor = const Color(0xFF0F766E);
+        statusBgColor = const Color(0xFFCCFBF1);
         break;
       case 'cancelled':
-        badgeBg = Colors.redAccent;
+        statusColor = const Color(0xFFB91C1C);
+        statusBgColor = const Color(0xFFFEE2E2);
+        break;
+      case 'no-show':
+        statusColor = const Color(0xFFB45309);
+        statusBgColor = const Color(0xFFFEF3C7);
         break;
       case 'pending':
       default:
-        badgeBg = Colors.blue.withOpacity(0.8);
+        statusColor = const Color(0xFF1D4ED8);
+        statusBgColor = const Color(0xFFDBEAFE);
         break;
     }
 
@@ -1313,12 +1829,11 @@ class _BookingViewState extends State<BookingView> {
       child: Container(
         margin: const EdgeInsets.only(bottom: 12),
         decoration: BoxDecoration(
-          gradient: AppColors.cardGradient,
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: Colors.white.withOpacity(0.1)),
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.08),
+              color: Colors.black.withOpacity(0.06),
               blurRadius: 10,
               offset: const Offset(0, 4),
             ),
@@ -1327,63 +1842,63 @@ class _BookingViewState extends State<BookingView> {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(14),
               child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
+                  // Time & Duration Pill Box
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF752FED).withOpacity(0.08),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          booking.time.isNotEmpty ? booking.time : 'Today',
+                          style: const TextStyle(
+                            color: Color(0xFF752FED),
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                          ),
+                        ),
+                        if (booking.totalDuration > 0)
+                          Text(
+                            '${booking.totalDuration}m',
+                            style: TextStyle(
+                              color: Colors.grey[600],
+                              fontSize: 11,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  // Client & Service Details
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          children: [
-                            Text(
-                              booking.time,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: badgeBg,
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Text(
-                                booking.status.toUpperCase(),
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        // All service names joined
                         Text(
-                          _serviceNames(booking),
+                          booking.client.name.isNotEmpty
+                              ? booking.client.name
+                              : 'Client',
                           style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 14,
                             fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                            color: Colors.black87,
                           ),
                         ),
-                        const SizedBox(height: 4),
-                        // Nested client name
+                        const SizedBox(height: 2),
                         Text(
-                          booking.client.name,
+                          _serviceNames(booking),
                           style: TextStyle(
-                            color: Colors.white.withOpacity(0.7),
-                            fontSize: 12,
+                            fontSize: 13,
+                            color: Colors.grey[700],
                           ),
                         ),
                         if (booking.client.phone.isNotEmpty) ...[
@@ -1391,7 +1906,7 @@ class _BookingViewState extends State<BookingView> {
                           Text(
                             booking.client.phone,
                             style: TextStyle(
-                              color: Colors.white.withOpacity(0.6),
+                              color: Colors.grey[500],
                               fontSize: 11,
                             ),
                           ),
@@ -1399,23 +1914,35 @@ class _BookingViewState extends State<BookingView> {
                       ],
                     ),
                   ),
+                  // Price & Status Badge
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Text(
                         '₹${booking.totalPrice.toStringAsFixed(0)}',
                         style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 14,
                           fontWeight: FontWeight.bold,
+                          fontSize: 15,
+                          color: Color(0xFF752FED),
                         ),
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        '${booking.totalDuration}m',
-                        style: TextStyle(
-                          color: Colors.white.withOpacity(0.7),
-                          fontSize: 11,
+                      const SizedBox(height: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: statusBgColor,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          booking.status.toUpperCase(),
+                          style: TextStyle(
+                            color: statusColor,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
                     ],
@@ -1423,11 +1950,12 @@ class _BookingViewState extends State<BookingView> {
                 ],
               ),
             ),
+            // Bottom Action Bar (Call, Message, Status, Delete)
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
                 border: Border(
-                  top: BorderSide(color: Colors.white.withOpacity(0.15)),
+                  top: BorderSide(color: Colors.grey.withOpacity(0.12)),
                 ),
               ),
               child: Row(
@@ -1438,33 +1966,35 @@ class _BookingViewState extends State<BookingView> {
                       _buildActionButton(
                         icon: Icons.phone_rounded,
                         label: 'Call',
-                        // Use nested client.phone
+                        textColor: const Color(0xFF2563EB),
                         onTap: () => _makeCall(booking.client.phone),
                       ),
                       const SizedBox(width: 16),
                       _buildActionButton(
                         icon: Icons.chat_bubble_outline_rounded,
                         label: 'Message',
+                        textColor: const Color(0xFF10B981),
                         onTap: () => _sendMessage(booking.client.phone),
                       ),
                       const SizedBox(width: 16),
                       _buildActionButton(
                         icon: Icons.sync_rounded,
                         label: 'Status',
+                        textColor: const Color(0xFF752FED),
                         onTap: () => _showStatusDialog(context, booking),
                       ),
                       const SizedBox(width: 16),
                       _buildActionButton(
                         icon: Icons.delete_outline_rounded,
                         label: 'Delete',
-                        textColor: Colors.red[200],
+                        textColor: const Color(0xFFDC2626),
                         onTap: () => _showDeleteDialog(context, booking),
                       ),
                     ],
                   ),
                   Icon(
                     Icons.chevron_right_rounded,
-                    color: Colors.white.withOpacity(0.5),
+                    color: Colors.grey[400],
                     size: 20,
                   ),
                 ],
@@ -1482,7 +2012,7 @@ class _BookingViewState extends State<BookingView> {
     required VoidCallback onTap,
     Color? textColor,
   }) {
-    final finalColor = textColor ?? Colors.white.withOpacity(0.9);
+    final finalColor = textColor ?? Colors.grey[700]!;
     return GestureDetector(
       onTap: onTap,
       child: Row(
@@ -1495,7 +2025,7 @@ class _BookingViewState extends State<BookingView> {
             style: TextStyle(
               color: finalColor,
               fontSize: 11,
-              fontWeight: FontWeight.w500,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ],

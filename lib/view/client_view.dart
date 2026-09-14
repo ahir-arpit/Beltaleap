@@ -30,6 +30,7 @@ class ClientsView extends StatefulWidget {
 class _ClientsViewState extends State<ClientsView> {
   final _searchController = TextEditingController();
   late int _selectedTab;
+  String _activeSubTab = 'Clients';
 
   @override
   void initState() {
@@ -144,6 +145,18 @@ class _ClientsViewState extends State<ClientsView> {
               );
               break;
             case 1:
+              final user = context.read<AuthController>().user;
+              if (user != null) {
+                final allowed = checkPermission(
+                  context: context,
+                  user: user,
+                  permission: AppPermissions.canUseCalendarAI,
+                  adminControl: AdminControls.calendarAI,
+                  deniedMessage: 'You do not have permission to access Calendar AI',
+                  disabledMessage: 'Calendar AI features have been disabled',
+                );
+                if (!allowed) break;
+              }
               Navigator.pushReplacement(
                 context,
                 MaterialPageRoute(builder: (_) => const CalendarView()),
@@ -206,6 +219,12 @@ class _ClientsViewState extends State<ClientsView> {
       ),
       body: Consumer<ClientController>(
         builder: (context, ctrl, _) {
+          final displayedClients = _activeSubTab == 'Referrals'
+              ? ctrl.filteredClients
+                  .where((c) => c.referrals > 0)
+                  .toList()
+              : ctrl.filteredClients;
+
           return RefreshIndicator(
             onRefresh: ctrl.refresh,
             color: AppColors.purple500,
@@ -216,6 +235,8 @@ class _ClientsViewState extends State<ClientsView> {
                     ctrl: ctrl,
                     searchController: _searchController,
                     onAddClient: _goToAddClient,
+                    activeTab: _activeSubTab,
+                    onTabChanged: (tab) => setState(() => _activeSubTab = tab),
                   ),
                 ),
                 if (ctrl.isLoading)
@@ -233,12 +254,14 @@ class _ClientsViewState extends State<ClientsView> {
                       ),
                     ),
                   )
-                else if (ctrl.clients.isEmpty)
-                  const SliverFillRemaining(
+                else if (displayedClients.isEmpty)
+                  SliverFillRemaining(
                     child: Center(
                       child: Text(
-                        'No clients found',
-                        style: TextStyle(color: Colors.white70),
+                        _activeSubTab == 'Referrals'
+                            ? 'No referral clients found'
+                            : 'No clients found',
+                        style: const TextStyle(color: Colors.white70),
                       ),
                     ),
                   )
@@ -248,11 +271,13 @@ class _ClientsViewState extends State<ClientsView> {
                     sliver: SliverList(
                       delegate: SliverChildBuilderDelegate(
                         (context, i) => _ClientCard(
-                          client: ctrl.clients[i],
-                          onEdit: () => _editClient(ctrl.clients[i]),
-                          onDelete: () => _deleteClient(ctrl.clients[i].id),
+                          client: displayedClients[i],
+                          index: i,
+                          showReferralInfo: _activeSubTab == 'Referrals',
+                          onEdit: () => _editClient(displayedClients[i]),
+                          onDelete: () => _deleteClient(displayedClients[i].id),
                         ),
-                        childCount: ctrl.clients.length,
+                        childCount: displayedClients.length,
                       ),
                     ),
                   ),
@@ -270,11 +295,15 @@ class _Header extends StatelessWidget {
   final ClientController ctrl;
   final TextEditingController searchController;
   final VoidCallback onAddClient;
+  final String activeTab;
+  final ValueChanged<String> onTabChanged;
 
   const _Header({
     required this.ctrl,
     required this.searchController,
     required this.onAddClient,
+    required this.activeTab,
+    required this.onTabChanged,
   });
 
   @override
@@ -338,9 +367,17 @@ class _Header extends StatelessWidget {
               const SizedBox(height: 12),
               Row(
                 children: [
-                  _TabBtn(label: 'Clients', selected: true, onTap: () {}),
+                  _TabBtn(
+                    label: 'Clients',
+                    selected: activeTab == 'Clients',
+                    onTap: () => onTabChanged('Clients'),
+                  ),
                   const SizedBox(width: 8),
-                  _TabBtn(label: 'Referrals', selected: false, onTap: () {}),
+                  _TabBtn(
+                    label: 'Referrals',
+                    selected: activeTab == 'Referrals',
+                    onTap: () => onTabChanged('Referrals'),
+                  ),
                 ],
               ),
               const SizedBox(height: 10),
@@ -356,7 +393,9 @@ class _Header extends StatelessWidget {
                   onChanged: ctrl.setSearch,
                   style: const TextStyle(color: Colors.white, fontSize: 14),
                   decoration: InputDecoration(
-                    hintText: 'Search clients...',
+                    hintText: activeTab == 'Referrals'
+                        ? 'Search referrals...'
+                        : 'Search clients...',
                     hintStyle: TextStyle(color: Colors.white.withOpacity(0.5)),
                     prefixIcon: Icon(
                       Icons.search,
@@ -530,17 +569,123 @@ class _FilterChip extends StatelessWidget {
 // ── Client Card ───────────────────────────────────────────────
 class _ClientCard extends StatelessWidget {
   final ClientModel client;
+  final int index;
+  final bool showReferralInfo;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
 
   const _ClientCard({
     required this.client,
+    this.index = 0,
+    this.showReferralInfo = false,
     this.onEdit,
     this.onDelete,
   });
 
   @override
   Widget build(BuildContext context) {
+    if (showReferralInfo) {
+      return GestureDetector(
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => ClientInfoScreen(clientId: client.id),
+            ),
+          );
+        },
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            gradient: AppColors.cardGradient,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.white.withOpacity(0.1)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFD946EF),
+                  shape: BoxShape.circle,
+                ),
+                child: Center(
+                  child: Text(
+                    '#${index + 1}',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      client.name,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      client.phone,
+                      style: TextStyle(
+                        color: Colors.white.withOpacity(0.7),
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '${client.referrals}',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
+                  ),
+                  const SizedBox(height: 1),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'referrals',
+                        style: TextStyle(
+                          color: Colors.white.withOpacity(0.7),
+                          fontSize: 11,
+                        ),
+                      ),
+                      const SizedBox(width: 2),
+                      Icon(
+                        Icons.chevron_right,
+                        size: 14,
+                        color: Colors.white.withOpacity(0.7),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     return GestureDetector(
       onTap: () {
         Navigator.push(
@@ -614,6 +759,66 @@ class _ClientCard extends StatelessWidget {
                           ),
                         ),
                       ),
+                      if (client.birthday != null &&
+                          client.birthday!.month == DateTime.now().month &&
+                          client.birthday!.day == DateTime.now().day) ...[
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFEC4899),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.cake, color: Colors.white, size: 10),
+                              SizedBox(width: 3),
+                              Text(
+                                'Birthday',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                      if (client.anniversary != null &&
+                          client.anniversary!.month == DateTime.now().month &&
+                          client.anniversary!.day == DateTime.now().day) ...[
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF43F5E),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.favorite, color: Colors.white, size: 10),
+                              SizedBox(width: 3),
+                              Text(
+                                'Anniversary',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                   const SizedBox(height: 2),
@@ -665,6 +870,24 @@ class _ClientCard extends StatelessWidget {
                       ],
                     ],
                   ),
+                  if (showReferralInfo) ...[
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        const Icon(Icons.card_giftcard, size: 12, color: Colors.white70),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            'Referred: ${client.referrals} clients'
+                            '${client.referralCode.isNotEmpty ? ' • Code: ${client.referralCode}' : ''}'
+                            '${client.referredBy != null && client.referredBy!.isNotEmpty ? ' • Ref By: ${client.referredBy}' : ''}',
+                            style: const TextStyle(fontSize: 11, color: Colors.white70),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),

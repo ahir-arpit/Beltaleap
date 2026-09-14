@@ -151,7 +151,7 @@ class _AddClientScreenState extends State<AddClientScreen>
         child: child!,
       ),
     );
-    if (picked != null) {
+    if (picked != null && mounted) {
       setState(() {
         if (isBirthday) {
           _birthday = picked;

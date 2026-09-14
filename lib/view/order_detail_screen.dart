@@ -34,18 +34,16 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
 
     try {
       final success = await OrderService().updateOrderStatus(widget.order.id, newStatus);
-      if (success) {
+      if (success && mounted) {
         setState(() {
           _currentStatus = newStatus;
         });
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Order status updated to ${newStatus.toUpperCase()}!'),
-              backgroundColor: const Color(0xFF16A34A),
-            ),
-          );
-        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Order status updated to ${newStatus.toUpperCase()}!'),
+            backgroundColor: const Color(0xFF16A34A),
+          ),
+        );
       }
     } catch (e) {
       if (mounted) {

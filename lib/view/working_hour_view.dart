@@ -50,35 +50,72 @@ class _WorkingHoursViewState extends State<WorkingHoursView> {
       backgroundColor: const Color(0xFFA467DC),
       body: controller.isLoading
           ? const Center(child: CircularProgressIndicator(color: Colors.white))
-          : Center(
-              child: Container(
-                margin: const EdgeInsets.all(16),
-                width: 450,
-                height: MediaQuery.of(context).size.height * 0.85,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(24),
-                ),
-                child: Column(
-                  children: [
-                    _buildHeader(),
-                    Expanded(
-                      child: ListView.builder(
-                        padding: const EdgeInsets.all(16),
-                        itemCount: hourEntries.length,
-                        itemBuilder: (context, index) {
-                          return _buildDayCard(
-                            hourEntries[index].key,
-                            hourEntries[index].value,
-                          );
-                        },
-                      ),
+          : (controller.businessData == null
+              ? Center(
+                  child: Container(
+                    margin: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(24),
                     ),
-                    _buildFooter(controller),
-                  ],
-                ),
-              ),
-            ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.error_outline_rounded, size: 48, color: Colors.red),
+                        const SizedBox(height: 12),
+                        Text(
+                          controller.errorMessage ?? 'Failed to load working hours',
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 16),
+                        ElevatedButton.icon(
+                          onPressed: () => controller.fetchBusinessData(),
+                          icon: const Icon(Icons.refresh_rounded, size: 18),
+                          label: const Text('Tap to retry'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFFA855F7),
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : Center(
+                  child: Container(
+                    margin: const EdgeInsets.all(16),
+                    width: 450,
+                    height: MediaQuery.of(context).size.height * 0.85,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                    child: Column(
+                      children: [
+                        _buildHeader(),
+                        Expanded(
+                          child: ListView.builder(
+                            padding: const EdgeInsets.all(16),
+                            itemCount: hourEntries.length,
+                            itemBuilder: (context, index) {
+                              return _buildDayCard(
+                                hourEntries[index].key,
+                                hourEntries[index].value,
+                                controller,
+                              );
+                            },
+                          ),
+                        ),
+                        _buildFooter(controller),
+                      ],
+                    ),
+                  ),
+                )),
     );
   }
 
@@ -140,68 +177,98 @@ class _WorkingHoursViewState extends State<WorkingHoursView> {
     );
   }
 
-  Widget _buildDayCard(String dayName, BusinessHourDay dayData) {
+  Widget _buildDayCard(String dayName, BusinessHourDay dayData, WorkingHoursController controller) {
+    const Map<String, String> shortDays = {
+      'monday': 'Mon',
+      'tuesday': 'Tue',
+      'wednesday': 'Wed',
+      'thursday': 'Thu',
+      'friday': 'Fri',
+      'saturday': 'Sat',
+      'sunday': 'Sun',
+    };
+    final label = shortDays[dayName.toLowerCase()] ?? (dayName.isNotEmpty ? dayName[0].toUpperCase() + dayName.substring(1) : dayName);
+    final isClosed = dayData.closed;
+
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(14),
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFFF9FAFB),
+        color: Colors.white,
         border: Border.all(color: const Color(0xFFE5E7EB)),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(12),
       ),
-      child: Column(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                dayName[0].toUpperCase() + dayName.substring(1),
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF1F2937),
-                ),
+          // Day Name (e.g. Mon, Tue)
+          SizedBox(
+            width: 36,
+            child: Text(
+              label,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF1F2937),
               ),
-              Row(
+            ),
+          ),
+          const SizedBox(width: 8),
+
+          // Checkbox + Closed label
+          InkWell(
+            onTap: () {
+              controller.toggleClosed(dayName);
+            },
+            borderRadius: BorderRadius.circular(6),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Checkbox(
-                    value: dayData.closed,
-                    activeColor: const Color(0xFF16A34A),
-                    onChanged: (val) {
-                      // Update provider state directly so component re-renders
-                      setState(() {
-                        dayData.closed = val ?? false;
-                      });
-                    },
+                  SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: Checkbox(
+                      value: isClosed,
+                      activeColor: const Color(0xFF752FED),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      side: const BorderSide(color: Color(0xFF9CA3AF), width: 1.5),
+                      onChanged: (val) {
+                        controller.toggleClosed(dayName);
+                      },
+                    ),
                   ),
+                  const SizedBox(width: 6),
                   const Text(
                     'Closed',
-                    style: TextStyle(fontSize: 12, color: Color(0xFF4B5563)),
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: Color(0xFF374151),
+                    ),
                   ),
                 ],
               ),
-            ],
+            ),
           ),
-          if (!dayData.closed) ...[
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: _buildTimePickerItem(
-                    'Opening Time',
-                    dayData.open,
-                    (newTime) => setState(() => dayData.open = newTime),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _buildTimePickerItem(
-                    'Closing Time',
-                    dayData.close,
-                    (newTime) => setState(() => dayData.close = newTime),
-                  ),
-                ),
-              ],
+
+          const Spacer(),
+
+          // Open & Close time fields (only visible when !isClosed)
+          if (!isClosed) ...[
+            _buildTimeColumn(
+              label: 'Open',
+              timeStr: dayData.open,
+              onTimeSelected: (newTime) => controller.updateTimes(dayName, open: newTime),
+            ),
+            const SizedBox(width: 8),
+            _buildTimeColumn(
+              label: 'Close',
+              timeStr: dayData.close,
+              onTimeSelected: (newTime) => controller.updateTimes(dayName, close: newTime),
             ),
           ],
         ],
@@ -209,54 +276,75 @@ class _WorkingHoursViewState extends State<WorkingHoursView> {
     );
   }
 
-  Widget _buildTimePickerItem(String label, String timeStr, Function(String) onTimeSelected) {
+  Widget _buildTimeColumn({
+    required String label,
+    required String timeStr,
+    required Function(String) onTimeSelected,
+  }) {
+    final displayText = timeStr.trim().isEmpty ? '--:--' : timeStr;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
         Text(
           label,
           style: const TextStyle(
             fontSize: 11,
-            color: Color(0xFF4B5563),
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w500,
+            color: Color(0xFF6B7280),
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 3),
         InkWell(
           onTap: () async {
-            final parts = timeStr.split(':');
-            final hour = parts.length == 2 ? int.tryParse(parts[0]) ?? 9 : 9;
-            final minute = parts.length == 2 ? int.tryParse(parts[1]) ?? 0 : 0;
+            int hour = 9;
+            int minute = 0;
+            if (timeStr.contains(':')) {
+              final parts = timeStr.split(':');
+              if (parts.length == 2) {
+                hour = int.tryParse(parts[0]) ?? 9;
+                minute = int.tryParse(parts[1]) ?? 0;
+              }
+            }
 
             final TimeOfDay? picked = await showTimePicker(
               context: context,
               initialTime: TimeOfDay(hour: hour, minute: minute),
             );
             if (picked != null) {
-              onTimeSelected(
-                '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}',
-              );
+              final formatted =
+                  '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
+              onTimeSelected(formatted);
             }
           },
+          borderRadius: BorderRadius.circular(8),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            width: 86,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
             decoration: BoxDecoration(
               color: Colors.white,
               border: Border.all(color: const Color(0xFFD1D5DB)),
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(8),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  timeStr.isEmpty ? "--:--" : timeStr,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: Color(0xFF1F2937),
+                  displayText,
+                  style: TextStyle(
+                    fontSize: 12,
                     fontWeight: FontWeight.w500,
+                    color: displayText == '--:--'
+                        ? const Color(0xFF9CA3AF)
+                        : const Color(0xFF1F2937),
                   ),
                 ),
-                const Icon(Icons.arrow_drop_down_rounded, color: Colors.grey),
+                const Icon(
+                  Icons.access_time_rounded,
+                  size: 14,
+                  color: Color(0xFF6B7280),
+                ),
               ],
             ),
           ),
@@ -275,7 +363,7 @@ class _WorkingHoursViewState extends State<WorkingHoursView> {
         children: [
           Expanded(
             child: OutlinedButton(
-              onPressed: () => controller.fetchBusinessData(),
+              onPressed: () => Navigator.maybePop(context),
               style: OutlinedButton.styleFrom(
                 backgroundColor: const Color(0xFFF3F4F6),
                 side: BorderSide.none,
@@ -298,7 +386,8 @@ class _WorkingHoursViewState extends State<WorkingHoursView> {
             child: ElevatedButton(
               onPressed: controller.isSaving ? null : () => _handleSave(controller),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF22C55E),
+                backgroundColor: const Color(0xFF752FED),
+                foregroundColor: Colors.white,
                 elevation: 0,
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 shape: RoundedRectangleBorder(
@@ -317,7 +406,7 @@ class _WorkingHoursViewState extends State<WorkingHoursView> {
                   : const Text(
                       'Save Changes',
                       style: TextStyle(
-                        color: Colors.white,
+                        fontSize: 14,
                         fontWeight: FontWeight.bold,
                       ),
                     ),

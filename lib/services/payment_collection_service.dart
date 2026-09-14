@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../model/payment_collection_model.dart';
 import '../model/subscription_model.dart';
 import '../utils/api_constants.dart';
+import 'token_storage.dart';
 
 class PaymentCollectionApi {
   final String baseUrl;
@@ -14,8 +15,11 @@ class PaymentCollectionApi {
   }) : baseUrl = baseUrl ?? ApiConstants.baseUrl;
 
   static Future<String?> _getToken() async {
+    final token = await TokenStorage.getToken();
+    if (token != null && token.isNotEmpty) return token;
+
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getString('token');
+    return prefs.getString('token') ?? prefs.getString('auth_token');
   }
 
   static Future<Map<String, String>> _headers(String? token) async {
@@ -60,10 +64,7 @@ class PaymentCollectionApi {
           !response.body.trim().startsWith('<')) {
         final decoded = _safeJsonDecode(response.body);
         if (decoded is Map<String, dynamic>) {
-          final res = PaymentCollectionResponse.fromJson(decoded);
-          if (res.payments.isNotEmpty) {
-            return res;
-          }
+          return PaymentCollectionResponse.fromJson(decoded);
         }
       }
     } catch (e) {
@@ -78,18 +79,23 @@ class PaymentCollectionApi {
           !response2.body.trim().startsWith('<')) {
         final decoded2 = _safeJsonDecode(response2.body);
         if (decoded2 is Map<String, dynamic>) {
-          final res2 = PaymentCollectionResponse.fromJson(decoded2);
-          if (res2.payments.isNotEmpty) {
-            return res2;
-          }
+          return PaymentCollectionResponse.fromJson(decoded2);
         }
       }
     } catch (e) {
       debugPrint('GET PAYMENT COLLECTIONS FALLBACK ROUTE ERROR: $e');
     }
 
-    // Fallback sample data matching user screenshot 1 exactly
-    return _buildSampleResponse();
+    return PaymentCollectionResponse(
+      payments: [],
+      pagination: Pagination(
+        currentPage: 1,
+        totalPages: 1,
+        totalItems: 0,
+        hasNextPage: false,
+        hasPreviousPage: false,
+      ),
+    );
   }
 
   Future<Map<String, dynamic>> activateSubscription({
@@ -143,166 +149,19 @@ class PaymentCollectionApi {
           !response.body.trim().startsWith('<')) {
         final decoded = _safeJsonDecode(response.body);
         if (decoded is List) {
-          final list = decoded
+          return decoded
               .map((e) => SubscriptionPlan.fromJson(e is Map<String, dynamic> ? e : Map<String, dynamic>.from(e as Map)))
               .toList();
-          if (list.isNotEmpty) return list;
         } else if (decoded is Map<String, dynamic> && decoded['plans'] is List) {
-          final list = (decoded['plans'] as List)
+          return (decoded['plans'] as List)
               .map((e) => SubscriptionPlan.fromJson(e is Map<String, dynamic> ? e : Map<String, dynamic>.from(e as Map)))
               .toList();
-          if (list.isNotEmpty) return list;
         }
       }
     } catch (e) {
       debugPrint('GET SUBSCRIPTION PLANS ERROR: $e');
     }
 
-    // Fallback sample plans matching Screenshot 3 dropdown
-    return [
-      SubscriptionPlan(
-        id: 'plan_1yr',
-        name: 'Plan 1 (1-Year)',
-        price: 9999,
-        duration: 365,
-        features: ['Full access', '1 Year validity'],
-        isActive: true,
-      ),
-      SubscriptionPlan(
-        id: 'plan_growth',
-        name: 'Growth plan',
-        price: 14999,
-        duration: 365,
-        features: ['Growth tools', 'Priority support'],
-        isActive: true,
-      ),
-      SubscriptionPlan(
-        id: 'plan_2yr',
-        name: 'Plan 2 (2-Year)',
-        price: 17999,
-        duration: 730,
-        features: ['2 Year validity', 'All features'],
-        isActive: true,
-      ),
-      SubscriptionPlan(
-        id: 'plan_3yr_fest',
-        name: 'Plan 3 (Mega Fest 3-Year Offer)',
-        price: 24999,
-        duration: 1095,
-        features: ['3 Year offer', 'Best value'],
-        isActive: true,
-      ),
-    ];
-  }
-
-  PaymentCollectionResponse _buildSampleResponse() {
-    final now = DateTime.now().subtract(const Duration(days: 1));
-    return PaymentCollectionResponse(
-      payments: [
-        PaymentCollection(
-          id: 'collection1',
-          salesperson: Salesperson(
-            id: 'sp1',
-            name: 'Vendor',
-            email: 'ven@gmail.com',
-            role: 'company_agent',
-          ),
-          referral: Referral(
-            id: 'ref1',
-            name: 'Cst2',
-            email: 'cst2@gmail.com',
-            referralCode: 'L3R7HAPV',
-            salonName: 'Cst2 Salon',
-            ownerName: 'Cst2',
-          ),
-          amount: 15000,
-          paymentType: 'online',
-          paymentDetails: 'Asd',
-          notes: 'Asd',
-          proofImage: '/uploads/proof1.jpg',
-          collectedAt: now,
-          subscriptionId: null,
-        ),
-        PaymentCollection(
-          id: 'collection2',
-          salesperson: Salesperson(
-            id: 'sp1',
-            name: 'Vendor',
-            email: 'ven@gmail.com',
-            role: 'company_agent',
-          ),
-          referral: Referral(
-            id: 'ref2',
-            name: 'Demo cst',
-            email: 'cst@gmail.com',
-            referralCode: 'YCTUGIRS',
-            salonName: 'Demo Salon',
-            ownerName: 'Demo cst',
-          ),
-          amount: 18000,
-          paymentType: 'cash',
-          paymentDetails: 'No',
-          notes: 'Active this saloni',
-          proofImage: '/uploads/proof2.jpg',
-          collectedAt: now,
-          subscriptionId: null,
-        ),
-        PaymentCollection(
-          id: 'collection3',
-          salesperson: Salesperson(
-            id: 'sp1',
-            name: 'Vendor',
-            email: 'ven@gmail.com',
-            role: 'company_agent',
-          ),
-          referral: Referral(
-            id: 'ref2',
-            name: 'Demo cst',
-            email: 'cst@gmail.com',
-            referralCode: 'YCTUGIRS',
-            salonName: 'Demo Salon',
-            ownerName: 'Demo cst',
-          ),
-          amount: 18000,
-          paymentType: 'cash',
-          paymentDetails: 'No',
-          notes: 'Active this saloni',
-          proofImage: '/uploads/proof3.jpg',
-          collectedAt: now,
-          subscriptionId: null,
-        ),
-        PaymentCollection(
-          id: 'collection4',
-          salesperson: Salesperson(
-            id: 'sp2',
-            name: 'Naveen Kumawat',
-            email: 'naveendimond@gmail.com',
-            role: 'salesperson',
-          ),
-          referral: Referral(
-            id: 'ref3',
-            name: 'Naveen Kumawat',
-            email: 'p1@gmail.com',
-            referralCode: 'U5UMINY1',
-            salonName: 'Naveen Salon',
-            ownerName: 'Naveen Kumawat',
-          ),
-          amount: 20000,
-          paymentType: 'cash',
-          paymentDetails: '',
-          notes: '',
-          proofImage: '',
-          collectedAt: DateTime(2026, 8, 14, 12, 49),
-          subscriptionId: 'sub_active_001',
-        ),
-      ],
-      pagination: Pagination(
-        currentPage: 1,
-        totalPages: 1,
-        totalItems: 4,
-        hasNextPage: false,
-        hasPreviousPage: false,
-      ),
-    );
+    return [];
   }
 }

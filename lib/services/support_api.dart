@@ -4,6 +4,152 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../model/support_ticket_model.dart';
 import '../utils/api_constants.dart';
+import 'token_storage.dart';
+
+class AdminSupportApiService {
+  static const String baseUrl = 'https://beautyleap.onrender.com/api';
+
+  final String token;
+
+  AdminSupportApiService({
+    required this.token,
+  });
+
+  Future<Map<String, String>> getHeaders() async {
+    final authToken = token.isNotEmpty ? token : (await TokenStorage.getToken() ?? '');
+    return {
+      if (authToken.isNotEmpty) 'Authorization': 'Bearer $authToken',
+      'Content-Type': 'application/json',
+    };
+  }
+
+  // ==============================
+  // GET ALL TICKETS
+  // ==============================
+  Future<List<SupportTicket>> getTickets({
+    String? status,
+    String? category,
+    String? priority,
+    String? search,
+  }) async {
+    final query = <String, String>{};
+
+    if (status != null &&
+        status.isNotEmpty &&
+        status != 'All Status' &&
+        status != 'All') {
+      query['status'] = status;
+    }
+
+    if (category != null &&
+        category.isNotEmpty &&
+        category != 'All Categories' &&
+        category != 'All') {
+      query['category'] = category;
+    }
+
+    if (priority != null &&
+        priority.isNotEmpty &&
+        priority != 'All Priorities' &&
+        priority != 'All') {
+      query['priority'] = priority;
+    }
+
+    if (search != null && search.trim().isNotEmpty) {
+      query['search'] = search.trim();
+    }
+
+    final uri = Uri.parse(
+      '$baseUrl/admin/support/tickets',
+    ).replace(
+      queryParameters: query.isEmpty ? null : query,
+    );
+
+    print('========== ADMIN SUPPORT ==========');
+    print('GET TICKETS URL => $uri');
+
+    final reqHeaders = await getHeaders();
+    final response = await http.get(
+      uri,
+      headers: reqHeaders,
+    );
+
+    print('GET TICKETS STATUS => ${response.statusCode}');
+    print('GET TICKETS RESPONSE => ${response.body}');
+
+    if (response.statusCode != 200) {
+      throw Exception('Failed to load tickets: ${response.body}');
+    }
+
+    final decoded = jsonDecode(response.body);
+
+    final List data = decoded is List
+        ? decoded
+        : (decoded is Map<String, dynamic>
+            ? (decoded['tickets'] ?? decoded['data'] ?? [])
+            : []);
+
+    return data
+        .map((e) => SupportTicket.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+  }
+
+  // ==============================
+  // UPDATE TICKET STATUS
+  // ==============================
+  Future<void> updateTicketStatus(
+    String ticketId,
+    String status,
+  ) async {
+    final uri = Uri.parse(
+      '$baseUrl/admin/support/tickets/$ticketId/status',
+    );
+
+    final reqHeaders = await getHeaders();
+    final response = await http.patch(
+      uri,
+      headers: reqHeaders,
+      body: jsonEncode({
+        'status': status,
+      }),
+    );
+
+    print('UPDATE STATUS => ${response.statusCode}');
+    print('UPDATE RESPONSE => ${response.body}');
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception(response.body);
+    }
+  }
+
+  // ==============================
+  // ADD RESPONSE - ADMIN
+  // ==============================
+  Future<void> addResponse(
+    String ticketId,
+    String message,
+  ) async {
+    final uri = Uri.parse(
+      '$baseUrl/support/tickets/$ticketId/response',
+    );
+
+    final reqHeaders = await getHeaders();
+    final response = await http.post(
+      uri,
+      headers: reqHeaders,
+      body: jsonEncode({
+        'message': message,
+      }),
+    );
+
+    print('ADD RESPONSE STATUS => ${response.statusCode}');
+    print('ADD RESPONSE BODY => ${response.body}');
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception(response.body);
+    }
+  }
+}
 
 class SupportApi {
   final String baseUrl;
@@ -12,12 +158,14 @@ class SupportApi {
       : baseUrl = baseUrl ?? ApiConstants.baseUrl;
 
   static Future<String?> _getToken() async {
+    final token = await TokenStorage.getToken();
+    if (token != null && token.isNotEmpty) return token;
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getString('token');
+    return prefs.getString('token') ?? prefs.getString('auth_token') ?? prefs.getString('admin_token');
   }
 
   static Future<Map<String, String>> _headers([String? token]) async {
-    final authToken = token ?? await _getToken();
+    final authToken = (token != null && token.isNotEmpty) ? token : await _getToken();
     return {
       'Content-Type': 'application/json',
       'Accept': 'application/json',
@@ -45,10 +193,7 @@ class SupportApi {
     int limit = 20,
   }) async {
     final headers = await _headers(token);
-    final query = <String, String>{
-      'page': page.toString(),
-      'limit': limit.toString(),
-    };
+    final query = <String, String>{};
 
     if (search.trim().isNotEmpty) query['search'] = search.trim();
     if (status.trim().isNotEmpty && status.toLowerCase() != 'all status' && status.toLowerCase() != 'all') {
@@ -62,18 +207,19 @@ class SupportApi {
     }
 
     final urls = [
+      ApiConstants.adminSupportTickets,
       ApiConstants.supportTickets,
-      ApiConstants.adminSupport,
     ];
 
     for (final baseUrlStr in urls) {
       try {
-        final uri = Uri.parse(baseUrlStr).replace(queryParameters: query);
-        debugPrint('SUPPORT API URL: $uri');
+        final uri = Uri.parse(baseUrlStr).replace(queryParameters: query.isEmpty ? null : query);
+        print('========== ADMIN SUPPORT ==========');
+        print('GET TICKETS URL => $uri');
 
         final response = await http.get(uri, headers: headers).timeout(const Duration(seconds: 15));
-        debugPrint('SUPPORT API STATUS: ${response.statusCode}');
-        debugPrint('SUPPORT API DATA: ${response.body}');
+        print('GET TICKETS STATUS => ${response.statusCode}');
+        print('GET TICKETS RESPONSE => ${response.body}');
 
         if ((response.statusCode == 200 || response.statusCode == 201) &&
             !response.body.trim().startsWith('<')) {
@@ -82,6 +228,7 @@ class SupportApi {
             return {
               "success": true,
               "message": "Support tickets fetched successfully",
+              "tickets": decoded,
               "data": decoded,
             };
           } else if (decoded is Map<String, dynamic>) {
@@ -93,25 +240,19 @@ class SupportApi {
       }
     }
 
-    // Return empty list if API fails
     return {
       "success": false,
       "message": "Failed to fetch tickets from server",
+      "tickets": <Map<String, dynamic>>[],
       "data": <Map<String, dynamic>>[],
-      "pagination": {
-        "page": 1,
-        "limit": 20,
-        "total": 0,
-        "totalPages": 1
-      }
     };
   }
 
   Future<SupportTicket?> getTicketById(String id, {String? token}) async {
     final headers = await _headers(token);
     final urls = [
-      ApiConstants.supportTicketById(id),
       ApiConstants.adminSupportById(id),
+      ApiConstants.supportTicketById(id),
     ];
 
     for (final url in urls) {
@@ -121,7 +262,9 @@ class SupportApi {
         if (response.statusCode == 200 && !response.body.trim().startsWith('<')) {
           final decoded = _safeJsonDecode(response.body);
           if (decoded is Map<String, dynamic>) {
-            final ticketMap = decoded['data'] is Map ? decoded['data'] : (decoded['ticket'] is Map ? decoded['ticket'] : decoded);
+            final ticketMap = decoded['ticket'] is Map
+                ? decoded['ticket']
+                : (decoded['data'] is Map ? decoded['data'] : decoded);
             return SupportTicket.fromJson(Map<String, dynamic>.from(ticketMap));
           }
         }
@@ -134,59 +277,32 @@ class SupportApi {
 
   Future<SupportTicket> createTicket(CreateTicketRequest req, {String? token}) async {
     final headers = await _headers(token);
-    final uri = Uri.parse(ApiConstants.createTicketEndpoint);
-    final response = await http.post(
-      uri,
-      headers: headers,
-      body: jsonEncode(req.toJson()),
-    ).timeout(const Duration(seconds: 15));
-
-    if ((response.statusCode == 200 || response.statusCode == 201) &&
-        !response.body.trim().startsWith('<')) {
-      final decoded = _safeJsonDecode(response.body);
-      if (decoded is Map<String, dynamic>) {
-        final ticketMap = decoded['data'] is Map ? decoded['data'] : (decoded['ticket'] is Map ? decoded['ticket'] : decoded);
-        return SupportTicket.fromJson(Map<String, dynamic>.from(ticketMap));
-      }
-    }
-
-    throw Exception('Failed to create ticket on server');
-  }
-
-  Future<SupportTicket?> updateStatus(String id, String newStatus, {String? token}) async {
-    final headers = await _headers(token);
-    final cleanStatus = newStatus.trim().toLowerCase();
-    final bodyData = jsonEncode({'status': cleanStatus});
-
     final urls = [
-      '${ApiConstants.supportTickets}/$id/status',
-      ApiConstants.adminSupportStatus(id),
+      ApiConstants.createTicketEndpoint,
+      '${ApiConstants.baseUrl}/support',
     ];
+
+    http.Response? lastResponse;
 
     for (final url in urls) {
       try {
         final uri = Uri.parse(url);
-        debugPrint('UPDATE TICKET STATUS REQ: $uri | body: $bodyData');
-
-        var response = await http.patch(
+        final response = await http.post(
           uri,
           headers: headers,
-          body: bodyData,
+          body: jsonEncode(req.toJson()),
         ).timeout(const Duration(seconds: 15));
 
-        if (response.statusCode != 200 && response.statusCode != 201) {
-          response = await http.put(
-            uri,
-            headers: headers,
-            body: bodyData,
-          ).timeout(const Duration(seconds: 15));
-        }
+        lastResponse = response;
+
+        print('========== CREATE TICKET ==========');
+        print('CREATE TICKET URL => ${response.request?.url}');
+        print('CREATE TICKET STATUS => ${response.statusCode}');
+        print('CREATE TICKET RESPONSE => ${response.body}');
+        print('===================================');
 
         if ((response.statusCode == 200 || response.statusCode == 201) &&
             !response.body.trim().startsWith('<')) {
-          debugPrint('========== UPDATE TICKET STATUS API ==========');
-          debugPrint(response.body);
-          debugPrint('==============================================');
           final decoded = _safeJsonDecode(response.body);
           if (decoded is Map<String, dynamic>) {
             final ticketMap = decoded['ticket'] is Map
@@ -196,39 +312,87 @@ class SupportApi {
           }
         }
       } catch (e) {
-        debugPrint('UPDATE TICKET STATUS ERROR ($url): $e');
+        if (e is! FormatException && e.toString().contains('Ticket API failed')) {
+          rethrow;
+        }
       }
+    }
+
+    if (lastResponse != null) {
+      String message = 'Ticket API failed: ${lastResponse.statusCode}';
+      try {
+        if (!lastResponse.body.trim().startsWith('<')) {
+          final data = jsonDecode(lastResponse.body);
+          if (data is Map && data['message'] != null) {
+            message = data['message'].toString();
+          }
+        }
+      } catch (_) {}
+      throw Exception(message);
+    }
+
+    throw Exception('Failed to create ticket on server');
+  }
+
+  Future<SupportTicket?> updateStatus(String id, String newStatus, {String? token}) async {
+    final headers = await _headers(token);
+    final cleanStatus = newStatus.trim();
+    final bodyData = jsonEncode({'status': cleanStatus});
+
+    final uri = Uri.parse(ApiConstants.adminSupportTicketStatus(id));
+
+    try {
+      final response = await http.patch(
+        uri,
+        headers: headers,
+        body: bodyData,
+      ).timeout(const Duration(seconds: 15));
+
+      print('UPDATE STATUS => ${response.statusCode}');
+      print('UPDATE RESPONSE => ${response.body}');
+
+      if ((response.statusCode == 200 || response.statusCode == 201) &&
+          !response.body.trim().startsWith('<')) {
+        final decoded = _safeJsonDecode(response.body);
+        if (decoded is Map<String, dynamic>) {
+          final ticketMap = decoded['ticket'] is Map
+              ? decoded['ticket']
+              : (decoded['data'] is Map ? decoded['data'] : decoded);
+          return SupportTicket.fromJson(Map<String, dynamic>.from(ticketMap));
+        }
+      }
+    } catch (e) {
+      print('UPDATE STATUS ERROR => $e');
     }
     return null;
   }
 
   Future<SupportTicket?> sendReply(String id, String message, {String? token}) async {
     final headers = await _headers(token);
-    final urls = [
-      ApiConstants.supportTicketResponse(id),
-      '${ApiConstants.supportTickets}/$id/responses',
-    ];
+    final uri = Uri.parse(ApiConstants.supportTicketResponse(id));
 
-    for (final url in urls) {
-      try {
-        final uri = Uri.parse(url);
-        final response = await http.post(
-          uri,
-          headers: headers,
-          body: jsonEncode({'message': message}),
-        ).timeout(const Duration(seconds: 15));
+    try {
+      final response = await http.post(
+        uri,
+        headers: headers,
+        body: jsonEncode({'message': message}),
+      ).timeout(const Duration(seconds: 15));
 
-        if ((response.statusCode == 200 || response.statusCode == 201) &&
-            !response.body.trim().startsWith('<')) {
-          final decoded = _safeJsonDecode(response.body);
-          if (decoded is Map<String, dynamic>) {
-            final ticketMap = decoded['data'] is Map ? decoded['data'] : (decoded['ticket'] is Map ? decoded['ticket'] : decoded);
-            return SupportTicket.fromJson(Map<String, dynamic>.from(ticketMap));
-          }
+      print('ADD RESPONSE STATUS => ${response.statusCode}');
+      print('ADD RESPONSE BODY => ${response.body}');
+
+      if ((response.statusCode == 200 || response.statusCode == 201) &&
+          !response.body.trim().startsWith('<')) {
+        final decoded = _safeJsonDecode(response.body);
+        if (decoded is Map<String, dynamic>) {
+          final ticketMap = decoded['ticket'] is Map
+              ? decoded['ticket']
+              : (decoded['data'] is Map ? decoded['data'] : decoded);
+          return SupportTicket.fromJson(Map<String, dynamic>.from(ticketMap));
         }
-      } catch (e) {
-        debugPrint('SEND TICKET REPLY ERROR ($url): $e');
       }
+    } catch (e) {
+      print('ADD RESPONSE ERROR => $e');
     }
     return null;
   }
@@ -236,8 +400,8 @@ class SupportApi {
   Future<bool> deleteTicket(String id, {String? token}) async {
     final headers = await _headers(token);
     final urls = [
-      ApiConstants.supportTicketById(id),
       ApiConstants.adminSupportById(id),
+      ApiConstants.supportTicketById(id),
     ];
 
     for (final url in urls) {

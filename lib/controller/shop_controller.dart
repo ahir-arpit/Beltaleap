@@ -5,14 +5,16 @@ import 'package:salon_app/services/shop_service.dart';
 class ShopController extends ChangeNotifier {
   final ShopService _service = ShopService();
 
-  List<ShopItemModel> _items = [];
+  List<ShopItemModel> _exploreItems = [];
+  List<ShopItemModel> _exploreAllItems = [];
+  List<ShopItemModel> _myShopItems = [];
   bool _isLoading = false;
   String? _error;
 
   int _mainTabIndex = 0; // 0 = Explore, 1 = My Shop
   String _selectedCategory = 'All'; // All | Products | Classes | Sessions | Posts
 
-  List<ShopItemModel> get items => _items;
+  List<ShopItemModel> get items => currentTabItems;
   bool get isLoading => _isLoading;
   String? get error => _error;
   int get mainTabIndex => _mainTabIndex;
@@ -21,9 +23,9 @@ class ShopController extends ChangeNotifier {
   /// Items for current selected main tab
   List<ShopItemModel> get currentTabItems {
     if (_mainTabIndex == 1) {
-      return _items.where((i) => i.isMine).toList();
+      return _myShopItems;
     }
-    return _items;
+    return _exploreItems;
   }
 
   /// Computed list filtered by main tab and selected category
@@ -45,12 +47,19 @@ class ShopController extends ChangeNotifier {
     return list;
   }
 
-  // Counts for category badges
-  int get allCount => currentTabItems.length;
-  int get productsCount => currentTabItems.where((i) => i.type.toLowerCase() == 'product').length;
-  int get classesCount => currentTabItems.where((i) => i.type.toLowerCase() == 'class' || i.type.toLowerCase() == 'workshop').length;
-  int get sessionsCount => currentTabItems.where((i) => i.type.toLowerCase() == 'session' || i.type.toLowerCase() == 'event').length;
-  int get postsCount => currentTabItems.where((i) => i.type.toLowerCase() == 'post').length;
+  // Source list for counting category badges
+  List<ShopItemModel> get _badgeSourceList {
+    if (_mainTabIndex == 1) {
+      return _myShopItems;
+    }
+    return _exploreAllItems.isNotEmpty ? _exploreAllItems : _exploreItems;
+  }
+
+  int get allCount => _badgeSourceList.length;
+  int get productsCount => _badgeSourceList.where((i) => i.type.toLowerCase() == 'product').length;
+  int get classesCount => _badgeSourceList.where((i) => i.type.toLowerCase() == 'class' || i.type.toLowerCase() == 'workshop').length;
+  int get sessionsCount => _badgeSourceList.where((i) => i.type.toLowerCase() == 'session' || i.type.toLowerCase() == 'event').length;
+  int get postsCount => _badgeSourceList.where((i) => i.type.toLowerCase() == 'post').length;
 
   String getApiTypeForCategory(String category) {
     switch (category.toLowerCase()) {
@@ -77,10 +86,21 @@ class ShopController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      // Fetch all shop items so category count badges remain full & accurate like web
-      _items = await _service.getShopItems(type: 'all');
+      if (_mainTabIndex == 0) {
+        // Explore Tab: GET /api/shop/explore/all?type=...
+        final apiType = getApiTypeForCategory(_selectedCategory);
+        final fetched = await _service.getExploreItems(type: apiType);
+        _exploreItems = fetched;
+        if (apiType == 'all' || _exploreAllItems.isEmpty) {
+          _exploreAllItems = fetched;
+        }
+      } else {
+        // My Shop Tab: GET /api/shop
+        _myShopItems = await _service.getMyShopItems();
+      }
     } catch (e) {
       _error = e.toString().replaceFirst('Exception: ', '');
+      print('SHOP CONTROLLER FETCH ERROR => $e');
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -91,12 +111,16 @@ class ShopController extends ChangeNotifier {
     if (_mainTabIndex == index) return;
     _mainTabIndex = index;
     notifyListeners();
+    fetchItems();
   }
 
   void setCategory(String category) {
     if (_selectedCategory == category) return;
     _selectedCategory = category;
     notifyListeners();
+    if (_mainTabIndex == 0) {
+      fetchItems();
+    }
   }
 
   Future<bool> addItem(Map<String, dynamic> bodyData) async {
@@ -104,7 +128,8 @@ class ShopController extends ChangeNotifier {
       final newItem = await _service.createShopItem(bodyData);
       PaintingBinding.instance.imageCache.clear();
       PaintingBinding.instance.imageCache.clearLiveImages();
-      _items.insert(0, newItem);
+      _myShopItems.insert(0, newItem);
+      _exploreItems.insert(0, newItem);
       await fetchItems();
       notifyListeners();
       return true;
@@ -117,13 +142,9 @@ class ShopController extends ChangeNotifier {
 
   Future<bool> updateItem(String id, Map<String, dynamic> bodyData) async {
     try {
-      final updated = await _service.updateShopItem(id, bodyData);
+      await _service.updateShopItem(id, bodyData);
       PaintingBinding.instance.imageCache.clear();
       PaintingBinding.instance.imageCache.clearLiveImages();
-      final index = _items.indexWhere((i) => i.id == id);
-      if (index != -1) {
-        _items[index] = updated;
-      }
       await fetchItems();
       notifyListeners();
       return true;
@@ -136,10 +157,16 @@ class ShopController extends ChangeNotifier {
 
   Future<bool> deleteItem(String id, {String? type}) async {
     try {
-      final item = _items.firstWhere((i) => i.id == id, orElse: () => ShopItemModel(id: id, title: '', type: type ?? 'product'));
+      final currentList = currentTabItems;
+      final item = currentList.firstWhere(
+        (i) => i.id == id,
+        orElse: () => ShopItemModel(id: id, title: '', type: type ?? 'product'),
+      );
       final success = await _service.deleteShopItem(id, type: type ?? item.type);
       if (success) {
-        _items.removeWhere((i) => i.id == id);
+        _exploreItems.removeWhere((i) => i.id == id);
+        _exploreAllItems.removeWhere((i) => i.id == id);
+        _myShopItems.removeWhere((i) => i.id == id);
         notifyListeners();
       }
       return success;
@@ -154,32 +181,38 @@ class ShopController extends ChangeNotifier {
     try {
       final success = await _service.toggleShopItemStatus(id);
       if (success) {
-        final index = _items.indexWhere((i) => i.id == id);
-        if (index != -1) {
-          final old = _items[index];
-          _items[index] = ShopItemModel(
-            id: old.id,
-            title: old.title,
-            description: old.description,
-            type: old.type,
-            price: old.price,
-            image: old.image,
-            stock: old.stock,
-            date: old.date,
-            time: old.time,
-            duration: old.duration,
-            capacity: old.capacity,
-            tags: old.tags,
-            isActive: !old.isActive,
-            visibility: old.visibility,
-            owner: old.owner,
-            ownerName: old.ownerName,
-            createdAt: old.createdAt,
-          );
-        }
+        await fetchItems();
         notifyListeners();
       }
       return success;
+    } catch (e) {
+      _error = e.toString().replaceFirst('Exception: ', '');
+      notifyListeners();
+      rethrow;
+    }
+  }
+
+  Future<bool> toggleVisibility(String id) async {
+    try {
+      final currentList = currentTabItems;
+      final index = currentList.indexWhere((i) => i.id == id);
+      if (index != -1) {
+        final old = currentList[index];
+        final newVisibility = old.visibility.toLowerCase() == 'private' ? 'public' : 'private';
+        await _service.updateShopItem(id, {
+          'title': old.title,
+          'description': old.description ?? '',
+          'type': old.type,
+          'price': old.price,
+          'stock': old.stock,
+          'isActive': old.isActive,
+          'visibility': newVisibility,
+        });
+        await fetchItems();
+        notifyListeners();
+        return true;
+      }
+      return false;
     } catch (e) {
       _error = e.toString().replaceFirst('Exception: ', '');
       notifyListeners();

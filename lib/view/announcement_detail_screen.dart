@@ -129,12 +129,18 @@ class AnnouncementDetailScreen extends StatelessWidget {
                                     ? Image.network(
                                         imgUrl,
                                         fit: BoxFit.cover,
-                                        errorBuilder: (_, __, ___) => _buildPlaceholder(),
+                                        errorBuilder: (_, __, ___) {
+                                          ApiConstants.markImageFailed(imgUrl);
+                                          return _buildPlaceholder();
+                                        },
                                       )
                                     : Image.asset(
                                         imgUrl,
                                         fit: BoxFit.cover,
-                                        errorBuilder: (_, __, ___) => _buildPlaceholder(),
+                                        errorBuilder: (_, __, ___) {
+                                          ApiConstants.markImageFailed(imgUrl);
+                                          return _buildPlaceholder();
+                                        },
                                       ),
                               ),
                             ),

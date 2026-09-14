@@ -19,43 +19,46 @@ class DashboardController extends ChangeNotifier {
   String? get error => _error;
   // int get notificationCount => _notificationCount;
 
+  Future<T?> _safe<T>(Future<T> Function() call) async {
+    try {
+      return await call();
+    } catch (e) {
+      debugPrint("Dashboard partial call failed: $e");
+      return null;
+    }
+  }
+
   Future<void> loadDashboard() async {
     _isLoading = true;
     _error = null;
     notifyListeners();
 
     try {
-      // Individual calls — helps identify which endpoint returns 404
-      print("FETCHING PROFILE...");
-      _user = await ApiService.fetchProfile();
-      print("PROFILE OK: ${_user?.name}");
+      final results = await Future.wait([
+        _safe(() => ApiService.fetchProfile()),
+        _safe(() => ApiService.fetchDashboardStats()),
+        _safe(() => ApiService.fetchRevenueData(filter: 'today')),
+        _safe(() => ApiService.fetchRevenueData(filter: 'thisMonth')),
+        _safe(() => ApiService.fetchTodayBookings()),
+      ]);
 
-      try {
-        print("FETCHING STATS & REVENUE...");
-        final statsRes = await ApiService.fetchDashboardStats();
-        Map<String, dynamic> merged = {};
+      _user = results[0] as UserModel?;
+      final statsRes = results[1] as DashboardModel?;
+      final todayData = results[2] as Map<String, dynamic>?;
+      final monthData = results[3] as Map<String, dynamic>?;
+      _todayBookings = (results[4] as List<BookingModel>?) ?? [];
 
-        try {
-          final todayData = await ApiService.fetchRevenueData(filter: 'today');
-          print("TODAY REVENUE DATA OK: $todayData");
-          if (todayData['total'] != null) {
-            merged['todayRevenue'] = (todayData['total'] as num).toDouble();
-          }
-        } catch (revError) {
-          print("TODAY REVENUE ERROR: $revError");
-        }
+      Map<String, dynamic> merged = {};
 
-        try {
-          final monthData = await ApiService.fetchRevenueData(filter: 'thisMonth');
-          print("THIS MONTH REVENUE DATA OK: $monthData");
-          if (monthData['total'] != null) {
-            merged['monthlyRevenue'] = (monthData['total'] as num).toDouble();
-          }
-        } catch (mError) {
-          print("THIS MONTH REVENUE ERROR: $mError");
-        }
+      if (todayData != null && todayData['total'] != null) {
+        merged['todayRevenue'] = (todayData['total'] as num).toDouble();
+      }
 
-        // Add base stats
+      if (monthData != null && monthData['total'] != null) {
+        merged['monthlyRevenue'] = (monthData['total'] as num).toDouble();
+      }
+
+      if (statsRes != null) {
         merged['totalClients'] = statsRes.totalClients;
         if (!merged.containsKey('monthlyRevenue') || (merged['monthlyRevenue'] ?? 0) == 0) {
           merged['monthlyRevenue'] = statsRes.monthlyRevenue;
@@ -66,33 +69,13 @@ class DashboardController extends ChangeNotifier {
         if (!merged.containsKey('growth') && !merged.containsKey('bookingsGrowth')) {
           merged['bookingsGrowth'] = statsRes.percentChange;
         }
-
-        _stats = DashboardModel.fromJson(merged);
-        print("STATS OK: Today Revenue ${_stats.todayRevenue}, Monthly Revenue ${_stats.monthlyRevenue}, Growth ${_stats.percentChange}%");
-      } catch (e) {
-        print("STATS ERROR: $e");
       }
 
-      try {
-        print("FETCHING BOOKINGS...");
-        _todayBookings = await ApiService.fetchTodayBookings();
-        print("BOOKINGS OK: ${_todayBookings.length} appointments today");
-        _stats = DashboardModel(
-          todayRevenue: _stats.todayRevenue,
-          monthlyRevenue: _stats.monthlyRevenue,
-          currentMonth: _stats.currentMonth,
-          totalClients: _stats.totalClients,
-          rating: _stats.rating,
-          reviewCount: _stats.reviewCount,
-          todayBookings: _todayBookings.length,
-          percentChange: _stats.percentChange,
-          revenueChart: _stats.revenueChart,
-        );
-      } catch (e) {
-        print("BOOKINGS ERROR: $e");
-      }
+      merged['todayBookings'] = _todayBookings.length;
+
+      _stats = DashboardModel.fromJson(merged);
     } catch (e) {
-      print("DASHBOARD ERROR: $e");
+      debugPrint("DASHBOARD ERROR: $e");
       _error = e.toString().replaceFirst('Exception: ', '');
     } finally {
       _isLoading = false;

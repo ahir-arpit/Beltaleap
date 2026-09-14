@@ -50,13 +50,13 @@ void main() async {
   // CHECK LOGIN SESSION
   await authController.checkSession();
 
-  runApp(BeautyLeapApp(authController: authController));
+  runApp(BeltaLeapApp(authController: authController));
 }
 
-class BeautyLeapApp extends StatelessWidget {
+class BeltaLeapApp extends StatelessWidget {
   final AuthController authController;
 
-  const BeautyLeapApp({super.key, required this.authController});
+  const BeltaLeapApp({super.key, required this.authController});
 
   @override
   Widget build(BuildContext context) {

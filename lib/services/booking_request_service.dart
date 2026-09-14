@@ -5,6 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../model/booking_request_model.dart';
 import '../utils/api_constants.dart';
 
+import 'token_storage.dart';
+
 class BookingRequestService {
   final String baseUrl;
   final String token;
@@ -17,8 +19,10 @@ class BookingRequestService {
 
   Future<String> _getEffectiveToken() async {
     if (token.isNotEmpty) return token;
+    final t = await TokenStorage.getToken();
+    if (t != null && t.isNotEmpty) return t;
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getString('token') ?? '';
+    return prefs.getString('token') ?? prefs.getString('auth_token') ?? prefs.getString('admin_token') ?? '';
   }
 
   Future<List<BookingRequest>> getBookingRequests() async {
@@ -46,10 +50,14 @@ class BookingRequestService {
       } else if (decoded is Map<String, dynamic>) {
         final listData = decoded['requests'] ??
             decoded['data'] ??
-            decoded['bookingRequests'];
+            decoded['bookingRequests'] ??
+            decoded['pendingRequests'];
         if (listData is List) data = listData;
       }
-      return data.map((e) => BookingRequest.fromJson(e)).toList();
+      return data
+          .whereType<Map<String, dynamic>>()
+          .map((e) => BookingRequest.fromJson(e))
+          .toList();
     }
     throw Exception('Failed to load booking requests (${response.statusCode})');
   }
@@ -58,7 +66,7 @@ class BookingRequestService {
   Future<List<BookingRequest>> getPendingRequests() async {
     try {
       final all = await getBookingRequests();
-      return all.where((r) => r.status.toLowerCase() == 'pending').toList();
+      return all.where((r) => r.status.trim().toLowerCase() == 'pending').toList();
     } catch (e) {
       debugPrint("GET PENDING REQUESTS ERROR => $e");
       return [];

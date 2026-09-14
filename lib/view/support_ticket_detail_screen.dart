@@ -195,7 +195,9 @@ class _SupportTicketDetailScreenState extends State<SupportTicketDetailScreen> {
       'priority=${ticket.priority}',
     );
 
-    final dateFormatted = DateFormat('M/d/yyyy, h:mm:ss a').format(ticket.createdAt);
+    final dateFormatted = ticket.createdAt != null
+        ? DateFormat('M/d/yyyy, h:mm:ss a').format(ticket.createdAt!.toLocal())
+        : '';
     final emailPart = ticket.user.email.isNotEmpty ? ' (${ticket.user.email})' : '';
 
     return Container(
@@ -239,24 +241,39 @@ class _SupportTicketDetailScreenState extends State<SupportTicketDetailScreen> {
             ],
           ),
           const SizedBox(height: 10),
-          Row(
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 4,
             children: [
               Text(
                 '${ticket.user.name}$emailPart',
                 style: const TextStyle(fontSize: 13, color: Color(0xFF334155), fontWeight: FontWeight.w500),
               ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF3E8FF),
-                  borderRadius: BorderRadius.circular(4),
+              if (ticket.user.role.isNotEmpty)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF3E8FF),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(
+                    ticket.user.role,
+                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF9333EA)),
+                  ),
                 ),
-                child: Text(
-                  ticket.user.role,
-                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF9333EA)),
+              if (ticket.business?.businessName.isNotEmpty == true)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE0F2FE),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(
+                    ticket.business!.businessName,
+                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF0284C7)),
+                  ),
                 ),
-              ),
             ],
           ),
           const SizedBox(height: 14),
@@ -359,38 +376,88 @@ class _SupportTicketDetailScreenState extends State<SupportTicketDetailScreen> {
               separatorBuilder: (_, __) => const SizedBox(height: 10),
               itemBuilder: (context, i) {
                 final resp = ticket.responses[i];
-                final senderName = resp.sender?.name.isNotEmpty == true ? resp.sender!.name : 'Support Admin';
-                final timeFormatted = resp.timestamp != null ? DateFormat('M/d/yyyy, h:mm:ss a').format(resp.timestamp!) : '';
+                String senderName = 'Support Admin';
+                if (resp.sender is TicketUser && (resp.sender as TicketUser).name.isNotEmpty) {
+                  senderName = (resp.sender as TicketUser).name;
+                } else if (resp.sender is Map && resp.sender['name'] != null) {
+                  senderName = resp.sender['name'].toString();
+                } else if (resp.senderRole.isNotEmpty) {
+                  senderName = resp.senderRole.toUpperCase();
+                }
+                final timeFormatted = resp.createdAt != null
+                    ? DateFormat('M/d/yyyy, h:mm:ss a').format(resp.createdAt!.toLocal())
+                    : '';
 
-                return Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF8FAFC),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                final roleLower = resp.senderRole.toLowerCase().trim();
+                final customerName = ticket.user.name.toLowerCase().trim();
+                final currentSenderName = senderName.toLowerCase().trim();
+
+                final bool isMe = (roleLower == 'admin' ||
+                        roleLower == 'support' ||
+                        roleLower == 'superadmin' ||
+                        currentSenderName.contains('admin') ||
+                        currentSenderName.contains('you')) &&
+                    (currentSenderName != customerName || customerName.isEmpty);
+
+                return Align(
+                  alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: MediaQuery.of(context).size.width * 0.78,
+                    ),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: isMe ? const Color(0xFFF3E8FF) : const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.only(
+                          topLeft: const Radius.circular(14),
+                          topRight: const Radius.circular(14),
+                          bottomLeft: Radius.circular(isMe ? 14 : 2),
+                          bottomRight: Radius.circular(isMe ? 2 : 14),
+                        ),
+                        border: Border.all(
+                          color: isMe ? const Color(0xFFE9D5FF) : const Color(0xFFE2E8F0),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            senderName,
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF0F172A)),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: isMe ? MainAxisAlignment.end : MainAxisAlignment.start,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  isMe ? (senderName.toLowerCase() == 'admin' ? 'You (Admin)' : senderName) : senderName,
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 12,
+                                    color: isMe ? const Color(0xFF6B21A8) : const Color(0xFF334155),
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              if (timeFormatted.isNotEmpty) ...[
+                                const SizedBox(width: 8),
+                                Text(
+                                  timeFormatted,
+                                  style: const TextStyle(fontSize: 10, color: Color(0xFF94A3B8)),
+                                ),
+                              ],
+                            ],
                           ),
+                          const SizedBox(height: 4),
                           Text(
-                            timeFormatted,
-                            style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
+                            resp.message,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: isMe ? const Color(0xFF3B0764) : const Color(0xFF0F172A),
+                              height: 1.35,
+                            ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 6),
-                      Text(
-                        resp.message,
-                        style: const TextStyle(fontSize: 13, color: Color(0xFF334155)),
-                      ),
-                    ],
+                    ),
                   ),
                 );
               },

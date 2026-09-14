@@ -14,7 +14,7 @@ class PortfolioQRScreen extends StatefulWidget {
 
   const PortfolioQRScreen({
     super.key,
-    this.businessId = '6a2a98d3e4860f2fa87c9cd7',
+    required this.businessId,
   });
 
   @override

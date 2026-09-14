@@ -56,17 +56,23 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
         // Purchases (My Orders as Buyer)
         result = await _orderService.getMyOrders(status: reqStatus);
       }
-      setState(() {
-        _orders = result;
-      });
+      if (mounted) {
+        setState(() {
+          _orders = result;
+        });
+      }
     } catch (e) {
-      setState(() {
-        _error = e.toString().replaceFirst('Exception: ', '');
-      });
+      if (mounted) {
+        setState(() {
+          _error = e.toString().replaceFirst('Exception: ', '');
+        });
+      }
     } finally {
-      setState(() {
-        _isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
     }
   }
 

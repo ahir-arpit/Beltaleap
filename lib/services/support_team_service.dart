@@ -6,10 +6,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../model/support_team_model.dart';
 import '../utils/api_constants.dart';
 
+import 'token_storage.dart';
+
 class SupportTeamService {
   static Future<String?> _getToken() async {
+    final token = await TokenStorage.getToken();
+    if (token != null && token.isNotEmpty) return token;
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getString('token');
+    return prefs.getString('token') ?? prefs.getString('auth_token') ?? prefs.getString('admin_token');
   }
 
   /// GET /api/support-team/stats

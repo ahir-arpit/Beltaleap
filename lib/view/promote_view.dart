@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:salon_app/model/client_model.dart';
 import 'package:salon_app/controller/client_controller.dart';
+import 'package:salon_app/controller/auth_controller.dart';
+import 'package:salon_app/utils/permission_guard.dart';
+import 'package:salon_app/widgets/permission_dialogs.dart';
 import 'package:salon_app/view/promote_message.dart';
 
 class SelectCustomersBottomSheet extends StatefulWidget {
@@ -448,6 +451,18 @@ class _SelectCustomersBottomSheetState
           child: ElevatedButton(
             onPressed: isEnabled
                 ? () {
+                    final user = context.read<AuthController>().user;
+                    if (user == null) return;
+                    final allowed = checkPermission(
+                      context: context,
+                      user: user,
+                      permission: AppPermissions.canPromoteClient,
+                      adminControl: AdminControls.promotion,
+                      deniedMessage: 'You do not have permission to send promotional messages',
+                      disabledMessage: 'Promotional features have been disabled',
+                    );
+                    if (!allowed) return;
+
                     final selected = filtered
                         .where((c) => _selectedIds.contains(c.id))
                         .toList();

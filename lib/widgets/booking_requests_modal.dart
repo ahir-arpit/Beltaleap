@@ -19,7 +19,6 @@ class BookingRequestsModal extends StatefulWidget {
 class _BookingRequestsModalState extends State<BookingRequestsModal> {
   List<BookingRequest> requests = [];
   bool isLoading = true;
-  String? actionLoadingId;
 
   @override
   void initState() {
@@ -40,66 +39,6 @@ class _BookingRequestsModalState extends State<BookingRequestsModal> {
     } catch (e) {
       if (mounted) {
         setState(() => isLoading = false);
-      }
-    }
-  }
-
-  Future<void> _handleAccept(String id) async {
-    setState(() => actionLoadingId = id);
-    try {
-      await widget.service.acceptRequest(id);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text("Booking request accepted successfully"),
-            backgroundColor: Colors.green,
-            duration: Duration(seconds: 2),
-          ),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text("Failed to accept request: ${e.toString()}"),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() => actionLoadingId = null);
-        loadRequests();
-      }
-    }
-  }
-
-  Future<void> _handleReject(String id) async {
-    setState(() => actionLoadingId = id);
-    try {
-      await widget.service.rejectRequest(id);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text("Booking request rejected successfully"),
-            backgroundColor: Colors.orange,
-            duration: Duration(seconds: 2),
-          ),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text("Failed to reject request: ${e.toString()}"),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() => actionLoadingId = null);
-        loadRequests();
       }
     }
   }
@@ -191,107 +130,152 @@ class _BookingRequestsModalState extends State<BookingRequestsModal> {
               )
             else
               ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 280),
+                constraints: const BoxConstraints(maxHeight: 320),
                 child: SingleChildScrollView(
                   child: Column(
                     children: requests.map((r) {
-                      final isBusy = actionLoadingId == r.id;
+                      final initial = r.clientName.isNotEmpty
+                          ? r.clientName[0].toUpperCase()
+                          : '?';
+                      const months = [
+                        'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+                        'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+                      ];
+                      final dateStr =
+                          '${months[r.date.month - 1]} ${r.date.day}';
+
                       return Container(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        padding: const EdgeInsets.all(12),
+                        margin: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAFC),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: const Color(0xFFF1F5F9)),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.04),
+                              blurRadius: 10,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
                         ),
                         child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                          crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
+                            Container(
+                              width: 46,
+                              height: 46,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                gradient: const LinearGradient(
+                                  colors: [Color(0xFFE9D5FF), Color(0xFFF3E8FF)],
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                ),
+                                border: Border.all(color: const Color(0xFFDDD6FE)),
+                              ),
+                              alignment: Alignment.center,
+                              child: Text(
+                                initial,
+                                style: const TextStyle(
+                                  color: Color(0xFF7C3AED),
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 18,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(
-                                    r.clientName.isNotEmpty
-                                        ? r.clientName
-                                        : 'Client Request',
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 14,
-                                      color: Color(0xFF0F172A),
-                                    ),
+                                  Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          r.clientName.isNotEmpty
+                                              ? r.clientName
+                                              : 'Client Request',
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 15,
+                                            color: Color(0xFF0F172A),
+                                          ),
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                      if (r.totalPrice > 0)
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 8, vertical: 3),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFF3E8FF),
+                                            borderRadius:
+                                                BorderRadius.circular(8),
+                                          ),
+                                          child: Text(
+                                            '₹${r.totalPrice.toStringAsFixed(0)}',
+                                            style: const TextStyle(
+                                              color: Color(0xFF7C3AED),
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 13,
+                                            ),
+                                          ),
+                                        ),
+                                    ],
                                   ),
-                                  if (r.services.isNotEmpty)
-                                    Padding(
-                                      padding: const EdgeInsets.only(top: 2),
-                                      child: Text(
-                                        r.services.join(', '),
-                                        style: TextStyle(
+                                  if (r.clientPhone.isNotEmpty) ...[
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      r.clientPhone,
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        color: Color(0xFF64748B),
+                                        fontWeight: FontWeight.w400,
+                                      ),
+                                    ),
+                                  ],
+                                  const SizedBox(height: 6),
+                                  Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.calendar_today_outlined,
+                                        size: 13,
+                                        color: Color(0xFF94A3B8),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        dateStr,
+                                        style: const TextStyle(
                                           fontSize: 12,
-                                          color: Colors.purple.shade700,
+                                          color: Color(0xFF475569),
                                           fontWeight: FontWeight.w500,
                                         ),
                                       ),
-                                    ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    '${r.date.day}/${r.date.month}/${r.date.year} - ${r.time}',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: Color(0xFF64748B),
-                                    ),
-                                  ),
-                                  if (r.notes != null && r.notes!.isNotEmpty)
-                                    Padding(
-                                      padding: const EdgeInsets.only(top: 4),
-                                      child: Text(
-                                        'Notes: ${r.notes}',
-                                        style: const TextStyle(
-                                          fontSize: 11,
-                                          fontStyle: FontStyle.italic,
+                                      if (r.time.isNotEmpty) ...[
+                                        const SizedBox(width: 12),
+                                        const Icon(
+                                          Icons.access_time,
+                                          size: 13,
                                           color: Color(0xFF94A3B8),
                                         ),
-                                      ),
-                                    ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          r.time,
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            color: Color(0xFF475569),
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
                                 ],
                               ),
                             ),
-                            if (isBusy)
-                              const Padding(
-                                padding: EdgeInsets.all(8.0),
-                                child: SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.purple,
-                                  ),
-                                ),
-                              )
-                            else
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  IconButton(
-                                    icon: const Icon(
-                                      Icons.check_circle_rounded,
-                                      color: Colors.green,
-                                      size: 26,
-                                    ),
-                                    onPressed: () => _handleAccept(r.id),
-                                    tooltip: 'Accept',
-                                  ),
-                                  IconButton(
-                                    icon: const Icon(
-                                      Icons.cancel_rounded,
-                                      color: Colors.redAccent,
-                                      size: 26,
-                                    ),
-                                    onPressed: () => _handleReject(r.id),
-                                    tooltip: 'Reject',
-                                  ),
-                                ],
-                              ),
                           ],
                         ),
                       );

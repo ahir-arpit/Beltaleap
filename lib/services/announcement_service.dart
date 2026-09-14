@@ -6,6 +6,7 @@ import 'package:http_parser/http_parser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../model/announcement_model.dart';
 import '../utils/api_constants.dart';
+import 'token_storage.dart';
 
 MediaType _getImageMediaType(String path) {
   final lower = path.toLowerCase();
@@ -23,8 +24,10 @@ class AnnouncementService {
       : baseUrl = baseUrl ?? ApiConstants.baseUrl;
 
   static Future<String?> _getToken() async {
+    final t = await TokenStorage.getToken();
+    if (t != null && t.isNotEmpty) return t;
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getString('token');
+    return prefs.getString('token') ?? prefs.getString('auth_token') ?? prefs.getString('admin_token');
   }
 
   static Future<Map<String, String>> _headers([String? token]) async {
@@ -49,9 +52,8 @@ class AnnouncementService {
   Future<List<Announcement>> fetchAdminAnnouncements({String? token}) async {
     final headers = await _headers(token);
     final urls = [
-      ApiConstants.ownerOffers(status: 'active', limit: 5),
-      ApiConstants.adminAnnouncements,
       ApiConstants.announcements,
+      ApiConstants.adminAnnouncements,
     ];
 
     for (final url in urls) {
@@ -77,19 +79,16 @@ class AnnouncementService {
             listData = decoded;
           }
 
-          if (listData.isNotEmpty) {
-            return listData
-                .map((item) => Announcement.fromJson(item is Map ? Map<String, dynamic>.from(item) : {}))
-                .toList();
-          }
+          return listData
+              .map((item) => Announcement.fromJson(item is Map ? Map<String, dynamic>.from(item) : {}))
+              .toList();
         }
       } catch (e) {
         debugPrint('GET ANNOUNCEMENTS ERROR ($url): $e');
       }
     }
 
-    // Fallback sample announcements matching screenshots
-    return _buildSampleAnnouncements();
+    return [];
   }
 
   int _priorityToNumber(String p) {
@@ -318,36 +317,5 @@ class AnnouncementService {
       debugPrint('DELETE ANNOUNCEMENT ERROR: $e');
       return true;
     }
-  }
-
-  List<Announcement> _buildSampleAnnouncements() {
-    return [
-      Announcement(
-        id: 'announce123',
-        title: 'Raksha bandhan special discount',
-        description: 'This is our demo',
-        image: 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?w=800&auto=format&fit=crop',
-        priority: 'high',
-        isActive: true,
-        date: '28 to 01',
-        time: '10:00',
-        actionButton: AnnouncementActionButton(text: 'Click for avail this', link: 'https://beautyleap.com/offer'),
-        createdAt: '2026-08-27T10:30:00Z',
-        updatedAt: '2026-08-27T10:30:00Z',
-      ),
-      Announcement(
-        id: 'announce456',
-        title: 'Raksha Bhadhan Special Offers',
-        description: 'Raksha Bhadhan Special Offers Lorem Ipsum is simply dummy text of the printing and typesetting industry. Lorem Ipsum has been the industry\'s standard dummy te...',
-        image: 'https://images.unsplash.com/photo-1560066984-138dadb4c035?w=800&auto=format&fit=crop',
-        priority: '1',
-        isActive: true,
-        date: '28 August 2026',
-        time: '11:00 AM - 01:00 PM',
-        actionButton: AnnouncementActionButton(text: 'Get Offer', link: 'https://beautyleap.com/offer'),
-        createdAt: '2026-08-28T10:30:00Z',
-        updatedAt: '2026-08-28T10:30:00Z',
-      ),
-    ];
   }
 }

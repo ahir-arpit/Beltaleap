@@ -25,21 +25,94 @@ class BusinessModel {
     this.v,
   });
 
-  factory BusinessModel.fromJson(Map<String, dynamic> json) {
+  factory BusinessModel.fromJson(Map<String, dynamic> rawJson) {
+    final Map<String, dynamic> json = (rawJson['business'] is Map)
+        ? Map<String, dynamic>.from(rawJson['business'] as Map)
+        : (rawJson['data'] is Map)
+            ? Map<String, dynamic>.from(rawJson['data'] as Map)
+            : rawJson;
+
+    final ownerMap = json['owner'] ?? rawJson['owner'] ?? rawJson['user'] ?? json['user'];
+    final ownerObj = ownerMap is Map ? Owner.fromJson(Map<String, dynamic>.from(ownerMap)) : null;
+
+    Map<String, dynamic>? contactJson;
+    if (json['businessContact'] is Map) {
+      contactJson = Map<String, dynamic>.from(json['businessContact'] as Map);
+    } else if (rawJson['businessContact'] is Map) {
+      contactJson = Map<String, dynamic>.from(rawJson['businessContact'] as Map);
+    } else if (json['contact'] is Map) {
+      contactJson = Map<String, dynamic>.from(json['contact'] as Map);
+    }
+
+    final phoneVal = contactJson?['phone']?.toString() ??
+        json['phone']?.toString() ??
+        json['businessPhone']?.toString() ??
+        rawJson['phone']?.toString() ??
+        rawJson['businessPhone']?.toString() ??
+        ownerObj?.phone;
+
+    final emailVal = contactJson?['email']?.toString() ??
+        json['email']?.toString() ??
+        json['businessEmail']?.toString() ??
+        rawJson['email']?.toString() ??
+        rawJson['businessEmail']?.toString() ??
+        ownerObj?.email;
+
+    final websiteVal = contactJson?['website']?.toString() ??
+        json['website']?.toString() ??
+        json['businessWebsite']?.toString() ??
+        rawJson['website']?.toString();
+
+    final contact = BusinessContact(
+      phone: (phoneVal != null && phoneVal.toLowerCase() != 'null') ? phoneVal : null,
+      email: (emailVal != null && emailVal.toLowerCase() != 'null') ? emailVal : null,
+      website: (websiteVal != null && websiteVal.toLowerCase() != 'null') ? websiteVal : null,
+    );
+
+    final addressData = json['address'] ?? json['businessAddress'] ?? rawJson['address'];
+
+    final String? parsedId = (json['business'] is Map
+            ? (json['business']['_id'] ?? json['business']['id'])?.toString()
+            : null) ??
+        (rawJson['business'] is Map
+            ? (rawJson['business']['_id'] ?? rawJson['business']['id'])?.toString()
+            : null) ??
+        (json['business'] is String && (json['business'] as String).isNotEmpty
+            ? json['business'] as String
+            : null) ??
+        (rawJson['business'] is String && (rawJson['business'] as String).isNotEmpty
+            ? rawJson['business'] as String
+            : null) ??
+        (json['owner'] is Map && json['owner']['business'] != null && json['owner']['business'].toString().isNotEmpty
+            ? (json['owner']['business'] is Map ? (json['owner']['business']['_id'] ?? json['owner']['business']['id'])?.toString() : json['owner']['business']?.toString())
+            : null) ??
+        (rawJson['owner'] is Map && rawJson['owner']['business'] != null && rawJson['owner']['business'].toString().isNotEmpty
+            ? (rawJson['owner']['business'] is Map ? (rawJson['owner']['business']['_id'] ?? rawJson['owner']['business']['id'])?.toString() : rawJson['owner']['business']?.toString())
+            : null) ??
+        json['businessId']?.toString() ??
+        rawJson['businessId']?.toString() ??
+        (rawJson['data'] is Map && rawJson['data']['business'] is Map
+            ? (rawJson['data']['business']['_id'] ?? rawJson['data']['business']['id'])?.toString()
+            : null) ??
+        (rawJson['data'] is Map && rawJson['data']['business'] is String && (rawJson['data']['business'] as String).isNotEmpty
+            ? rawJson['data']['business'] as String
+            : null) ??
+        (rawJson['data'] is Map ? (rawJson['data']['businessId'] ?? rawJson['data']['_id'] ?? rawJson['data']['id'])?.toString() : null) ??
+        json['_id']?.toString() ??
+        json['id']?.toString() ??
+        rawJson['_id']?.toString() ??
+        rawJson['id']?.toString();
+
     return BusinessModel(
-      id: json['_id'],
-      businessName: json['businessName'] ?? json['name'],
-      owner: json['owner'] != null ? Owner.fromJson(json['owner']) : null,
-      businessContact: json['businessContact'] != null 
-          ? BusinessContact.fromJson(json['businessContact']) 
+      id: parsedId,
+      businessName: json['businessName'] ?? json['name'] ?? rawJson['businessName'] ?? rawJson['name'],
+      owner: ownerObj,
+      businessContact: contact,
+      address: addressData is Map 
+          ? Address.fromJson(Map<String, dynamic>.from(addressData)) 
           : null,
-      address: json['address'] != null 
-          ? Address.fromJson(json['address']) 
-          : (json['businessAddress'] != null 
-              ? Address.fromJson(json['businessAddress']) 
-              : null),
-      businessHours: json['businessHours'] != null 
-          ? BusinessHours.fromJson(json['businessHours']) 
+      businessHours: (json['businessHours'] ?? rawJson['businessHours']) != null 
+          ? BusinessHours.fromJson(json['businessHours'] ?? rawJson['businessHours']) 
           : null,
       socialMedia: json['socialMedia'] != null 
           ? SocialMedia.fromJson(json['socialMedia']) 
@@ -182,13 +255,13 @@ class BusinessHours {
 
   Map<String, dynamic> toJson() {
     return {
-      'monday': monday?.toJson(),
-      'tuesday': tuesday?.toJson(),
-      'wednesday': wednesday?.toJson(),
-      'thursday': thursday?.toJson(),
-      'friday': friday?.toJson(),
-      'saturday': saturday?.toJson(),
-      'sunday': sunday?.toJson(),
+      'monday': monday?.toApi() ?? 'closed',
+      'tuesday': tuesday?.toApi() ?? 'closed',
+      'wednesday': wednesday?.toApi() ?? 'closed',
+      'thursday': thursday?.toApi() ?? 'closed',
+      'friday': friday?.toApi() ?? 'closed',
+      'saturday': saturday?.toApi() ?? 'closed',
+      'sunday': sunday?.toApi() ?? 'closed',
     };
   }
 }
@@ -201,23 +274,36 @@ class DayHours {
   DayHours({this.closed, this.openTime, this.closeTime});
 
   factory DayHours.fromJson(dynamic json) {
+    if (json == null) return DayHours(closed: false, openTime: '09:00', closeTime: '18:00');
     if (json is String) {
-      if (json.toLowerCase() == 'closed') {
+      final str = json.trim();
+      if (str.toLowerCase() == 'closed') {
         return DayHours(closed: true, openTime: '09:00', closeTime: '18:00');
       }
-      final parts = json.split('-');
+      final parts = str.split('-');
       if (parts.length == 2) {
-        return DayHours(closed: false, openTime: parts[0], closeTime: parts[1]);
+        return DayHours(closed: false, openTime: parts[0].trim(), closeTime: parts[1].trim());
       }
       return DayHours(closed: false, openTime: '09:00', closeTime: '18:00');
-    } else if (json is Map<String, dynamic>) {
+    } else if (json is Map) {
+      final map = Map<String, dynamic>.from(json);
+      final isClosed = map['closed'] ?? map['isClosed'];
       return DayHours(
-        closed: json['closed'],
-        openTime: json['openTime'],
-        closeTime: json['closeTime'],
+        closed: isClosed is bool ? isClosed : false,
+        openTime: (map['openTime'] ?? map['open'])?.toString() ?? '09:00',
+        closeTime: (map['closeTime'] ?? map['close'])?.toString() ?? '18:00',
       );
     }
     return DayHours(closed: false, openTime: '09:00', closeTime: '18:00');
+  }
+
+  dynamic toApi() {
+    if (closed == true) {
+      return 'closed';
+    }
+    final open = (openTime != null && openTime!.trim().isNotEmpty) ? openTime!.trim() : '09:00';
+    final close = (closeTime != null && closeTime!.trim().isNotEmpty) ? closeTime!.trim() : '18:00';
+    return '$open-$close';
   }
 
   Map<String, dynamic> toJson() {

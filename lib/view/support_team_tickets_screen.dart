@@ -933,6 +933,7 @@ class _SupportTeamTicketsScreenState extends State<SupportTeamTicketsScreen> {
                         )
                       else
                         Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: currentTicket.responses.map((resp) {
                             String formattedDate = '';
                             if (resp.createdAt != null) {
@@ -943,36 +944,58 @@ class _SupportTeamTicketsScreenState extends State<SupportTeamTicketsScreen> {
                                 ? resp.senderName
                                 : (resp.senderRole.isNotEmpty ? resp.senderRole : 'Support');
 
-                            return Container(
-                              width: double.infinity,
-                              margin: const EdgeInsets.only(bottom: 8),
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF5F5F7),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    resp.message,
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w500,
-                                      color: const Color(0xFF1F2937),
-                                    ),
+                            final roleLower = resp.senderRole.toLowerCase().trim();
+                            final customerName = currentTicket.user.name.toLowerCase().trim();
+                            final currentSenderName = senderText.toLowerCase().trim();
+
+                            final bool isMe = (roleLower == 'admin' ||
+                                    roleLower == 'support' ||
+                                    roleLower == 'superadmin' ||
+                                    currentSenderName.contains('support') ||
+                                    currentSenderName.contains('you')) &&
+                                (currentSenderName != customerName || customerName.isEmpty);
+
+                            return Align(
+                              alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
+                              child: Container(
+                                margin: const EdgeInsets.only(bottom: 8),
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                decoration: BoxDecoration(
+                                  color: isMe ? const Color(0xFFF3E8FF) : const Color(0xFFF1F5F9),
+                                  borderRadius: BorderRadius.only(
+                                    topLeft: const Radius.circular(12),
+                                    topRight: const Radius.circular(12),
+                                    bottomLeft: Radius.circular(isMe ? 12 : 2),
+                                    bottomRight: Radius.circular(isMe ? 2 : 12),
                                   ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    formattedDate.isNotEmpty
-                                        ? '$senderText - $formattedDate'
-                                        : senderText,
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 12,
-                                      color: const Color(0xFF9CA3AF),
-                                    ),
+                                  border: Border.all(
+                                    color: isMe ? const Color(0xFFE9D5FF) : const Color(0xFFE2E8F0),
                                   ),
-                                ],
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      resp.message,
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w500,
+                                        color: isMe ? const Color(0xFF3B0764) : const Color(0xFF1F2937),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      formattedDate.isNotEmpty
+                                          ? '$senderText • $formattedDate'
+                                          : senderText,
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 10,
+                                        color: isMe ? const Color(0xFF7E22CE) : const Color(0xFF9CA3AF),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             );
                           }).toList(),

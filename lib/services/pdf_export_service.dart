@@ -31,7 +31,7 @@ class PdfExportService {
                   crossAxisAlignment: pw.CrossAxisAlignment.start,
                   children: [
                     pw.Text(
-                      'BEAUTYLEAP SALON',
+                      'BELTALEAP SALON',
                       style: pw.TextStyle(
                         fontSize: 20,
                         fontWeight: pw.FontWeight.bold,
@@ -131,7 +131,7 @@ class PdfExportService {
             // Footer
             pw.Center(
               child: pw.Text(
-                'Thank you for using BeautyLeap Salon App! • Computer Generated PDF Report',
+                'Thank you for using BeltaLeap Salon App! • Computer Generated PDF Report',
                 style: const pw.TextStyle(
                   fontSize: 9,
                   color: PdfColors.grey600,
@@ -148,21 +148,21 @@ class PdfExportService {
 
       // Save PDF file locally in storage
       final dir = await getApplicationDocumentsDirectory();
-      final file = File('${dir.path}/BeautyLeap_Revenue_Report_${DateTime.now().millisecondsSinceEpoch}.pdf');
+      final file = File('${dir.path}/BeltaLeap_Revenue_Report_${DateTime.now().millisecondsSinceEpoch}.pdf');
       await file.writeAsBytes(bytes);
 
       // Trigger native share/download modal
       await Printing.sharePdf(
         bytes: bytes,
-        filename: 'BeautyLeap_Revenue_Report.pdf',
+        filename: 'BeltaLeap_Revenue_Report.pdf',
       );
     } catch (e) {
       // Fallback share if Printing.sharePdf is intercepted
       final bytes = await pdf.save();
       final tempDir = await getTemporaryDirectory();
-      final file = File('${tempDir.path}/BeautyLeap_Revenue_Report.pdf');
+      final file = File('${tempDir.path}/BeltaLeap_Revenue_Report.pdf');
       await file.writeAsBytes(bytes);
-      await Share.shareXFiles([XFile(file.path)], text: 'BeautyLeap Revenue Report PDF');
+      await Share.shareXFiles([XFile(file.path)], text: 'BeltaLeap Revenue Report PDF');
     }
   }
 

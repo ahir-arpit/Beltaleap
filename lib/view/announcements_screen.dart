@@ -486,7 +486,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                           imgUrl,
                           fit: BoxFit.cover,
                           errorBuilder: (context, error, stackTrace) {
-                            debugPrint('ANNOUNCEMENT IMAGE LOAD ERROR ($imgUrl): $error');
+                            ApiConstants.markImageFailed(imgUrl);
                             return _buildImagePlaceholder(announcement.title);
                           },
                         )
@@ -494,7 +494,10 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                           ? Image.file(
                               File(imgUrl),
                               fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => _buildImagePlaceholder(announcement.title),
+                              errorBuilder: (_, __, ___) {
+                                ApiConstants.markImageFailed(imgUrl);
+                                return _buildImagePlaceholder(announcement.title);
+                              },
                             )
                           : _buildImagePlaceholder(announcement.title)))
                   : _buildImagePlaceholder(announcement.title),
@@ -632,7 +635,7 @@ class _AnnouncementFormModalState extends State<_AnnouncementFormModal> {
     try {
       final picker = ImagePicker();
       final pickedFile = await picker.pickImage(source: ImageSource.gallery, imageQuality: 85);
-      if (pickedFile != null) {
+      if (pickedFile != null && mounted) {
         setState(() {
           _selectedImagePath = pickedFile.path;
         });

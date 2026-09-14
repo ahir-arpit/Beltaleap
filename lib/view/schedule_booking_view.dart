@@ -103,7 +103,7 @@ class _ScheduleBookingViewState extends State<ScheduleBookingView> {
         );
       },
     );
-    if (picked != null && picked != _selectedDate) {
+    if (picked != null && picked != _selectedDate && mounted) {
       setState(() {
         _selectedDate = picked;
       });
@@ -128,7 +128,7 @@ class _ScheduleBookingViewState extends State<ScheduleBookingView> {
         );
       },
     );
-    if (picked != null && picked != _selectedTime) {
+    if (picked != null && picked != _selectedTime && mounted) {
       setState(() {
         _selectedTime = picked;
       });

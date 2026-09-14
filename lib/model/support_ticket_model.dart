@@ -1,3 +1,168 @@
+class TicketUser {
+  final String id;
+  final String name;
+  final String email;
+  final String role;
+
+  TicketUser({
+    required this.id,
+    required this.name,
+    required this.email,
+    required this.role,
+  });
+
+  factory TicketUser.fromJson(Map<String, dynamic> json) {
+    return TicketUser(
+      id: json['_id']?.toString() ?? json['id']?.toString() ?? '',
+      name: json['name']?.toString() ?? json['businessName']?.toString() ?? 'User',
+      email: json['email']?.toString() ?? '',
+      role: json['role']?.toString() ?? '',
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      '_id': id,
+      'name': name,
+      'email': email,
+      'role': role,
+    };
+  }
+}
+
+typedef SupportUser = TicketUser;
+
+class TicketBusiness {
+  final String id;
+  final String businessName;
+
+  TicketBusiness({
+    required this.id,
+    required this.businessName,
+  });
+
+  factory TicketBusiness.fromJson(Map<String, dynamic> json) {
+    return TicketBusiness(
+      id: json['_id']?.toString() ?? json['id']?.toString() ?? '',
+      businessName: json['businessName']?.toString() ?? '',
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      '_id': id,
+      'businessName': businessName,
+    };
+  }
+}
+
+class TicketResponse {
+  final String id;
+  final String message;
+  final String senderRole;
+  final dynamic sender;
+  final DateTime? createdAt;
+
+  TicketResponse({
+    required this.id,
+    required this.message,
+    required this.senderRole,
+    required this.sender,
+    DateTime? createdAt,
+    DateTime? timestamp,
+  }) : createdAt = createdAt ?? timestamp;
+
+  DateTime? get timestamp => createdAt;
+
+  factory TicketResponse.fromJson(Map<String, dynamic> json) {
+    dynamic senderVal = json['sender'];
+    if (senderVal is Map) {
+      senderVal = TicketUser.fromJson(Map<String, dynamic>.from(senderVal));
+    }
+
+    return TicketResponse(
+      id: json['_id']?.toString() ?? json['id']?.toString() ?? '',
+      message: json['message']?.toString() ?? '',
+      senderRole: json['senderRole']?.toString() ?? json['role']?.toString() ?? '',
+      sender: senderVal,
+      createdAt: json['createdAt'] != null
+          ? DateTime.tryParse(json['createdAt'].toString())
+          : (json['timestamp'] != null ? DateTime.tryParse(json['timestamp'].toString()) : null),
+    );
+  }
+}
+
+class SupportTicket {
+  final String id;
+  final String subject;
+  final String description;
+  final String category;
+  final String priority;
+  final String status;
+
+  final TicketUser user;
+  final TicketBusiness? business;
+
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
+  final List<TicketResponse> responses;
+
+  SupportTicket({
+    required this.id,
+    required this.subject,
+    required this.description,
+    required this.category,
+    required this.priority,
+    required this.status,
+    required this.user,
+    this.business,
+    this.createdAt,
+    this.updatedAt,
+    required this.responses,
+  });
+
+  factory SupportTicket.fromJson(Map<String, dynamic> json) {
+    return SupportTicket(
+      id: json['_id']?.toString() ?? json['id']?.toString() ?? '',
+      subject: json['subject']?.toString() ?? '',
+      description: json['description']?.toString() ?? '',
+      category: json['category']?.toString() ?? '',
+      priority: json['priority']?.toString() ?? '',
+      status: json['status']?.toString() ?? '',
+
+      user: TicketUser.fromJson(
+        json['user'] is Map<String, dynamic>
+            ? json['user'] as Map<String, dynamic>
+            : (json['user'] is Map ? Map<String, dynamic>.from(json['user'] as Map) : {}),
+      ),
+
+      business: json['business'] != null
+          ? TicketBusiness.fromJson(
+              json['business'] is Map<String, dynamic>
+                  ? json['business'] as Map<String, dynamic>
+                  : Map<String, dynamic>.from(json['business'] as Map),
+            )
+          : null,
+
+      createdAt: json['createdAt'] != null
+          ? DateTime.tryParse(json['createdAt'].toString())
+          : null,
+
+      updatedAt: json['updatedAt'] != null
+          ? DateTime.tryParse(json['updatedAt'].toString())
+          : null,
+
+      responses: (json['responses'] as List? ?? [])
+          .map(
+            (e) => TicketResponse.fromJson(
+              e is Map<String, dynamic> ? e : Map<String, dynamic>.from(e as Map),
+            ),
+          )
+          .toList(),
+    );
+  }
+}
+
 class SupportTicketResponse {
   final bool success;
   final String message;
@@ -25,12 +190,9 @@ class SupportTicketResponse {
       );
     } else if (json is Map) {
       final map = Map<String, dynamic>.from(json);
-      if (map['data'] is List) {
-        parsedTickets = (map['data'] as List)
-            .map((e) => SupportTicket.fromJson(e is Map<String, dynamic> ? e : Map<String, dynamic>.from(e as Map)))
-            .toList();
-      } else if (map['tickets'] is List) {
-        parsedTickets = (map['tickets'] as List)
+      final rawList = map['tickets'] ?? map['data'];
+      if (rawList is List) {
+        parsedTickets = rawList
             .map((e) => SupportTicket.fromJson(e is Map<String, dynamic> ? e : Map<String, dynamic>.from(e as Map)))
             .toList();
       }
@@ -41,7 +203,7 @@ class SupportTicketResponse {
       }
 
       return SupportTicketResponse(
-        success: map['success'] == true || map['success'] == 'true',
+        success: map['success'] == true || map['success'] == 'true' || parsedTickets.isNotEmpty,
         message: map['message']?.toString() ?? '',
         data: parsedTickets,
         pagination: pageObj,
@@ -52,113 +214,6 @@ class SupportTicketResponse {
       success: false,
       message: '',
       data: [],
-    );
-  }
-}
-
-class SupportTicket {
-  final String id;
-  final String subject;
-  final String description;
-  final String category;
-  final String priority;
-  final String status;
-  final DateTime createdAt;
-  final DateTime updatedAt;
-  final SupportUser user;
-  final List<TicketResponse> responses;
-
-  SupportTicket({
-    required this.id,
-    required this.subject,
-    required this.description,
-    required this.category,
-    required this.priority,
-    required this.status,
-    required this.createdAt,
-    required this.updatedAt,
-    required this.user,
-    this.responses = const [],
-  });
-
-  factory SupportTicket.fromJson(Map<String, dynamic> json) {
-    List<TicketResponse> parsedResponses = [];
-    if (json['responses'] is List) {
-      parsedResponses = (json['responses'] as List)
-          .map((e) => TicketResponse.fromJson(e is Map<String, dynamic> ? e : Map<String, dynamic>.from(e as Map)))
-          .toList();
-    }
-
-    return SupportTicket(
-      id: json['_id']?.toString() ?? json['id']?.toString() ?? '',
-      subject: json['subject']?.toString() ?? '',
-      description: json['description']?.toString() ?? '',
-      category: json['category']?.toString() ?? 'general',
-      priority: json['priority']?.toString().toLowerCase() ?? 'medium',
-      status: json['status']?.toString().toLowerCase() ?? 'open',
-      createdAt: DateTime.tryParse(json['createdAt']?.toString() ?? '') ?? DateTime.now(),
-      updatedAt: DateTime.tryParse(json['updatedAt']?.toString() ?? '') ?? DateTime.now(),
-      user: SupportUser.fromJson(
-        json['user'] is Map ? Map<String, dynamic>.from(json['user'] as Map) : {},
-      ),
-      responses: parsedResponses,
-    );
-  }
-}
-
-class SupportUser {
-  final String id;
-  final String name;
-  final String email;
-  final String role;
-
-  SupportUser({
-    required this.id,
-    required this.name,
-    required this.email,
-    required this.role,
-  });
-
-  factory SupportUser.fromJson(Map<String, dynamic> json) {
-    return SupportUser(
-      id: json['_id']?.toString() ?? json['id']?.toString() ?? '',
-      name: json['name']?.toString() ?? json['businessName']?.toString() ?? 'Unknown User',
-      email: json['email']?.toString() ?? '',
-      role: json['role']?.toString() ?? 'owner',
-    );
-  }
-}
-
-class TicketResponse {
-  final String id;
-  final String message;
-  final SupportUser? sender;
-  final String senderRole;
-  final DateTime? timestamp;
-
-  TicketResponse({
-    this.id = '',
-    required this.message,
-    this.sender,
-    required this.senderRole,
-    this.timestamp,
-  });
-
-  factory TicketResponse.fromJson(Map<String, dynamic> json) {
-    return TicketResponse(
-      id: json['_id']?.toString() ?? json['id']?.toString() ?? '',
-      message: json['message']?.toString() ?? '',
-      sender: json['sender'] != null
-          ? SupportUser.fromJson(
-              json['sender'] is Map
-                  ? Map<String, dynamic>.from(json['sender'] as Map)
-                  : {'_id': json['sender'].toString(), 'name': 'User'},
-            )
-          : null,
-      senderRole: json['senderRole']?.toString() ?? json['role']?.toString() ?? 'admin',
-      timestamp: json['timestamp'] != null
-          ? DateTime.tryParse(json['timestamp'].toString())
-          : (json['createdAt'] != null ? DateTime.tryParse(json['createdAt'].toString()) : null),
     );
   }
 }
@@ -195,7 +250,7 @@ class CreateTicketRequest {
   CreateTicketRequest({
     required this.subject,
     required this.description,
-    this.category = 'account',
+    this.category = 'technical',
     this.priority = 'medium',
   });
 
@@ -203,7 +258,7 @@ class CreateTicketRequest {
     return {
       'subject': subject,
       'description': description,
-      'category': category.isEmpty ? 'account' : category,
+      'category': category.isEmpty ? 'technical' : category,
       'priority': priority.isEmpty ? 'medium' : priority,
     };
   }

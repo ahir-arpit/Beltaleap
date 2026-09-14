@@ -2,7 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:salon_app/controller/dashboard_controller.dart';
+import 'package:salon_app/controller/client_controller.dart';
+import 'package:salon_app/model/client_model.dart';
+import 'package:salon_app/model/booking_model.dart' hide ClientModel;
 import 'package:salon_app/controller/auth_controller.dart';
 import 'package:salon_app/controller/review_controller.dart';
 import 'package:salon_app/utils/app_colours.dart';
@@ -13,6 +17,7 @@ import 'package:salon_app/view/calender_view.dart';
 import 'package:salon_app/view/client_view.dart';
 import 'package:salon_app/view/create_invoice.dart';
 import 'package:salon_app/view/invoice_view.dart';
+import 'package:salon_app/utils/language_dialog.dart';
 import 'package:salon_app/view/profile_screen.dart';
 import 'package:salon_app/view/revenue_chart.dart';
 import 'package:salon_app/view/revenue_view.dart';
@@ -29,6 +34,7 @@ import 'package:salon_app/view/stat_card.dart';
 import 'package:salon_app/widgets/bottom_navigation.dart';
 import 'package:salon_app/utils/permission_guard.dart';
 import 'package:salon_app/widgets/permission_dialogs.dart';
+import 'package:salon_app/services/booking_request_service.dart';
 
 class HomeView extends StatefulWidget {
   const HomeView({super.key});
@@ -39,13 +45,28 @@ class HomeView extends StatefulWidget {
 
 class _HomeViewState extends State<HomeView> {
   int _selectedTab = 0;
+  int _pendingRequestsCount = 0;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<DashboardController>().loadDashboard();
+      context.read<ClientController>().loadClients();
+      _fetchPendingRequestsCount();
     });
+  }
+
+  Future<void> _fetchPendingRequestsCount() async {
+    try {
+      final service = BookingRequestService();
+      final pending = await service.getPendingRequests();
+      if (mounted) {
+        setState(() {
+          _pendingRequestsCount = pending.length;
+        });
+      }
+    } catch (_) {}
   }
 
   void _goToClients(BuildContext context) {
@@ -62,13 +83,23 @@ class _HomeViewState extends State<HomeView> {
       body: Consumer<DashboardController>(
         builder: (context, ctrl, _) {
           return RefreshIndicator(
-            onRefresh: ctrl.refresh,
+            onRefresh: () async {
+              await ctrl.refresh();
+              if (context.mounted) {
+                await context.read<ClientController>().loadClients();
+                await _fetchPendingRequestsCount();
+              }
+            },
             color: AppColors.purple500,
             child: CustomScrollView(
               slivers: [
                 SliverPersistentHeader(
                   pinned: true,
-                  delegate: _HeaderDelegate(user: ctrl.user),
+                  delegate: _HeaderDelegate(
+                    user: ctrl.user,
+                    pendingRequestsCount: _pendingRequestsCount,
+                    onRequestModalDismissed: _fetchPendingRequestsCount,
+                  ),
                 ),
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(8, 8, 8, 100),
@@ -106,6 +137,18 @@ class _HomeViewState extends State<HomeView> {
         onTap: (i) {
           // Calendar
           if (i == 1) {
+            final user = context.read<AuthController>().user;
+            if (user != null) {
+              final allowed = checkPermission(
+                context: context,
+                user: user,
+                permission: AppPermissions.canUseCalendarAI,
+                adminControl: AdminControls.calendarAI,
+                deniedMessage: 'You do not have permission to access Calendar AI',
+                disabledMessage: 'Calendar AI features have been disabled',
+              );
+              if (!allowed) return;
+            }
             Navigator.push(
               context,
               MaterialPageRoute(
@@ -191,9 +234,14 @@ class _HomeViewState extends State<HomeView> {
 // ── Header Delegate ──────────────────────────────────────────
 class _HeaderDelegate extends SliverPersistentHeaderDelegate {
   final dynamic user;
-  // Removed notificationCount — UI only
+  final int pendingRequestsCount;
+  final VoidCallback? onRequestModalDismissed;
 
-  _HeaderDelegate({required this.user});
+  _HeaderDelegate({
+    required this.user,
+    this.pendingRequestsCount = 0,
+    this.onRequestModalDismissed,
+  });
 
   @override
   double get minExtent => 90;
@@ -202,7 +250,8 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
   double get maxExtent => 130;
 
   @override
-  bool shouldRebuild(_HeaderDelegate old) => old.user != user;
+  bool shouldRebuild(_HeaderDelegate old) =>
+      old.user != user || old.pendingRequestsCount != pendingRequestsCount;
 
   @override
   Widget build(
@@ -252,13 +301,25 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
                 const SizedBox(width: 8),
                 _HeaderBtn(
                   child: const Text('🇬🇧', style: TextStyle(fontSize: 18)),
-                  onTap: () {},
+                  onTap: () => showLanguageSelectionDialog(context),
                 ),
                 const SizedBox(width: 8),
                 // ── Notification icon — opens Booking Requests Modal ──
                 _HeaderBtn(
                   icon: Icons.notifications_none_rounded,
+                  badgeCount: pendingRequestsCount,
                   onTap: () {
+                    final currentUser = context.read<AuthController>().user;
+                    if (currentUser != null) {
+                      final allowed = checkPermission(
+                        context: context,
+                        user: currentUser,
+                        permission: AppPermissions.canViewBookingRequests,
+                        deniedMessage: 'You do not have permission to view booking requests',
+                        disabledMessage: 'Booking request viewing has been disabled',
+                      );
+                      if (!allowed) return;
+                    }
                     showDialog(
                       context: context,
                       builder: (dialogCtx) => BookingRequestsModal(
@@ -272,7 +333,11 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
                           );
                         },
                       ),
-                    );
+                    ).then((_) {
+                      if (onRequestModalDismissed != null) {
+                        onRequestModalDismissed!();
+                      }
+                    });
                   },
                 ),
                 const SizedBox(width: 8),
@@ -321,23 +386,63 @@ class _HeaderBtn extends StatelessWidget {
   final IconData? icon;
   final Widget? child;
   final VoidCallback onTap;
+  final int badgeCount;
 
-  const _HeaderBtn({this.icon, this.child, required this.onTap});
+  const _HeaderBtn({
+    this.icon,
+    this.child,
+    required this.onTap,
+    this.badgeCount = 0,
+  });
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
-      child: Container(
-        width: 36,
-        height: 36,
-        decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.1),
-          shape: BoxShape.circle,
-        ),
-        child: Center(
-          child: child ?? Icon(icon, color: Colors.white, size: 22),
-        ),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(0.1),
+              shape: BoxShape.circle,
+            ),
+            child: Center(
+              child: child ?? Icon(icon, color: Colors.white, size: 22),
+            ),
+          ),
+          if (badgeCount > 0)
+            Positioned(
+              top: -2,
+              right: -2,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEF4444),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 1.5),
+                ),
+                constraints: const BoxConstraints(
+                  minWidth: 18,
+                  minHeight: 18,
+                ),
+                child: Center(
+                  child: Text(
+                    badgeCount > 99 ? '99+' : '$badgeCount',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      height: 1,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -419,11 +524,205 @@ class _StatsGrid extends StatelessWidget {
   final DashboardController ctrl;
   const _StatsGrid({required this.ctrl});
 
+  void _showCelebrationDialog(
+    BuildContext context,
+    List<ClientModel> birthdays,
+    List<ClientModel> anniversaries,
+  ) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.cake, color: Color(0xFFEC4899), size: 24),
+                  const SizedBox(width: 10),
+                  const Text(
+                    "Today's Celebrations",
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black87,
+                    ),
+                  ),
+                  const Spacer(),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.pop(ctx),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              ...birthdays.map((c) => ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const CircleAvatar(
+                      backgroundColor: Color(0xFFFCE7F3),
+                      child: Icon(Icons.cake, color: Color(0xFFEC4899)),
+                    ),
+                    title: Text(
+                      '${c.name} 🎂',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: Colors.black87,
+                      ),
+                    ),
+                    subtitle: const Text(
+                      'Birthday Today',
+                      style: TextStyle(
+                        color: Color(0xFFEC4899),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    trailing: IconButton(
+                      icon: const Icon(Icons.call, color: Color(0xFFEC4899)),
+                      onPressed: () async {
+                        final uri = Uri.parse('tel:${c.phone}');
+                        if (await canLaunchUrl(uri)) await launchUrl(uri);
+                      },
+                    ),
+                  )),
+              ...anniversaries.map((c) => ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const CircleAvatar(
+                      backgroundColor: Color(0xFFFFE4E6),
+                      child: Icon(Icons.favorite, color: Color(0xFFF43F5E)),
+                    ),
+                    title: Text(
+                      '${c.name} 💍',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: Colors.black87,
+                      ),
+                    ),
+                    subtitle: const Text(
+                      'Anniversary Today',
+                      style: TextStyle(
+                        color: Color(0xFFF43F5E),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    trailing: IconButton(
+                      icon: const Icon(Icons.call, color: Color(0xFFF43F5E)),
+                      onPressed: () async {
+                        final uri = Uri.parse('tel:${c.phone}');
+                        if (await canLaunchUrl(uri)) await launchUrl(uri);
+                      },
+                    ),
+                  )),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildCountBadge({
+    required IconData icon,
+    required Color color,
+    required int count,
+  }) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Container(
+          width: 24,
+          height: 24,
+          decoration: BoxDecoration(
+            color: color,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            icon,
+            color: Colors.white,
+            size: 13,
+          ),
+        ),
+        if (count > 1)
+          Positioned(
+            top: -4,
+            right: -4,
+            child: Container(
+              padding: const EdgeInsets.all(2),
+              constraints: const BoxConstraints(
+                minWidth: 14,
+                minHeight: 14,
+              ),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+                border: Border.all(color: color, width: 1.5),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.2),
+                    blurRadius: 2,
+                  ),
+                ],
+              ),
+              child: Center(
+                child: Text(
+                  '$count',
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 9,
+                    fontWeight: FontWeight.bold,
+                    height: 1,
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = context.watch<AuthController>().user;
+    final clientCtrl = context.watch<ClientController>();
     final fmt = NumberFormat.currency(locale: 'en_IN', symbol: '₹');
     final s = ctrl.stats;
+
+    final birthdays = clientCtrl.todaysBirthdays;
+    final anniversaries = clientCtrl.todaysAnniversaries;
+    final hasCelebration = birthdays.isNotEmpty || anniversaries.isNotEmpty;
+
+    Widget? celebrationBadge;
+    if (hasCelebration) {
+      celebrationBadge = GestureDetector(
+        onTap: () => _showCelebrationDialog(context, birthdays, anniversaries),
+        child: Padding(
+          padding: const EdgeInsets.only(top: 4, right: 4),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (birthdays.isNotEmpty)
+                _buildCountBadge(
+                  icon: Icons.cake,
+                  color: const Color(0xFFEC4899),
+                  count: birthdays.length,
+                ),
+              if (birthdays.isNotEmpty && anniversaries.isNotEmpty)
+                const SizedBox(width: 8),
+              if (anniversaries.isNotEmpty)
+                _buildCountBadge(
+                  icon: Icons.favorite,
+                  color: const Color(0xFFF43F5E),
+                  count: anniversaries.length,
+                ),
+            ],
+          ),
+        ),
+      );
+    }
 
     return GridView.count(
       crossAxisCount: 2,
@@ -431,7 +730,7 @@ class _StatsGrid extends StatelessWidget {
       physics: const NeverScrollableScrollPhysics(),
       mainAxisSpacing: 8,
       crossAxisSpacing: 8,
-      childAspectRatio: 1.6,
+      childAspectRatio: 1.35,
       children: [
         if (user?.hasPermission(AppPermissions.canViewMonthlyRevenue) == true)
           StatCard(
@@ -463,15 +762,28 @@ class _StatsGrid extends StatelessWidget {
           label: 'Rating',
           value: s.rating.toStringAsFixed(1),
           subtitle: '${s.reviewCount} reviews',
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => ChangeNotifierProvider(
-                create: (_) => ReviewController(),
-                child: const ReviewListScreen(),
+          onTap: () {
+            final user = context.read<AuthController>().user;
+            if (user != null) {
+              final allowed = checkPermission(
+                context: context,
+                user: user,
+                permission: AppPermissions.canManageReviews,
+                deniedMessage: 'You do not have permission to manage reviews',
+                disabledMessage: 'Review management has been disabled',
+              );
+              if (!allowed) return;
+            }
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => ChangeNotifierProvider(
+                  create: (_) => ReviewController(),
+                  child: const ReviewListScreen(),
+                ),
               ),
-            ),
-          ),
+            );
+          },
         ),
         StatCard(
           icon: Icons.calendar_today_outlined,
@@ -479,6 +791,7 @@ class _StatsGrid extends StatelessWidget {
           value:
               '${ctrl.todayBookings.isNotEmpty ? ctrl.todayBookings.length : s.todayBookings}',
           subtitle: 'appointments',
+          trailing: celebrationBadge,
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(
@@ -757,113 +1070,200 @@ class _TodaySchedule extends StatelessWidget {
             separatorBuilder: (_, __) => const SizedBox(height: 10),
             itemBuilder: (context, index) {
               final item = bookings[index];
+              final phone = item.client.phone.isNotEmpty
+                  ? item.client.phone
+                  : item.clientPhone;
+              final clientName = item.clientName.isNotEmpty
+                  ? item.clientName
+                  : (item.client.name.isNotEmpty ? item.client.name : 'Client');
+              final serviceName = item.service.isNotEmpty
+                  ? item.service
+                  : 'General Service';
+              final statusColor = _getStatusColor(item.status);
+              final statusBgColor = _getStatusBgColor(item.status);
+
               return Container(
-                padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(16),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.08),
+                      color: Colors.black.withOpacity(0.06),
                       blurRadius: 10,
                       offset: const Offset(0, 4),
                     ),
                   ],
                 ),
-                child: Row(
+                child: Column(
                   children: [
+                    Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF752FED).withOpacity(0.08),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  item.time.isNotEmpty ? item.time : 'Today',
+                                  style: const TextStyle(
+                                    color: Color(0xFF752FED),
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                                if (item.totalDuration > 0)
+                                  Text(
+                                    '${item.totalDuration}m',
+                                    style: TextStyle(
+                                      color: Colors.grey[600],
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  clientName,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 15,
+                                    color: Colors.black87,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  serviceName,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: Colors.grey[700],
+                                  ),
+                                ),
+                                if (phone.isNotEmpty) ...[
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    phone,
+                                    style: TextStyle(
+                                      color: Colors.grey[500],
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(
+                                '₹${item.totalPrice.toStringAsFixed(0)}',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 15,
+                                  color: Color(0xFF752FED),
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: statusBgColor,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Text(
+                                  item.status.toUpperCase(),
+                                  style: TextStyle(
+                                    color: statusColor,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    // Action Buttons Row (Call, Status, Delete)
                     Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
+                        horizontal: 14,
                         vertical: 8,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF752FED).withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            item.time.isNotEmpty ? item.time : 'Today',
-                            style: const TextStyle(
-                              color: Color(0xFF752FED),
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13,
-                            ),
+                        border: Border(
+                          top: BorderSide(
+                            color: Colors.grey.withOpacity(0.12),
                           ),
-                          if (item.totalDuration > 0)
-                            Text(
-                              '${item.totalDuration}m',
-                              style: TextStyle(
-                                color: Colors.grey[600],
-                                fontSize: 11,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Row(
+                            children: [
+                              _buildCardActionButton(
+                                icon: Icons.phone_rounded,
+                                label: 'Call',
+                                textColor: const Color(0xFF2563EB),
+                                onTap: () async {
+                                  if (phone.isNotEmpty) {
+                                    final uri = Uri.parse('tel:$phone');
+                                    if (await canLaunchUrl(uri)) {
+                                      await launchUrl(uri);
+                                    }
+                                  }
+                                },
                               ),
-                            ),
+                              const SizedBox(width: 16),
+                              _buildCardActionButton(
+                                icon: Icons.sync_rounded,
+                                label: 'Status',
+                                textColor: const Color(0xFF752FED),
+                                onTap: () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => const BookingView(
+                                        initialSelectedIndex: 0,
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                              const SizedBox(width: 16),
+                              _buildCardActionButton(
+                                icon: Icons.delete_outline_rounded,
+                                label: 'Delete',
+                                textColor: const Color(0xFFDC2626),
+                                onTap: () =>
+                                    _showDeleteDialog(context, item, ctrl),
+                              ),
+                            ],
+                          ),
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            color: Colors.grey[400],
+                            size: 18,
+                          ),
                         ],
                       ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            item.clientName.isNotEmpty
-                                ? item.clientName
-                                : 'Client',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 15,
-                              color: Colors.black87,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            item.service.isNotEmpty
-                                ? item.service
-                                : 'General Service',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: Colors.grey[700],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          '₹${item.totalPrice.toStringAsFixed(0)}',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
-                            color: Color(0xFF752FED),
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: _getStatusColor(
-                              item.status,
-                            ).withOpacity(0.15),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            item.status.toUpperCase(),
-                            style: TextStyle(
-                              color: _getStatusColor(item.status),
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ],
                     ),
                   ],
                 ),
@@ -874,17 +1274,92 @@ class _TodaySchedule extends StatelessWidget {
     );
   }
 
+  Widget _buildCardActionButton({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+    Color? textColor,
+  }) {
+    final finalColor = textColor ?? Colors.grey[700]!;
+    return GestureDetector(
+      onTap: onTap,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: finalColor, size: 14),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: TextStyle(
+              color: finalColor,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showDeleteDialog(
+    BuildContext context,
+    BookingModel item,
+    DashboardController ctrl,
+  ) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete Appointment'),
+        content: Text(
+          'Are you sure you want to delete appointment for ${item.clientName.isNotEmpty ? item.clientName : item.client.name}?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () async {
+              Navigator.pop(ctx);
+              await ctrl.cancelBooking(item.id);
+            },
+            child: const Text('Delete', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+  }
+
   Color _getStatusColor(String status) {
     switch (status.toLowerCase()) {
       case 'confirmed':
       case 'completed':
-        return Colors.green[700]!;
+        return const Color(0xFF15803D);
+      case 'scheduled':
+        return const Color(0xFF0F766E);
       case 'pending':
-        return Colors.orange[800]!;
+        return const Color(0xFFB45309);
       case 'cancelled':
-        return Colors.red[700]!;
+        return const Color(0xFFB91C1C);
       default:
         return const Color(0xFF752FED);
+    }
+  }
+
+  Color _getStatusBgColor(String status) {
+    switch (status.toLowerCase()) {
+      case 'confirmed':
+      case 'completed':
+        return const Color(0xFFDCFCE7);
+      case 'scheduled':
+        return const Color(0xFFCCFBF1);
+      case 'pending':
+        return const Color(0xFFFEF3C7);
+      case 'cancelled':
+        return const Color(0xFFFEE2E2);
+      default:
+        return const Color(0xFF752FED).withOpacity(0.12);
     }
   }
 }

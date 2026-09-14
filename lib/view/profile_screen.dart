@@ -2,12 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:salon_app/controller/auth_controller.dart';
 import 'package:salon_app/controller/profile_controller.dart';
+import 'package:salon_app/controller/working_controller.dart';
 import 'package:salon_app/view/portfolieo_item.dart';
 import 'package:salon_app/view/portfolieo_screeen.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:salon_app/services/api_services.dart';
 import 'package:salon_app/view/edit_profile_screen.dart';
+import 'package:salon_app/utils/permission_guard.dart';
+import 'package:salon_app/widgets/permission_dialogs.dart';
 
 import 'package:salon_app/view/profile_card_fixed.dart';
 
@@ -27,6 +30,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     Future.microtask(() {
       if (mounted) {
         context.read<ProfileController>().getProfile();
+        if (context.read<WorkingHoursController>().businessData == null) {
+          context.read<WorkingHoursController>().fetchBusinessData();
+        }
       }
     });
   }
@@ -78,12 +84,37 @@ class _ProfileScreenState extends State<ProfileScreen> {
       apiBaseUrl: 'https://beautyleap.onrender.com',
       profile: map,
       onShare: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const PortfolioQRScreen()),
-        );
+        final user = context.read<AuthController>().user;
+        final String bId = user?.id ?? '';
+        if (bId.isNotEmpty) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => PortfolioQRScreen(businessId: bId),
+            ),
+          );
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Unable to load business details.'),
+            ),
+          );
+        }
       },
-      onEdit: () => _openEditProfileScreen(controller),
+      onEdit: () {
+        final user = context.read<AuthController>().user;
+        if (user != null) {
+          final allowed = checkPermission(
+            context: context,
+            user: user,
+            permission: AppPermissions.canEditProfile,
+            deniedMessage: 'You do not have permission to edit profile',
+            disabledMessage: 'Profile editing has been disabled',
+          );
+          if (!allowed) return;
+        }
+        _openEditProfileScreen(controller);
+      },
     );
   }
 
@@ -190,6 +221,40 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _buildTodayRow() {
+    final workingCtrl = context.watch<WorkingHoursController>();
+    final businessData = workingCtrl.businessData;
+
+    String statusText = 'Not set';
+    Color dotColor = const Color(0xFF22C55E);
+
+    if (workingCtrl.isLoading && businessData == null) {
+      statusText = 'Loading...';
+    } else if (businessData != null && businessData.businessHours.isNotEmpty) {
+      const daysMap = {
+        1: 'monday',
+        2: 'tuesday',
+        3: 'wednesday',
+        4: 'thursday',
+        5: 'friday',
+        6: 'saturday',
+        7: 'sunday',
+      };
+      final todayKey = daysMap[DateTime.now().weekday] ?? 'monday';
+      final dayHour = businessData.businessHours[todayKey];
+
+      if (dayHour == null) {
+        statusText = 'Not set';
+      } else if (dayHour.closed) {
+        statusText = 'Closed';
+        dotColor = const Color(0xFFEF4444);
+      } else {
+        final open = dayHour.open.isNotEmpty ? dayHour.open : '09:00';
+        final close = dayHour.close.isNotEmpty ? dayHour.close : '18:00';
+        statusText = '$open-$close';
+        dotColor = const Color(0xFF22C55E);
+      }
+    }
+
     return Container(
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
@@ -221,15 +286,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Container(
                 width: 6,
                 height: 6,
-                decoration: const BoxDecoration(
-                  color: Color(0xFF22C55E),
+                decoration: BoxDecoration(
+                  color: dotColor,
                   shape: BoxShape.circle,
                 ),
               ),
               const SizedBox(width: 4),
-              const Text(
-                'Not set',
-                style: TextStyle(
+              Text(
+                statusText,
+                style: const TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w500,
                   color: Color(0xFF1F2937),
@@ -610,6 +675,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (updatedResult is Map<String, dynamic>) {
         controller.updateProfileFromMap(updatedResult);
       }
+      context.read<WorkingHoursController>().fetchBusinessData();
     }
   }
 }

@@ -295,14 +295,35 @@ class _ServiceScreenState extends State<ServicesProductScreen> {
 
   // ── Item Card ───────────────────────────────────────────────────────────────
   Widget _buildItemCard(ServiceProductItem item) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: itemCardBg,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
+    return GestureDetector(
+      onTap: () {
+        final user = context.read<AuthController>().user;
+        if (user != null) {
+          final allowed = checkPermission(
+            context: context,
+            user: user,
+            permission: AppPermissions.canAddService,
+            deniedMessage: 'You do not have permission to edit services',
+            disabledMessage: 'Editing services has been disabled',
+          );
+          if (!allowed) return;
+        }
+
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => AddServicesProductsScreen(itemToEdit: item),
+          ),
+        );
+      },
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: itemCardBg,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
         children: [
           // Image / Placeholder
           Container(
@@ -406,6 +427,7 @@ class _ServiceScreenState extends State<ServicesProductScreen> {
           ),
         ],
       ),
-    );
-  }
+    ),
+  );
+}
 }

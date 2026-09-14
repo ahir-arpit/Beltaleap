@@ -1,19 +1,151 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
 import '../model/token_usage_model.dart';
 import '../utils/api_constants.dart';
+import 'token_storage.dart';
+
+import 'package:intl/intl.dart';
+
+class TokenLogsApiService {
+  static const String baseUrl = 'https://beautyleap.onrender.com';
+
+  Future<Map<String, dynamic>> getCurrentMonthStats(String token) async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/api/ai/current-month-stats'),
+      headers: {
+        'Authorization': 'Bearer $token',
+        'Content-Type': 'application/json',
+      },
+    );
+
+    debugPrint('TOKEN STATS STATUS => ${response.statusCode}');
+    debugPrint('TOKEN STATS BODY => ${response.body}');
+
+    if (response.statusCode != 200) {
+      throw Exception('Failed to load current month stats');
+    }
+
+    return jsonDecode(response.body);
+  }
+
+  Future<Map<String, dynamic>> getTokenLogs({
+    required String token,
+    String? startDate,
+    String? endDate,
+    String? ownerId,
+    String? endpoint,
+  }) async {
+    final query = <String, String>{};
+
+    if (startDate != null && startDate.isNotEmpty) {
+      query['startDate'] = startDate;
+    }
+
+    if (endDate != null && endDate.isNotEmpty) {
+      query['endDate'] = endDate;
+    }
+
+    if (ownerId != null && ownerId.isNotEmpty) {
+      query['ownerId'] = ownerId;
+    }
+
+    if (endpoint != null &&
+        endpoint.isNotEmpty &&
+        endpoint != 'All Endpoints') {
+      query['endpoint'] = endpoint;
+    }
+
+    final uri = Uri.parse(
+      '$baseUrl/api/ai/token-logs',
+    ).replace(
+      queryParameters: query.isEmpty ? null : query,
+    );
+
+    final response = await http.get(
+      uri,
+      headers: {
+        'Authorization': 'Bearer $token',
+        'Content-Type': 'application/json',
+      },
+    );
+
+    debugPrint('TOKEN LOG STATUS => ${response.statusCode}');
+    debugPrint('TOKEN LOG URL => $uri');
+    debugPrint('TOKEN LOG BODY => ${response.body}');
+
+    if (response.statusCode != 200) {
+      throw Exception('Failed to load token logs');
+    }
+
+    return jsonDecode(response.body);
+  }
+
+  Future<Map<String, dynamic>> getUserTokenLogs({
+    required String userId,
+    required String token,
+    String? startDate,
+    String? endDate,
+    String? endpoint,
+    int page = 1,
+    int limit = 50,
+  }) async {
+    final query = <String, String>{
+      'page': page.toString(),
+      'limit': limit.toString(),
+    };
+
+    if (startDate != null && startDate.isNotEmpty) {
+      query['startDate'] = startDate;
+    }
+
+    if (endDate != null && endDate.isNotEmpty) {
+      query['endDate'] = endDate;
+    }
+
+    if (endpoint != null &&
+        endpoint.isNotEmpty &&
+        endpoint != 'All Endpoints') {
+      query['endpoint'] = endpoint;
+    }
+
+    final uri = Uri.parse(
+      '$baseUrl/api/ai/user-token-logs/$userId',
+    ).replace(
+      queryParameters: query,
+    );
+
+    final response = await http.get(
+      uri,
+      headers: {
+        'Authorization': 'Bearer $token',
+        'Content-Type': 'application/json',
+      },
+    );
+
+    debugPrint('USER TOKEN LOG STATUS => ${response.statusCode}');
+    debugPrint('USER TOKEN LOG URL => $uri');
+
+    if (response.statusCode != 200) {
+      throw Exception('Failed to load user token logs');
+    }
+
+    return jsonDecode(response.body);
+  }
+}
 
 class TokenUsageApi {
   final String baseUrl;
+  final TokenLogsApiService _logsApiService;
 
-  TokenUsageApi({String? baseUrl})
-      : baseUrl = baseUrl ?? ApiConstants.baseUrl;
+  TokenUsageApi({String? baseUrl, TokenLogsApiService? logsApiService})
+      : baseUrl = baseUrl ?? ApiConstants.baseUrl,
+        _logsApiService = logsApiService ?? TokenLogsApiService();
 
   static Future<String?> _getToken() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString('token');
+    final t = await TokenStorage.getToken();
+    if (t != null && t.isNotEmpty) return t;
+    return null;
   }
 
   static Future<Map<String, String>> _headers([String? token]) async {
@@ -39,68 +171,104 @@ class TokenUsageApi {
     DateTime? startDate,
     DateTime? endDate,
     String? endpoint,
+    String? ownerId,
+    int page = 1,
+    int limit = 50,
     String? token,
   }) async {
-    final headers = await _headers(token);
-    final query = <String, String>{};
+    final authToken = token ?? await _getToken() ?? '';
+    final startStr = startDate != null ? DateFormat('yyyy-MM-dd').format(startDate) : null;
+    final endStr = endDate != null ? DateFormat('yyyy-MM-dd').format(endDate) : null;
 
-    if (startDate != null) {
-      query['startDate'] = startDate.toIso8601String().split('T').first;
-    }
-    if (endDate != null) {
-      query['endDate'] = endDate.toIso8601String().split('T').first;
-    }
-    if (endpoint != null &&
-        endpoint.isNotEmpty &&
-        endpoint != 'All Endpoints' &&
-        endpoint.toLowerCase() != 'all') {
-      query['endpoint'] = endpoint;
-    }
+    Map<String, dynamic>? statsData;
+    Map<String, dynamic>? logsData;
 
-    final urls = [
-      ApiConstants.tokenUsage,
-      ApiConstants.aiCurrentMonthStats,
-      '${ApiConstants.baseUrl}/admin/ai-token-stats',
-    ];
-
-    for (final url in urls) {
+    if (authToken.isNotEmpty) {
       try {
-        final uri = Uri.parse(url).replace(queryParameters: query);
-        debugPrint('GET TOKEN USAGE URL: $uri');
-
-        final response = await http.get(uri, headers: headers).timeout(const Duration(seconds: 15));
-        debugPrint('GET TOKEN USAGE STATUS: ${response.statusCode}');
-        debugPrint('GET TOKEN USAGE BODY: ${response.body}');
-
-        if ((response.statusCode == 200 || response.statusCode == 201) &&
-            !response.body.trim().startsWith('<')) {
-          final decoded = _safeJsonDecode(response.body);
-          final parsed = TokenUsageResponse.fromJson(decoded);
-          if (parsed.data.summary.totalTokens > 0 || parsed.data.usageByEndpoint.isNotEmpty) {
-            final sample = _buildSampleTokenData(startDate: startDate, endDate: endDate, endpoint: endpoint);
-            return TokenUsageResponse(
-              success: true,
-              message: 'Token usage loaded',
-              data: TokenUsageData(
-                summary: parsed.data.summary.totalTokens > 0 ? parsed.data.summary : sample.summary,
-                tokenUsageOverTime: parsed.data.tokenUsageOverTime.isNotEmpty ? parsed.data.tokenUsageOverTime : sample.tokenUsageOverTime,
-                usageByEndpoint: parsed.data.usageByEndpoint.isNotEmpty ? parsed.data.usageByEndpoint : sample.usageByEndpoint,
-                usageByOwner: parsed.data.usageByOwner.isNotEmpty ? parsed.data.usageByOwner : sample.usageByOwner,
-                detailedLogs: parsed.data.detailedLogs.isNotEmpty ? parsed.data.detailedLogs : sample.detailedLogs,
-              ),
-            );
-          }
-        }
+        statsData = await _logsApiService.getCurrentMonthStats(authToken);
       } catch (e) {
-        debugPrint('TOKEN USAGE API ERROR ($url): $e');
+        debugPrint('getCurrentMonthStats Error: $e');
+      }
+
+      try {
+        logsData = await _logsApiService.getTokenLogs(
+          token: authToken,
+          startDate: startStr,
+          endDate: endStr,
+          ownerId: ownerId,
+          endpoint: endpoint,
+        );
+      } catch (e) {
+        debugPrint('getTokenLogs Error: $e');
       }
     }
 
-    // Fallback sample data matching screenshot & user spec
+    if (statsData != null || logsData != null) {
+      final combinedMap = <String, dynamic>{
+        'totals': logsData?['totals'] ?? statsData?['totals'],
+        'dailyData': (logsData?['dailyData'] is List && (logsData?['dailyData'] as List).isNotEmpty)
+            ? logsData!['dailyData']
+            : (statsData?['dailyData'] ?? []),
+        'byEndpoint': (logsData?['byEndpoint'] is List && (logsData?['byEndpoint'] as List).isNotEmpty)
+            ? logsData!['byEndpoint']
+            : (statsData?['byEndpoint'] ?? []),
+        'byOwner': (logsData?['byOwner'] is List && (logsData?['byOwner'] as List).isNotEmpty)
+            ? logsData!['byOwner']
+            : (statsData?['byOwner'] ?? []),
+        'logs': logsData?['logs'] ?? [],
+      };
+
+      final parsed = TokenUsageData.fromJson(combinedMap);
+      return TokenUsageResponse(
+        success: true,
+        message: 'Token usage loaded',
+        data: parsed,
+      );
+    }
+
     return TokenUsageResponse(
-      success: true,
-      message: 'Token analytics loaded',
-      data: _buildSampleTokenData(startDate: startDate, endDate: endDate, endpoint: endpoint),
+      success: false,
+      message: 'Failed to load token analytics',
+      data: TokenUsageData.empty(),
+    );
+  }
+
+  Future<TokenUsageResponse> getUserTokenUsage({
+    required String userId,
+    DateTime? startDate,
+    DateTime? endDate,
+    String? endpoint,
+    String? token,
+  }) async {
+    final authToken = token ?? await _getToken() ?? '';
+    final startStr = startDate?.toIso8601String().split('T').first;
+    final endStr = endDate?.toIso8601String().split('T').first;
+
+    if (authToken.isNotEmpty) {
+      try {
+        final logsData = await _logsApiService.getUserTokenLogs(
+          userId: userId,
+          token: authToken,
+          startDate: startStr,
+          endDate: endStr,
+          endpoint: endpoint,
+        );
+
+        final parsed = TokenUsageData.fromJson(logsData);
+        return TokenUsageResponse(
+          success: true,
+          message: 'User token usage loaded',
+          data: parsed,
+        );
+      } catch (e) {
+        debugPrint('getUserTokenLogs Error: $e');
+      }
+    }
+
+    return TokenUsageResponse(
+      success: false,
+      message: 'Failed to load user token analytics',
+      data: TokenUsageData.empty(),
     );
   }
 
@@ -120,13 +288,7 @@ class TokenUsageApi {
     } catch (e) {
       debugPrint('GET ENDPOINTS ERROR: $e');
     }
-    return [
-      'All Endpoints',
-      'ai-chat',
-      'recommended-offers',
-      'growth-tips',
-      'generate-message',
-    ];
+    return [];
   }
 
   Future<Map<String, dynamic>?> getOwnerTokenUsage(String ownerId, {String? token}) async {
@@ -144,57 +306,5 @@ class TokenUsageApi {
       debugPrint('GET OWNER TOKEN USAGE ERROR: $e');
     }
     return null;
-  }
-
-  TokenUsageData _buildSampleTokenData({
-    DateTime? startDate,
-    DateTime? endDate,
-    String? endpoint,
-  }) {
-    return TokenUsageData(
-      summary: TokenSummary(
-        totalInputTokens: 41985,
-        totalOutputTokens: 7239,
-        totalTokens: 75397,
-        thoughtsTokens: 26173,
-      ),
-      tokenUsageOverTime: [
-        TokenUsageOverTime(date: '10 Aug', inputTokens: 8500, outputTokens: 1200, totalTokens: 9700),
-        TokenUsageOverTime(date: '12 Aug', inputTokens: 3500, outputTokens: 900, totalTokens: 4400),
-        TokenUsageOverTime(date: '17 Aug', inputTokens: 9000, outputTokens: 1800, totalTokens: 10800),
-        TokenUsageOverTime(date: '21 Aug', inputTokens: 11000, outputTokens: 2000, totalTokens: 13000),
-        TokenUsageOverTime(date: '26 Aug', inputTokens: 5500, outputTokens: 1100, totalTokens: 6600),
-        TokenUsageOverTime(date: '30 Aug', inputTokens: 13500, outputTokens: 2500, totalTokens: 16000),
-        TokenUsageOverTime(date: '31 Aug', inputTokens: 7500, outputTokens: 1400, totalTokens: 8900),
-        TokenUsageOverTime(date: '01 Sept', inputTokens: 3367, outputTokens: 178, totalTokens: 3640),
-        TokenUsageOverTime(date: '03 Sept', inputTokens: 7094, outputTokens: 472, totalTokens: 8982),
-        TokenUsageOverTime(date: '04 Sept', inputTokens: 4972, outputTokens: 279, totalTokens: 6081),
-      ],
-      usageByEndpoint: [
-        EndpointUsage(endpoint: 'ai-chat', requests: 51, inputTokens: 38444, outputTokens: 2511, totalTokens: 47308),
-        EndpointUsage(endpoint: 'recommended-offers', requests: 6, inputTokens: 422, outputTokens: 454, totalTokens: 524),
-        EndpointUsage(endpoint: 'growth-tips', requests: 7, inputTokens: 2369, outputTokens: 3554, totalTokens: 15266),
-        EndpointUsage(endpoint: 'generate-message', requests: 4, inputTokens: 760, outputTokens: 720, totalTokens: 7093),
-      ],
-      usageByOwner: [
-        OwnerUsage(ownerId: '6a79aadca42cf2638ef7bc8a', ownerName: 'Arpit Yadav ji', email: 'arpityadav3426@gmail.com', requests: 34, inputTokens: 20458, outputTokens: 1293, totalTokens: 25292),
-        OwnerUsage(ownerId: '6b1234567890abcdef123456', ownerName: 'Naveen Kumawat', email: 'naveenkumawat1100@gmail.com', requests: 10, inputTokens: 8617, outputTokens: 2893, totalTokens: 22724),
-        OwnerUsage(ownerId: '6c9876543210fedcba654321', ownerName: 'Kanishma Sharma', email: 'kani2@gmail.com', requests: 1, inputTokens: 1413, outputTokens: 114, totalTokens: 2022),
-        OwnerUsage(ownerId: '6d112233445566778899aabb', ownerName: 'Pratibha Bhadauria', email: 'pratibha1234@gmail.com', requests: 2, inputTokens: 861, outputTokens: 177, totalTokens: 2470),
-        OwnerUsage(ownerId: '6e99887766554433221100ff', ownerName: 'Hardik Kumawat', email: 'hk2@gmail.com', requests: 18, inputTokens: 2861, outputTokens: 1124, totalTokens: 14417),
-        OwnerUsage(ownerId: '6f554433221100aabbccdde', ownerName: 'Rakesh Prajapat', email: 'rakeshp21@gmail.com', requests: 7, inputTokens: 1147, outputTokens: 298, totalTokens: 1488),
-        OwnerUsage(ownerId: '6g123987456654123987456', ownerName: 'Rohit Shah', email: 'rohit@gmail.com', requests: 2, inputTokens: 1154, outputTokens: 110, totalTokens: 2315),
-        OwnerUsage(ownerId: '6h987123654456987123654', ownerName: 'hardiktest', email: 'hardiktest3426@gmail.com', requests: 2, inputTokens: 921, outputTokens: 810, totalTokens: 1996),
-      ],
-      detailedLogs: [
-        DetailedTokenLog(id: 'l1', date: '04 Sept 2026, 10:43 pm', ownerId: '6a79aadca42cf2638ef7bc8a', ownerName: 'Arpit Yadav ji', endpoint: 'ai-chat', model: 'gemini-2.5-flash', inputTokens: 2485, outputTokens: 115, totalTokens: 3137, thoughtsTokens: 537, status: 'success'),
-        DetailedTokenLog(id: 'l2', date: '04 Sept 2026, 10:05 pm', ownerId: '6a79aadca42cf2638ef7bc8a', ownerName: 'Arpit Yadav ji', endpoint: 'ai-chat', model: 'gemini-2.5-flash', inputTokens: 2811, outputTokens: 156, totalTokens: 3264, thoughtsTokens: 297, status: 'success'),
-        DetailedTokenLog(id: 'l3', date: '04 Sept 2026, 12:08 am', ownerId: '6a79aadca42cf2638ef7bc8a', ownerName: 'Arpit Yadav ji', endpoint: 'ai-chat', model: 'gemini-2.5-flash', inputTokens: 2454, outputTokens: 178, totalTokens: 3257, thoughtsTokens: 625, status: 'success'),
-        DetailedTokenLog(id: 'l4', date: '03 Sept 2026, 10:25 pm', ownerId: '6a79aadca42cf2638ef7bc8a', ownerName: 'Arpit Yadav ji', endpoint: 'ai-chat', model: 'gemini-2.5-flash', inputTokens: 2310, outputTokens: 203, totalTokens: 3044, thoughtsTokens: 531, status: 'success'),
-        DetailedTokenLog(id: 'l5', date: '03 Sept 2026, 10:21 pm', ownerId: '6a79aadca42cf2638ef7bc8a', ownerName: 'Arpit Yadav ji', endpoint: 'ai-chat', model: 'gemini-2.5-flash', inputTokens: 2310, outputTokens: 59, totalTokens: 2471, thoughtsTokens: 102, status: 'success'),
-        DetailedTokenLog(id: 'l6', date: '01 Sept 2026, 06:08 pm', ownerId: '6a79aadca42cf2638ef7bc8a', ownerName: 'Arpit Yadav ji', endpoint: 'ai-chat', model: 'gemini-1.5-pro', inputTokens: 0, outputTokens: 0, totalTokens: 0, thoughtsTokens: 0, status: 'error', error: 'model not found'),
-        DetailedTokenLog(id: 'l7', date: '01 Sept 2026, 05:40 pm', ownerId: '6a79aadca42cf2638ef7bc8a', ownerName: 'Arpit Yadav ji', endpoint: 'ai-chat', model: 'gemini-1.5-pro', inputTokens: 0, outputTokens: 0, totalTokens: 0, thoughtsTokens: 0, status: 'error', error: 'quota exceeded'),
-      ],
-    );
   }
 }

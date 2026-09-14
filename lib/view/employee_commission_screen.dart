@@ -13,13 +13,11 @@ class EmployeeCommissionScreen extends StatefulWidget {
 
 class _EmployeeCommissionScreenState extends State<EmployeeCommissionScreen> {
   final Map<String, TextEditingController> _controllers = {};
+  final TextEditingController _searchController = TextEditingController();
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<EmployeeCommissionController>().fetchEmployees();
-    });
   }
 
   @override
@@ -27,6 +25,7 @@ class _EmployeeCommissionScreenState extends State<EmployeeCommissionScreen> {
     for (final c in _controllers.values) {
       c.dispose();
     }
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -57,7 +56,7 @@ class _EmployeeCommissionScreenState extends State<EmployeeCommissionScreen> {
       child: Consumer<EmployeeCommissionController>(
         builder: (context, controller, child) {
           return Scaffold(
-            backgroundColor: const Color(0xFF9333EA), // Matching theme purple
+            backgroundColor: const Color(0xFF9333EA), // Matching purple theme
             body: SafeArea(
               child: RefreshIndicator(
                 onRefresh: () => controller.fetchEmployees(),
@@ -77,12 +76,12 @@ class _EmployeeCommissionScreenState extends State<EmployeeCommissionScreen> {
     );
   }
 
-  // ── MAIN TABLE VIEW (SCREENSHOT 1 & 2) ───────────────────────────────────
+  // ── MAIN VIEW ─────────────────────────────────────────────────────────────
   Widget _buildMainTableView(BuildContext context, EmployeeCommissionController controller) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Top White Banner Card with Back Arrow inside
+        // Top Header Banner Card
         Container(
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -133,7 +132,11 @@ class _EmployeeCommissionScreenState extends State<EmployeeCommissionScreen> {
         ),
         const SizedBox(height: 16),
 
-        // Main Table White Card for "Employee Commission Settings (Current Month)"
+        // 4 Summary Metric Cards (Web 2x2 Grid or 4 Row)
+        _buildTopMetricsGrid(controller),
+        const SizedBox(height: 16),
+
+        // Main White Card Area
         Container(
           decoration: BoxDecoration(
             color: Colors.white,
@@ -158,257 +161,599 @@ class _EmployeeCommissionScreenState extends State<EmployeeCommissionScreen> {
                   color: Color(0xFF0F172A),
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 14),
 
-          if (controller.isLoading)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 60),
-              child: Center(
-                child: CircularProgressIndicator(color: Color(0xFF9333EA)),
-              ),
-            )
-          else if (controller.errorMessage != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 40),
-              child: Center(
-                child: Text(
-                  controller.errorMessage!,
-                  style: const TextStyle(color: Colors.redAccent, fontSize: 14),
+              // Search Bar
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: TextField(
+                  controller: _searchController,
+                  onChanged: (val) => controller.setSearchQuery(val),
+                  decoration: InputDecoration(
+                    icon: const Icon(Icons.search, color: Color(0xFF94A3B8), size: 18),
+                    hintText: 'Search by name or email...',
+                    hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
+                    border: InputBorder.none,
+                    suffixIcon: _searchController.text.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.clear, size: 16, color: Color(0xFF64748B)),
+                            onPressed: () {
+                              _searchController.clear();
+                              controller.setSearchQuery('');
+                            },
+                          )
+                        : null,
+                  ),
                 ),
               ),
-            )
-          else if (controller.employees.isEmpty)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(40),
-              child: Column(
+              const SizedBox(height: 20),
+
+              if (controller.isLoading)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 60),
+                  child: Center(
+                    child: CircularProgressIndicator(color: Color(0xFF9333EA)),
+                  ),
+                )
+              else if (controller.errorMessage != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 40),
+                  child: Center(
+                    child: Text(
+                      controller.errorMessage!,
+                      style: const TextStyle(color: Colors.redAccent, fontSize: 14),
+                    ),
+                  ),
+                )
+              else if (controller.employees.isEmpty)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(40),
+                  child: Column(
+                    children: [
+                      Icon(Icons.people_outline, size: 48, color: Colors.grey.shade400),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'No Employees Found',
+                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                      ),
+                    ],
+                  ),
+                )
+              else
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final isDesktop = constraints.maxWidth > 750;
+                    if (isDesktop) {
+                      return _buildDataTableLayout(context, controller);
+                    }
+                    return _buildCardListLayout(context, controller);
+                  },
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ── 4 TOP METRIC CARDS ───────────────────────────────────────────────────
+  Widget _buildTopMetricsGrid(EmployeeCommissionController controller) {
+    return LayoutBuilder(
+      builder: (ctx, constraints) {
+        final isMobile = constraints.maxWidth < 600;
+
+        final card1 = _metricCard(
+          title: 'TOTAL EMPLOYEES',
+          value: '${controller.totalEmployees}',
+          textColor: const Color(0xFF0F172A),
+        );
+
+        final card2 = _metricCard(
+          title: 'COMMISSION SET',
+          value: '${controller.commissionSetCount}',
+          textColor: const Color(0xFF9333EA),
+        );
+
+        final card3 = _metricCard(
+          title: 'TOTAL COLLECTION',
+          value: _formatCurrency(controller.totalCollection),
+          textColor: const Color(0xFF0F172A),
+        );
+
+        final card4 = _metricCard(
+          title: 'TOTAL COMMISSION',
+          value: _formatCurrency(controller.totalCommission),
+          textColor: const Color(0xFF16A34A),
+        );
+
+        if (isMobile) {
+          return Column(
+            children: [
+              Row(
                 children: [
-                  Icon(Icons.people_outline, size: 48, color: Colors.grey.shade400),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'No Employees Found',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                  Expanded(child: card1),
+                  const SizedBox(width: 10),
+                  Expanded(child: card2),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(child: card3),
+                  const SizedBox(width: 10),
+                  Expanded(child: card4),
+                ],
+              ),
+            ],
+          );
+        }
+
+        return Row(
+          children: [
+            Expanded(child: card1),
+            const SizedBox(width: 10),
+            Expanded(child: card2),
+            const SizedBox(width: 10),
+            Expanded(child: card3),
+            const SizedBox(width: 10),
+            Expanded(child: card4),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _metricCard({
+    required String title,
+    required String value,
+    required Color textColor,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.04),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF64748B),
+              letterSpacing: 0.5,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+              color: textColor,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ── CARD LIST LAYOUT FOR MOBILE SCREENS (MATCHING SCREENSHOT 1 EXACTLY) ──
+  Widget _buildCardListLayout(BuildContext context, EmployeeCommissionController controller) {
+    return ListView.separated(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: controller.employees.length,
+      separatorBuilder: (ctx, i) => const SizedBox(height: 14),
+      itemBuilder: (ctx, i) {
+        final emp = controller.employees[i];
+        final inputCtrl = _getController(emp.id, emp.commissionPercentage);
+        final isSaving = controller.isSaving(emp.id);
+
+        return Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.02),
+                blurRadius: 6,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Header: Name, Email & Role Pill Badge
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          emp.name.isNotEmpty ? emp.name : 'Employee',
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF0F172A),
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          emp.email,
+                          style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                        ),
+                      ],
+                    ),
+                  ),
+                  _buildRoleBadge(emp.role),
+                ],
+              ),
+              const SizedBox(height: 14),
+
+              // Middle: 2 Sub-boxes for Collection and Commission
+              Row(
+                children: [
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'COLLECTION',
+                            style: TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF94A3B8),
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            _formatCurrency(emp.totalCollection),
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF0F172A),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'COMMISSION',
+                            style: TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF94A3B8),
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            _formatCurrency(emp.commission),
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF16A34A), // Green text
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ],
               ),
-            )
-          else
-            LayoutBuilder(
-              builder: (context, constraints) {
-                // If container is narrow mobile screen, wrap in SingleChildScrollView horizontally
-                return SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(minWidth: constraints.maxWidth > 800 ? constraints.maxWidth : 800),
-                    child: DataTable(
-                      headingRowColor: WidgetStateProperty.all(const Color(0xFFF8FAFC)),
-                      horizontalMargin: 12,
-                      columnSpacing: 16,
-                      headingTextStyle: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF475569),
+              const SizedBox(height: 14),
+
+              // Bottom Row: Input Box + Save Button + View Button
+              Row(
+                children: [
+                  SizedBox(
+                    width: 70,
+                    height: 38,
+                    child: TextField(
+                      controller: inputCtrl,
+                      keyboardType: TextInputType.number,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                      decoration: InputDecoration(
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                        filled: true,
+                        fillColor: Colors.white,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: const BorderSide(color: Color(0xFF16A34A), width: 1.5),
+                        ),
                       ),
-                      columns: const [
-                        DataColumn(label: Text('Name')),
-                        DataColumn(label: Text('Role')),
-                        DataColumn(label: Text('Total Collection (₹)')),
-                        DataColumn(label: Text('Commission (₹)')),
-                        DataColumn(label: Text('Commission %')),
-                        DataColumn(label: Text('Action')),
-                        DataColumn(label: Text('Details')),
-                      ],
-                      rows: controller.employees.map((emp) {
-                        final inputCtrl = _getController(emp.id, emp.commissionPercentage);
-                        final isSaving = controller.isSaving(emp.id);
-
-                        return DataRow(
-                          cells: [
-                            // Name & Email
-                            DataCell(
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    emp.name.isNotEmpty ? emp.name : 'Employee',
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.bold,
-                                      color: Color(0xFF0F172A),
-                                    ),
-                                  ),
-                                  Text(
-                                    emp.email,
-                                    style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-                                  ),
-                                ],
-                              ),
-                            ),
-
-                            // Role Chip
-                            DataCell(_buildRoleBadge(emp.role)),
-
-                            // Total Collection (₹)
-                            DataCell(
-                              Text(
-                                _formatCurrency(emp.totalCollection),
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF0F172A),
-                                ),
-                              ),
-                            ),
-
-                            // Commission (₹) - GREEN Text
-                            DataCell(
-                              Text(
-                                _formatCurrency(emp.commission),
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.bold,
-                                  color: Color(0xFF16A34A), // Green text matching screenshot
-                                ),
-                              ),
-                            ),
-
-                            // Commission % Input [ 10 ] [ Save ]
-                            DataCell(
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  SizedBox(
-                                    width: 55,
-                                    height: 36,
-                                    child: TextField(
-                                      controller: inputCtrl,
-                                      keyboardType: TextInputType.number,
-                                      textAlign: TextAlign.center,
-                                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                                      decoration: InputDecoration(
-                                        contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                                        filled: true,
-                                        fillColor: const Color(0xFFF8FAFC),
-                                        border: OutlineInputBorder(
-                                          borderRadius: BorderRadius.circular(8),
-                                          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-                                        ),
-                                        enabledBorder: OutlineInputBorder(
-                                          borderRadius: BorderRadius.circular(8),
-                                          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-                                        ),
-                                        focusedBorder: OutlineInputBorder(
-                                          borderRadius: BorderRadius.circular(8),
-                                          borderSide: const BorderSide(color: Color(0xFF16A34A), width: 1.5),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  ElevatedButton(
-                                    onPressed: isSaving
-                                        ? null
-                                        : () async {
-                                            final val = double.tryParse(inputCtrl.text.trim()) ?? 0.0;
-                                            if (val < 0 || val > 100) {
-                                              ScaffoldMessenger.of(context).showSnackBar(
-                                                const SnackBar(
-                                                  content: Text('Percentage must be between 0 and 100%'),
-                                                  backgroundColor: Colors.redAccent,
-                                                ),
-                                              );
-                                              return;
-                                            }
-                                            final ok = await controller.updateCommission(
-                                              employeeId: emp.id,
-                                              commissionPercentage: val,
-                                            );
-                                            if (!context.mounted) return;
-                                            if (ok) {
-                                              ScaffoldMessenger.of(context).showSnackBar(
-                                                SnackBar(
-                                                  content: Text('Commission updated for ${emp.name}!'),
-                                                  backgroundColor: const Color(0xFF16A34A),
-                                                  duration: const Duration(seconds: 2),
-                                                ),
-                                              );
-                                            } else {
-                                              ScaffoldMessenger.of(context).showSnackBar(
-                                                const SnackBar(
-                                                  content: Text('Failed to update commission.'),
-                                                  backgroundColor: Colors.redAccent,
-                                                ),
-                                              );
-                                            }
-                                          },
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: const Color(0xFF22C55E), // Bright green save button
-                                      foregroundColor: Colors.white,
-                                      elevation: 0,
-                                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                                      minimumSize: const Size(0, 36),
-                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                                    ),
-                                    child: isSaving
-                                        ? const SizedBox(
-                                            width: 14,
-                                            height: 14,
-                                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                                          )
-                                        : const Text('Save', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                                  ),
-                                ],
-                              ),
-                            ),
-
-                            // Action Text (e.g. 10% or Default (0%))
-                            DataCell(
-                              Text(
-                                emp.commissionPercentage > 0
-                                    ? '${emp.commissionPercentage.toStringAsFixed(0)}%'
-                                    : 'Default (0%)',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: emp.commissionPercentage > 0 ? const Color(0xFF16A34A) : const Color(0xFF94A3B8),
-                                ),
-                              ),
-                            ),
-
-                            // View Button
-                            DataCell(
-                              ElevatedButton(
-                                onPressed: () {
-                                  controller.fetchEmployeeDetail(emp.id);
-                                },
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF9333EA), // Purple view button
-                                  foregroundColor: Colors.white,
-                                  elevation: 0,
-                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                                  minimumSize: const Size(0, 32),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                                ),
-                                child: const Text('View', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                              ),
-                            ),
-                          ],
-                        );
-                      }).toList(),
                     ),
                   ),
-                );
-              },
-            ),
-        ],
-      ),
-    ),
-  ],
-);
-}
+                  const SizedBox(width: 6),
+                  const Text('%', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF64748B))),
+                  const Spacer(),
 
-  // ── DETAIL VIEW (SCREENSHOT 3) ───────────────────────────────────────────
+                  // Save Button (Bright Green)
+                  ElevatedButton(
+                    onPressed: isSaving
+                        ? null
+                        : () async {
+                            final val = double.tryParse(inputCtrl.text.trim()) ?? 0.0;
+                            if (val < 0 || val > 100) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Percentage must be between 0 and 100%'),
+                                  backgroundColor: Colors.redAccent,
+                                ),
+                              );
+                              return;
+                            }
+                            final ok = await controller.updateCommission(
+                              employeeId: emp.id,
+                              commissionPercentage: val,
+                            );
+                            if (!context.mounted) return;
+                            if (ok) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('Commission updated for ${emp.name}!'),
+                                  backgroundColor: const Color(0xFF16A34A),
+                                  duration: const Duration(seconds: 2),
+                                ),
+                              );
+                            } else {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Failed to update commission.'),
+                                  backgroundColor: Colors.redAccent,
+                                ),
+                              );
+                            }
+                          },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF22C55E), // Green save button
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                      minimumSize: const Size(0, 38),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    ),
+                    child: isSaving
+                        ? const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          )
+                        : const Text('Save', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                  ),
+                  const SizedBox(width: 8),
+
+                  // View Button (Purple)
+                  ElevatedButton(
+                    onPressed: () {
+                      controller.fetchEmployeeDetail(emp.id);
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF9333EA), // Purple view button
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                      minimumSize: const Size(0, 38),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    ),
+                    child: const Text('View', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  // ── DESKTOP DATA TABLE LAYOUT ───────────────────────────────────────────
+  Widget _buildDataTableLayout(BuildContext context, EmployeeCommissionController controller) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 750),
+        child: DataTable(
+          headingRowColor: WidgetStateProperty.all(const Color(0xFFF8FAFC)),
+          horizontalMargin: 12,
+          columnSpacing: 16,
+          headingTextStyle: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.bold,
+            color: Color(0xFF475569),
+          ),
+          columns: const [
+            DataColumn(label: Text('Name')),
+            DataColumn(label: Text('Role')),
+            DataColumn(label: Text('Total Collection (₹)')),
+            DataColumn(label: Text('Commission (₹)')),
+            DataColumn(label: Text('Commission %')),
+            DataColumn(label: Text('Action')),
+            DataColumn(label: Text('Details')),
+          ],
+          rows: controller.employees.map((emp) {
+            final inputCtrl = _getController(emp.id, emp.commissionPercentage);
+            final isSaving = controller.isSaving(emp.id);
+
+            return DataRow(
+              cells: [
+                DataCell(
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        emp.name.isNotEmpty ? emp.name : 'Employee',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF0F172A),
+                        ),
+                      ),
+                      Text(
+                        emp.email,
+                        style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                      ),
+                    ],
+                  ),
+                ),
+                DataCell(_buildRoleBadge(emp.role)),
+                DataCell(
+                  Text(
+                    _formatCurrency(emp.totalCollection),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF0F172A),
+                    ),
+                  ),
+                ),
+                DataCell(
+                  Text(
+                    _formatCurrency(emp.commission),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF16A34A),
+                    ),
+                  ),
+                ),
+                DataCell(
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox(
+                        width: 55,
+                        height: 36,
+                        child: TextField(
+                          controller: inputCtrl,
+                          keyboardType: TextInputType.number,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                          decoration: InputDecoration(
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                            filled: true,
+                            fillColor: const Color(0xFFF8FAFC),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8),
+                              borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      ElevatedButton(
+                        onPressed: isSaving
+                            ? null
+                            : () async {
+                                final val = double.tryParse(inputCtrl.text.trim()) ?? 0.0;
+                                final ok = await controller.updateCommission(
+                                  employeeId: emp.id,
+                                  commissionPercentage: val,
+                                );
+                                if (!context.mounted) return;
+                                if (ok) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text('Commission updated for ${emp.name}!'),
+                                      backgroundColor: const Color(0xFF16A34A),
+                                    ),
+                                  );
+                                }
+                              },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF22C55E),
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                        ),
+                        child: const Text('Save', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                      ),
+                    ],
+                  ),
+                ),
+                DataCell(
+                  Text(
+                    emp.commissionPercentage > 0
+                        ? '${emp.commissionPercentage.toStringAsFixed(0)}%'
+                        : 'Default (0%)',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: emp.commissionPercentage > 0 ? const Color(0xFF16A34A) : const Color(0xFF94A3B8),
+                    ),
+                  ),
+                ),
+                DataCell(
+                  ElevatedButton(
+                    onPressed: () {
+                      controller.fetchEmployeeDetail(emp.id);
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF9333EA),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                    ),
+                    child: const Text('View', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                  ),
+                ),
+              ],
+            );
+          }).toList(),
+        ),
+      ),
+    );
+  }
+
+  // ── DETAIL VIEW ───────────────────────────────────────────────────────────
   Widget _buildDetailView(
     BuildContext context,
     EmployeeCommissionController controller,
@@ -417,7 +762,7 @@ class _EmployeeCommissionScreenState extends State<EmployeeCommissionScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Top Header Card with Back button and Name/Email
+        // Top Header Card with Back button
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(16),
@@ -433,8 +778,8 @@ class _EmployeeCommissionScreenState extends State<EmployeeCommissionScreen> {
                 borderRadius: BorderRadius.circular(20),
                 child: Container(
                   padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF1F5F9),
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFF1F5F9),
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(Icons.arrow_back_ios_new, size: 16, color: Color(0xFF334155)),
@@ -459,7 +804,7 @@ class _EmployeeCommissionScreenState extends State<EmployeeCommissionScreen> {
         ),
         const SizedBox(height: 16),
 
-        // 3 Summary Cards always in ONE horizontal row
+        // 3 Summary Cards
         Row(
           children: [
             Expanded(child: _buildSummaryCard('Total Collection', _formatCurrency(detail.totalCollection), const Color(0xFF0F172A))),
@@ -491,24 +836,7 @@ class _EmployeeCommissionScreenState extends State<EmployeeCommissionScreen> {
 
               if (detail.monthlyCollections.isNotEmpty) ...[
                 ...detail.monthlyCollections.map((group) => _buildMonthlyAccordionItem(context, group)),
-              ] else if (detail.totalCollection > 0) ...[
-                // Shows breakdown for employee with positive collection (e.g. Vendor)
-                _buildMonthlyAccordionItem(
-                  context,
-                  MonthlyCollectionGroup(
-                    month: 'September 2026',
-                    collection: detail.totalCollection,
-                    commission: detail.totalCommission,
-                    entriesCount: 3,
-                    entries: [
-                      MonthlyCollectionEntry(date: '04 Sept 2026', referral: 'Cst2', amount: 15000, paymentType: 'Online'),
-                      MonthlyCollectionEntry(date: '04 Sept 2026', referral: 'Demo cst', amount: 18000, paymentType: 'Cash'),
-                      MonthlyCollectionEntry(date: '04 Sept 2026', referral: 'Demo cst', amount: 18000, paymentType: 'Cash'),
-                    ],
-                  ),
-                ),
               ] else ...[
-                // Clean empty state for employees with ₹0 collection
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
@@ -704,12 +1032,11 @@ class _EmployeeCommissionScreenState extends State<EmployeeCommissionScreen> {
     );
   }
 
-  // Role Badge Color Helper (Matching Screenshots 1 & 2)
   Widget _buildRoleBadge(String role) {
     final normalized = role.toLowerCase().replaceAll(' ', '_');
     Color bg = const Color(0xFFFAF5FF);
     Color text = const Color(0xFF8947C5);
-    String label = 'Company Agent';
+    String label = role.isNotEmpty ? role : 'Employee';
 
     if (normalized == 'salesperson') {
       bg = const Color(0xFFE0F2FE);
@@ -719,6 +1046,18 @@ class _EmployeeCommissionScreenState extends State<EmployeeCommissionScreen> {
       bg = const Color(0xFFDCFCE7);
       text = const Color(0xFF16A34A);
       label = 'Support Team';
+    } else if (normalized == 'company_agent' || normalized == 'agent') {
+      bg = const Color(0xFFFAF5FF);
+      text = const Color(0xFF8947C5);
+      label = 'Company Agent';
+    } else if (normalized == 'owner') {
+      bg = const Color(0xFFF3E8FF);
+      text = const Color(0xFF9333EA);
+      label = 'Owner';
+    } else if (normalized == 'manager') {
+      bg = const Color(0xFFFEF3C7);
+      text = const Color(0xFFD97706);
+      label = 'Manager';
     }
 
     return Container(

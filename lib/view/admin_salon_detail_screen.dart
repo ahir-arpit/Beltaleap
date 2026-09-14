@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../model/admin_salon_model.dart';
 import '../services/admin_salon_service.dart';
+import '../utils/api_constants.dart';
 
 class AdminSalonDetailScreen extends StatefulWidget {
   final String salonId;
@@ -100,6 +101,9 @@ class _AdminSalonDetailScreenState extends State<AdminSalonDetailScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  // 0. TOP BANNER IMAGE (if available & valid)
+                  _buildBannerImage(salon.businessImage),
+
                   // 1. SALON HEADER CARD
                   _buildCard(
                     child: Row(
@@ -130,7 +134,10 @@ class _AdminSalonDetailScreenState extends State<AdminSalonDetailScreen> {
                               ],
                               const SizedBox(height: 8),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
                                 decoration: BoxDecoration(
                                   color: salon.isActive
                                       ? const Color(0xFFDCFCE7)
@@ -162,11 +169,23 @@ class _AdminSalonDetailScreenState extends State<AdminSalonDetailScreen> {
                     _buildCard(
                       child: Column(
                         children: [
-                          _buildDetailRow(Icons.person_outline, 'Owner Name', salon.owner!.name),
+                          _buildDetailRow(
+                            Icons.person_outline,
+                            'Owner Name',
+                            salon.owner!.name,
+                          ),
                           const Divider(height: 16),
-                          _buildDetailRow(Icons.email_outlined, 'Email', salon.owner!.email),
+                          _buildDetailRow(
+                            Icons.email_outlined,
+                            'Email',
+                            salon.owner!.email,
+                          ),
                           const Divider(height: 16),
-                          _buildDetailRow(Icons.phone_outlined, 'Phone', salon.owner!.phone),
+                          _buildDetailRow(
+                            Icons.phone_outlined,
+                            'Phone',
+                            salon.owner!.phone,
+                          ),
                         ],
                       ),
                     ),
@@ -179,11 +198,19 @@ class _AdminSalonDetailScreenState extends State<AdminSalonDetailScreen> {
                     child: Column(
                       children: [
                         if (salon.phone != null && salon.phone!.isNotEmpty) ...[
-                          _buildDetailRow(Icons.phone, 'Business Phone', salon.phone!),
+                          _buildDetailRow(
+                            Icons.phone,
+                            'Business Phone',
+                            salon.phone!,
+                          ),
                           const Divider(height: 16),
                         ],
                         if (salon.email != null && salon.email!.isNotEmpty) ...[
-                          _buildDetailRow(Icons.email, 'Business Email', salon.email!),
+                          _buildDetailRow(
+                            Icons.email,
+                            'Business Email',
+                            salon.email!,
+                          ),
                           const Divider(height: 16),
                         ],
                         _buildDetailRow(
@@ -196,7 +223,13 @@ class _AdminSalonDetailScreenState extends State<AdminSalonDetailScreen> {
                   ),
                   const SizedBox(height: 14),
 
-                  // 4. STATISTICS CARDS
+                  // 4. BUSINESS HOURS CARD
+                  _buildBusinessHoursCard(salon.businessHours),
+
+                  // 5. SOCIAL MEDIA CARD (only if links exist)
+                  _buildSocialMediaCard(salon.socialLinks),
+
+                  // 6. STATISTICS CARDS
                   if (salon.stats != null) ...[
                     _buildSectionHeader('Statistics'),
                     Row(
@@ -500,6 +533,199 @@ class _AdminSalonDetailScreenState extends State<AdminSalonDetailScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  // Banner Image Component (0px height on error/missing frame so no purple gap)
+  Widget _buildBannerImage(String? imagePath) {
+    if (imagePath == null || imagePath.trim().isEmpty) {
+      return const SizedBox.shrink();
+    }
+    final url = ApiConstants.imageUrl(imagePath);
+    if (url.isEmpty) return const SizedBox.shrink();
+
+    return Image.network(
+      url,
+      width: double.infinity,
+      height: 160,
+      fit: BoxFit.cover,
+      frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+        if (wasSynchronouslyLoaded || frame != null) {
+          return Container(
+            width: double.infinity,
+            height: 160,
+            margin: const EdgeInsets.only(bottom: 14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.04),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: child,
+            ),
+          );
+        }
+        return const SizedBox.shrink();
+      },
+      errorBuilder: (context, error, stackTrace) {
+        return const SizedBox.shrink();
+      },
+    );
+  }
+
+  // Business Hours Card Component
+  Widget _buildBusinessHoursCard(Map<String, dynamic>? businessHours) {
+    if (businessHours == null || businessHours.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    final days = [
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday',
+    ];
+
+    bool hasAnyHours = false;
+    for (final day in days) {
+      final hours = businessHours[day.toLowerCase()] ?? businessHours[day];
+      if (hours != null) {
+        hasAnyHours = true;
+        break;
+      }
+    }
+    if (!hasAnyHours) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionHeader('Business Hours'),
+        _buildCard(
+          child: Column(
+            children: days.map((day) {
+              final hours =
+                  businessHours[day.toLowerCase()] ?? businessHours[day];
+              String hoursText = 'Closed';
+              if (hours != null) {
+                if (hours is Map) {
+                  final open = hours['open'] ?? hours['from'] ?? '09:00';
+                  final close = hours['close'] ?? hours['to'] ?? '18:00';
+                  final isOpen = hours['isOpen'] ?? hours['open'] ?? true;
+                  if (isOpen == false || isOpen == 'false') {
+                    hoursText = 'Closed';
+                  } else {
+                    hoursText = '$open - $close';
+                  }
+                } else if (hours is String && hours.isNotEmpty) {
+                  hoursText = hours;
+                }
+              }
+
+              final isClosed = hoursText.toLowerCase() == 'closed';
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      day,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF0F172A),
+                      ),
+                    ),
+                    Text(
+                      hoursText,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: isClosed
+                            ? Colors.redAccent
+                            : const Color(0xFF16A34A),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }).toList(),
+          ),
+        ),
+        const SizedBox(height: 14),
+      ],
+    );
+  }
+
+  // Social Media Check Helper
+  bool _hasSocialLinks(Map<String, dynamic>? socialLinks) {
+    if (socialLinks == null || socialLinks.isEmpty) return false;
+    for (final value in socialLinks.values) {
+      if (value != null &&
+          value.toString().trim().isNotEmpty &&
+          value.toString().trim() != 'N/A') {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // Social Media Card (Only shown IF social links exist and are non-empty)
+  Widget _buildSocialMediaCard(Map<String, dynamic>? socialLinks) {
+    if (!_hasSocialLinks(socialLinks)) return const SizedBox.shrink();
+
+    final validEntries = socialLinks!.entries.where((e) {
+      final val = e.value?.toString().trim();
+      return val != null && val.isNotEmpty && val != 'N/A';
+    }).toList();
+
+    if (validEntries.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionHeader('Social Media'),
+        _buildCard(
+          child: Column(
+            children: validEntries.asMap().entries.map((entry) {
+              final idx = entry.key;
+              final e = entry.value;
+              final keyName = e.key;
+              final val = e.value.toString();
+              final platform = keyName.toUpperCase();
+
+              IconData iconData = Icons.link;
+              if (platform.contains('INSTAGRAM')) {
+                iconData = Icons.camera_alt_outlined;
+              } else if (platform.contains('FACEBOOK')) {
+                iconData = Icons.facebook_outlined;
+              } else if (platform.contains('TWITTER') || platform.contains('X')) {
+                iconData = Icons.alternate_email;
+              } else if (platform.contains('YOUTUBE')) {
+                iconData = Icons.play_circle_outline;
+              } else if (platform.contains('WEBSITE')) {
+                iconData = Icons.language_outlined;
+              }
+
+              return Column(
+                children: [
+                  if (idx > 0) const Divider(height: 16),
+                  _buildDetailRow(iconData, keyName, val),
+                ],
+              );
+            }).toList(),
+          ),
+        ),
+        const SizedBox(height: 14),
+      ],
     );
   }
 }

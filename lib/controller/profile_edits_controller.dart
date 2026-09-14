@@ -3,8 +3,6 @@ import 'package:salon_app/model/user_edits.dart';
 import 'package:salon_app/services/api_services.dart';
 
 class UserProfileController extends ChangeNotifier {
-  final ApiService _apiService = ApiService();
-
   UserProfileModel? _profile;
   bool _isLoading = false;
   String? _errorMessage;
@@ -27,7 +25,7 @@ class UserProfileController extends ChangeNotifier {
       notifyListeners();
 
       // 1. Update profile — PUT /api/profile
-      final profileSuccess = await _apiService.saveupdateProfile(updatedProfile);
+      final profileSuccess = await ApiService.saveupdateProfile(updatedProfile);
       if (!profileSuccess) {
         _isLoading = false;
         _errorMessage = 'Failed to update profile';
@@ -36,11 +34,11 @@ class UserProfileController extends ChangeNotifier {
       }
 
       // 2. Fetch current business data — GET /api/auth/my-business
-      final businessData = await _apiService.getBusinessDetails();
+      final businessData = await ApiService.getBusinessDetails();
 
       // 3. Update business details — PUT /api/auth/business
       // token is handled internally by _headers() inside ApiService
-      await _apiService.updateBusinessDetails(businessData, '');
+      await ApiService.updateBusinessDetails(businessData);
 
       // 4. Update local state
       _profile = updatedProfile;

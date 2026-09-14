@@ -4,6 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+import 'package:salon_app/controller/auth_controller.dart';
+import 'package:salon_app/utils/permission_guard.dart';
+import 'package:salon_app/widgets/permission_dialogs.dart';
 
 // ---------------------------------------------------------------------------
 // MODELS
@@ -14,42 +18,100 @@ class DayHours {
   String open; // "HH:MM"
   String close; // "HH:MM"
 
-  DayHours({this.isOpen = true, this.open = '09:00', this.close = '18:00'});
+  DayHours({this.isOpen = true, this.open = '', this.close = ''});
 
-  factory DayHours.fromJson(Map<String, dynamic> json) => DayHours(
-        isOpen: json['isOpen'] ?? true,
-        open: json['open'] ?? '09:00',
-        close: json['close'] ?? '18:00',
+  factory DayHours.fromJson(dynamic json) {
+    if (json == null) return DayHours(isOpen: true, open: '', close: '');
+    if (json is String) {
+      final str = json.trim().toLowerCase();
+      if (str == 'closed' || str == 'true') {
+        return DayHours(isOpen: false, open: '', close: '');
+      }
+      final parts = str.split('-');
+      if (parts.length == 2) {
+        return DayHours(
+          isOpen: true,
+          open: parts[0].trim(),
+          close: parts[1].trim(),
+        );
+      }
+      return DayHours(isOpen: true, open: '', close: '');
+    } else if (json is Map) {
+      final map = Map<String, dynamic>.from(json);
+      final closedRaw = map['closed'] ?? map['isClosed'];
+      final bool isClosed =
+          (closedRaw == true) ||
+          (closedRaw?.toString().toLowerCase() == 'true') ||
+          (closedRaw?.toString().toLowerCase() == 'closed');
+      final openVal = (map['open'] ?? map['openTime'])?.toString().trim() ?? '';
+      final closeVal =
+          (map['close'] ?? map['closeTime'])?.toString().trim() ?? '';
+      return DayHours(
+        isOpen: !isClosed,
+        open: isClosed ? '' : (openVal.isNotEmpty ? openVal : '09:00'),
+        close: isClosed ? '' : (closeVal.isNotEmpty ? closeVal : '18:00'),
       );
+    }
+    return DayHours(isOpen: true, open: '09:00', close: '18:00');
+  }
 
-  Map<String, dynamic> toJson() => {'isOpen': isOpen, 'open': open, 'close': close};
+  dynamic toApi() {
+    if (!isOpen) return 'closed';
+    final o = open.trim();
+    final c = close.trim();
+    return {'closed': false, 'open': o, 'close': c};
+  }
+
+  Map<String, dynamic> toJson() => {
+    'isOpen': isOpen,
+    'open': open,
+    'close': close,
+  };
 }
 
 class WorkingHours {
   Map<String, DayHours> days;
 
   WorkingHours({Map<String, DayHours>? days})
-      : days = days ??
-            {
-              'monday': DayHours(),
-              'tuesday': DayHours(),
-              'wednesday': DayHours(),
-              'thursday': DayHours(),
-              'friday': DayHours(),
-              'saturday': DayHours(),
-              'sunday': DayHours(isOpen: false),
-            };
+    : days =
+          days ??
+          {
+            'monday': DayHours(isOpen: true, open: '09:00', close: '18:00'),
+            'tuesday': DayHours(isOpen: true, open: '09:00', close: '18:00'),
+            'wednesday': DayHours(isOpen: true, open: '09:00', close: '18:00'),
+            'thursday': DayHours(isOpen: true, open: '09:00', close: '18:00'),
+            'friday': DayHours(isOpen: true, open: '09:00', close: '18:00'),
+            'saturday': DayHours(isOpen: true, open: '09:00', close: '18:00'),
+            'sunday': DayHours(isOpen: true, open: '09:00', close: '18:00'),
+          };
 
   factory WorkingHours.fromJson(Map<String, dynamic>? json) {
     if (json == null) return WorkingHours();
     final map = <String, DayHours>{};
-    for (final day in ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']) {
-      map[day] = json[day] != null ? DayHours.fromJson(json[day]) : DayHours();
+    final daysList = [
+      'monday',
+      'tuesday',
+      'wednesday',
+      'thursday',
+      'friday',
+      'saturday',
+      'sunday',
+    ];
+    for (final day in daysList) {
+      final val =
+          json[day] ??
+          json[day[0].toUpperCase() + day.substring(1)] ??
+          json[day.substring(0, 3)] ??
+          json[day[0].toUpperCase() + day.substring(1, 3)];
+      map[day] = val != null
+          ? DayHours.fromJson(val)
+          : DayHours(isOpen: true, open: '09:00', close: '18:00');
     }
     return WorkingHours(days: map);
   }
 
-  Map<String, dynamic> toJson() => days.map((k, v) => MapEntry(k, v.toJson()));
+  Map<String, dynamic> toApi() => days.map((k, v) => MapEntry(k, v.toApi()));
+  Map<String, dynamic> toJson() => toApi();
 }
 
 // ---------------------------------------------------------------------------
@@ -59,7 +121,8 @@ class WorkingHours {
 class EditProfileScreen extends StatefulWidget {
   final String apiBaseUrl; // e.g. "https://beautyleap.onrender.com"
   final String authToken;
-  final Map<String, dynamic>? existingProfile; // pass current GET /api/profile response
+  final Map<String, dynamic>?
+  existingProfile; // pass current GET /api/profile response
 
   const EditProfileScreen({
     super.key,
@@ -127,28 +190,164 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final p = widget.existingProfile;
     if (p == null) return;
 
-    _nameCtrl.text = p['name']?.toString() ?? p['owner']?['name']?.toString() ?? '';
-    _phoneCtrl.text = p['phone']?.toString() ?? p['owner']?['phone']?.toString() ?? '';
-    _emailCtrl.text = p['email']?.toString() ?? p['owner']?['email']?.toString() ?? p['user']?['email']?.toString() ?? '';
-    _businessNameCtrl.text = p['businessName']?.toString() ?? p['business']?['businessName']?.toString() ?? '';
-    _businessPhoneCtrl.text = p['businessContact']?['phone'] ?? '';
-    _businessEmailCtrl.text = p['businessContact']?['email'] ?? '';
-    _websiteCtrl.text = p['website'] ?? '';
-    _businessDescCtrl.text = p['businessDescription'] ?? '';
-    _streetCtrl.text = p['businessAddress']?['street'] ?? p['address']?['street'] ?? '';
-    _cityCtrl.text = p['businessAddress']?['city'] ?? p['address']?['city'] ?? '';
-    _stateCtrl.text = p['businessAddress']?['state'] ?? p['address']?['state'] ?? '';
-    _zipCtrl.text = p['businessAddress']?['zipCode'] ?? p['address']?['zipCode'] ?? '';
+    final phoneVal =
+        p['phone']?.toString() ??
+        p['owner']?['phone']?.toString() ??
+        p['user']?['phone']?.toString() ??
+        '';
+    final emailVal =
+        p['email']?.toString() ??
+        p['owner']?['email']?.toString() ??
+        p['user']?['email']?.toString() ??
+        '';
 
-    if (p['dateOfBirth'] != null) _dateOfBirth = DateTime.tryParse(p['dateOfBirth']);
-    if (p['foundedDate'] != null) _foundedDate = DateTime.tryParse(p['foundedDate']);
+    _nameCtrl.text =
+        p['name']?.toString() ?? p['owner']?['name']?.toString() ?? '';
+    _phoneCtrl.text = phoneVal;
+    _emailCtrl.text = emailVal;
+    _businessNameCtrl.text =
+        p['businessName']?.toString() ??
+        p['business']?['businessName']?.toString() ??
+        '';
+    _businessPhoneCtrl.text =
+        p['businessContact']?['phone']?.toString() ??
+        p['businessPhone']?.toString() ??
+        phoneVal;
+    _businessEmailCtrl.text =
+        p['businessContact']?['email']?.toString() ??
+        p['businessEmail']?.toString() ??
+        emailVal;
+    _websiteCtrl.text =
+        (p['businessContact'] is Map ? p['businessContact']['website'] : null)
+            ?.toString() ??
+        (p['business'] is Map ? p['business']['website'] : null)?.toString() ??
+        p['website']?.toString() ??
+        '';
 
-    _existingProfileImageUrl = p['profileImage']?.toString() ?? p['avatar']?.toString() ?? p['image']?.toString() ?? p['owner']?['profileImage']?.toString();
-    _existingBannerImageUrl = p['bannerImage']?.toString() ?? p['banner']?.toString();
-    _existingBusinessImageUrl = p['businessImage']?.toString() ?? p['businessPicture']?.toString() ?? p['logo']?.toString() ?? p['businessLogo']?.toString();
+    _businessDescCtrl.text =
+        (p['business'] is Map
+                ? (p['business']['description'] ??
+                      p['business']['businessDescription'])
+                : null)
+            ?.toString() ??
+        p['businessDescription']?.toString() ??
+        p['description']?.toString() ??
+        '';
+    final streetVal =
+        (p['businessAddress'] is Map ? p['businessAddress']['street'] : null)
+            ?.toString() ??
+        (p['address'] is Map ? p['address']['street'] : null)?.toString() ??
+        (p['business'] is Map && p['business']['address'] is Map
+                ? p['business']['address']['street']
+                : null)
+            ?.toString() ??
+        (p['owner'] is Map && p['owner']['address'] is Map
+                ? p['owner']['address']['street']
+                : null)
+            ?.toString() ??
+        p['street']?.toString() ??
+        p['streetAddress']?.toString() ??
+        p['area']?.toString() ??
+        (p['address'] is String ? p['address'] : null)?.toString() ??
+        '';
 
-    if (p['businessHours'] != null) {
-      _workingHours = WorkingHours.fromJson(Map<String, dynamic>.from(p['businessHours']));
+    final cityVal =
+        (p['businessAddress'] is Map ? p['businessAddress']['city'] : null)
+            ?.toString() ??
+        (p['address'] is Map ? p['address']['city'] : null)?.toString() ??
+        (p['business'] is Map && p['business']['address'] is Map
+                ? p['business']['address']['city']
+                : null)
+            ?.toString() ??
+        (p['owner'] is Map && p['owner']['address'] is Map
+                ? p['owner']['address']['city']
+                : null)
+            ?.toString() ??
+        p['city']?.toString() ??
+        p['location']?.toString() ??
+        p['currentArea']?.toString() ??
+        p['area']?.toString() ??
+        (p['business'] is Map ? p['business']['city']?.toString() : null) ??
+        (p['owner'] is Map ? p['owner']['city']?.toString() : null) ??
+        (p['address'] is String ? p['address'] : null)?.toString() ??
+        '';
+
+    final stateVal =
+        (p['businessAddress'] is Map ? p['businessAddress']['state'] : null)
+            ?.toString() ??
+        (p['address'] is Map ? p['address']['state'] : null)?.toString() ??
+        (p['business'] is Map && p['business']['address'] is Map
+                ? p['business']['address']['state']
+                : null)
+            ?.toString() ??
+        (p['owner'] is Map && p['owner']['address'] is Map
+                ? p['owner']['address']['state']
+                : null)
+            ?.toString() ??
+        p['state']?.toString() ??
+        (p['business'] is Map ? p['business']['state']?.toString() : null) ??
+        (p['owner'] is Map ? p['owner']['state']?.toString() : null) ??
+        '';
+
+    final zipVal =
+        (p['businessAddress'] is Map
+                ? (p['businessAddress']['zipCode'] ??
+                      p['businessAddress']['zip'] ??
+                      p['businessAddress']['pincode'])
+                : null)
+            ?.toString() ??
+        (p['address'] is Map
+                ? (p['address']['zipCode'] ??
+                      p['address']['zip'] ??
+                      p['address']['pincode'])
+                : null)
+            ?.toString() ??
+        (p['business'] is Map && p['business']['address'] is Map
+                ? (p['business']['address']['zipCode'] ??
+                      p['business']['address']['zip'])
+                : null)
+            ?.toString() ??
+        p['zipCode']?.toString() ??
+        p['zip']?.toString() ??
+        p['pincode']?.toString() ??
+        '';
+
+    _streetCtrl.text = streetVal;
+    _cityCtrl.text = cityVal;
+    _stateCtrl.text = stateVal;
+    _zipCtrl.text = zipVal;
+
+    if (p['dateOfBirth'] != null)
+      _dateOfBirth = DateTime.tryParse(p['dateOfBirth']);
+    if (p['foundedDate'] != null)
+      _foundedDate = DateTime.tryParse(p['foundedDate']);
+
+    _existingProfileImageUrl =
+        p['profileImage']?.toString() ??
+        p['avatar']?.toString() ??
+        p['image']?.toString() ??
+        p['owner']?['profileImage']?.toString();
+    _existingBannerImageUrl =
+        p['bannerImage']?.toString() ?? p['banner']?.toString();
+    _existingBusinessImageUrl =
+        p['businessImage']?.toString() ??
+        p['businessPicture']?.toString() ??
+        p['logo']?.toString() ??
+        p['businessLogo']?.toString();
+
+    final hoursRaw =
+        p['businessHours'] ??
+        (p['business'] is Map ? p['business']['businessHours'] : null) ??
+        (p['data'] is Map
+            ? (p['data']['businessHours'] ??
+                  (p['data']['business'] is Map
+                      ? p['data']['business']['businessHours']
+                      : null))
+            : null);
+    if (hoursRaw != null && hoursRaw is Map) {
+      _workingHours = WorkingHours.fromJson(
+        Map<String, dynamic>.from(hoursRaw),
+      );
     }
   }
 
@@ -174,8 +373,22 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   // ---------------------------------------------------------------------
 
   Future<void> _pickImage(String target) async {
-    final picked = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 85);
-    if (picked == null) return;
+    final user = context.read<AuthController>().user;
+    if (user != null && target == 'profile') {
+      final allowed = checkPermission(
+        context: context,
+        user: user,
+        permission: AppPermissions.canEditProfilePhoto,
+        deniedMessage: 'You do not have permission to edit profile photo',
+        disabledMessage: 'Profile photo editing has been disabled',
+      );
+      if (!allowed) return;
+    }
+    final picked = await _picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 85,
+    );
+    if (picked == null || !mounted) return;
     setState(() {
       switch (target) {
         case 'profile':
@@ -200,11 +413,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final now = DateTime.now();
     final picked = await showDatePicker(
       context: context,
-      initialDate: (isFounded ? _foundedDate : _dateOfBirth) ?? DateTime(now.year - 20),
+      initialDate:
+          (isFounded ? _foundedDate : _dateOfBirth) ?? DateTime(now.year - 20),
       firstDate: DateTime(1900),
       lastDate: now,
     );
-    if (picked == null) return;
+    if (picked == null || !mounted) return;
     setState(() {
       if (isFounded) {
         _foundedDate = picked;
@@ -217,10 +431,20 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   Future<void> _pickTime(String day, {required bool isOpenTime}) async {
     final dh = _workingHours.days[day]!;
     final current = isOpenTime ? dh.open : dh.close;
-    final parts = current.split(':');
-    final initial = TimeOfDay(hour: int.parse(parts[0]), minute: int.parse(parts[1]));
+    int hour = isOpenTime ? 9 : 18;
+    int minute = 0;
+
+    if (current.contains(':')) {
+      final parts = current.split(':');
+      if (parts.length == 2) {
+        hour = int.tryParse(parts[0].trim()) ?? (isOpenTime ? 9 : 18);
+        minute = int.tryParse(parts[1].trim()) ?? 0;
+      }
+    }
+
+    final initial = TimeOfDay(hour: hour, minute: minute);
     final picked = await showTimePicker(context: context, initialTime: initial);
-    if (picked == null) return;
+    if (picked == null || !mounted) return;
     final formatted =
         '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
     setState(() {
@@ -262,6 +486,46 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+
+    final user = context.read<AuthController>().user;
+    if (user != null) {
+      final allowedProfile = checkPermission(
+        context: context,
+        user: user,
+        permission: AppPermissions.canEditProfile,
+        deniedMessage: 'You do not have permission to edit profile',
+        disabledMessage: 'Profile editing has been disabled',
+      );
+      if (!allowedProfile) return;
+
+      final initialPhone =
+          widget.existingProfile?['phone']?.toString() ??
+          widget.existingProfile?['owner']?['phone']?.toString() ??
+          widget.existingProfile?['user']?['phone']?.toString() ??
+          '';
+      if (_phoneCtrl.text.trim() != initialPhone.trim()) {
+        final allowedContact = checkPermission(
+          context: context,
+          user: user,
+          permission: AppPermissions.canEditContactNumber,
+          deniedMessage: 'You do not have permission to edit contact number',
+          disabledMessage: 'Editing contact number has been disabled',
+        );
+        if (!allowedContact) return;
+      }
+
+      if (_profileImageFile != null) {
+        final allowedPhoto = checkPermission(
+          context: context,
+          user: user,
+          permission: AppPermissions.canEditProfilePhoto,
+          deniedMessage: 'You do not have permission to edit profile photo',
+          disabledMessage: 'Editing profile photo has been disabled',
+        );
+        if (!allowedPhoto) return;
+      }
+    }
+
     setState(() => _saving = true);
 
     try {
@@ -275,29 +539,45 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         if (_foundedDate != null)
           'foundedDate': DateFormat('yyyy-MM-dd').format(_foundedDate!),
         'businessName': _businessNameCtrl.text,
-        'businessPhone': _businessPhoneCtrl.text,
-        'businessEmail': _businessEmailCtrl.text,
+        'website': _websiteCtrl.text.trim(),
+        'description': _businessDescCtrl.text.trim(),
+        'businessDescription': _businessDescCtrl.text.trim(),
         'businessContact': {
-          'phone': _businessPhoneCtrl.text,
-          'email': _businessEmailCtrl.text,
+          'phone': _businessPhoneCtrl.text.trim(),
+          'email': _businessEmailCtrl.text.trim(),
+          'website': _websiteCtrl.text.trim(),
         },
-        'website': _websiteCtrl.text,
-        'businessDescription': _businessDescCtrl.text,
-        'street': _streetCtrl.text,
-        'city': _cityCtrl.text,
-        'state': _stateCtrl.text,
-        'zipCode': _zipCtrl.text,
+        'business': {
+          'businessName': _businessNameCtrl.text.trim(),
+          'name': _businessNameCtrl.text.trim(),
+          'phone': _businessPhoneCtrl.text.trim(),
+          'email': _businessEmailCtrl.text.trim(),
+          'website': _websiteCtrl.text.trim(),
+          'description': _businessDescCtrl.text.trim(),
+          'businessDescription': _businessDescCtrl.text.trim(),
+        },
+        'street': _streetCtrl.text.trim(),
+        'city': _cityCtrl.text.trim(),
+        'state': _stateCtrl.text.trim(),
+        'zipCode': _zipCtrl.text.trim(),
+        'location': _cityCtrl.text.trim().isNotEmpty
+            ? _cityCtrl.text.trim()
+            : _streetCtrl.text.trim(),
+        'area': _streetCtrl.text.trim().isNotEmpty
+            ? _streetCtrl.text.trim()
+            : _cityCtrl.text.trim(),
+        'currentArea': _cityCtrl.text.trim(),
         'address': {
-          'street': _streetCtrl.text,
-          'city': _cityCtrl.text,
-          'state': _stateCtrl.text,
-          'zipCode': _zipCtrl.text,
+          'street': _streetCtrl.text.trim(),
+          'city': _cityCtrl.text.trim(),
+          'state': _stateCtrl.text.trim(),
+          'zipCode': _zipCtrl.text.trim(),
         },
         'businessAddress': {
-          'street': _streetCtrl.text,
-          'city': _cityCtrl.text,
-          'state': _stateCtrl.text,
-          'zipCode': _zipCtrl.text,
+          'street': _streetCtrl.text.trim(),
+          'city': _cityCtrl.text.trim(),
+          'state': _stateCtrl.text.trim(),
+          'zipCode': _zipCtrl.text.trim(),
         },
         'businessHours': _workingHours.toJson(),
       };
@@ -312,7 +592,58 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       );
 
       // ignore: avoid_print
-      print('[PUT /api/profile] STATUS: ${response.statusCode} BODY: ${response.body}');
+      print(
+        '[PUT /api/profile] STATUS: ${response.statusCode} BODY: ${response.body}',
+      );
+
+      // Also update business details & hours directly via PUT /api/auth/business
+      try {
+        final Map<String, dynamic> formattedHours = {};
+        _workingHours.days.forEach((key, dayHours) {
+          if (!dayHours.isOpen) {
+            formattedHours[key] = {'open': '', 'close': '', 'closed': true};
+          } else {
+            final o = dayHours.open.trim().isNotEmpty
+                ? dayHours.open.trim()
+                : '09:00';
+            final c = dayHours.close.trim().isNotEmpty
+                ? dayHours.close.trim()
+                : '18:00';
+            formattedHours[key] = {'open': o, 'close': c, 'closed': false};
+          }
+        });
+
+        final businessPayload = {
+          'businessName': _businessNameCtrl.text.trim(),
+          'businessContact': {
+            'phone': _businessPhoneCtrl.text.trim(),
+            'email': _businessEmailCtrl.text.trim(),
+            'website': _websiteCtrl.text.trim(),
+          },
+          'address': {
+            'street': _streetCtrl.text.trim(),
+            'city': _cityCtrl.text.trim(),
+            'state': _stateCtrl.text.trim(),
+            'zipCode': _zipCtrl.text.trim(),
+            'country': 'India',
+          },
+          'description': _businessDescCtrl.text.trim(),
+          'businessHours': formattedHours,
+        };
+
+        final bRes = await http.put(
+          Uri.parse('${widget.apiBaseUrl}/api/auth/business'),
+          headers: {
+            'Authorization': 'Bearer ${widget.authToken}',
+            'Content-Type': 'application/json',
+          },
+          body: jsonEncode(businessPayload),
+        );
+        // ignore: avoid_print
+        print(
+          '[PUT /api/auth/business] STATUS: ${bRes.statusCode} BODY: ${bRes.body}',
+        );
+      } catch (_) {}
 
       // 2) images — each via its own upload endpoint
       if (_profileImageFile != null) {
@@ -396,11 +727,20 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         backgroundColor: const Color(0xFFA467DC),
         elevation: 0,
         iconTheme: const IconThemeData(color: Colors.white),
-        title: const Text('Edit Profile', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+        title: const Text(
+          'Edit Profile',
+          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            child: const Text(
+              'Cancel',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ),
         ],
       ),
@@ -427,11 +767,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 file: _bannerImageFile,
                 existingUrl: _removeBanner ? null : _existingBannerImageUrl,
                 onPick: () => _pickImage('banner'),
-                onRemove: (_existingBannerImageUrl != null || _bannerImageFile != null)
+                onRemove:
+                    (_existingBannerImageUrl != null ||
+                        _bannerImageFile != null)
                     ? () => setState(() {
-                          _bannerImageFile = null;
-                          _removeBanner = true;
-                        })
+                        _bannerImageFile = null;
+                        _removeBanner = true;
+                      })
                     : null,
               ),
               const SizedBox(height: 16),
@@ -450,20 +792,53 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             _cardContainer([
               _sectionTitle('Personal Information'),
               _textField(_nameCtrl, 'Full Name', validator: _requiredValidator),
-              _textField(_phoneCtrl, 'Phone Number', keyboardType: TextInputType.phone),
-              _textField(_emailCtrl, 'Email Address', enabled: false, helper: 'Email cannot be changed'),
-              _dateField('Date of Birth', _dateOfBirth, () => _pickDate(isFounded: false)),
-              _dateField('Founded Date', _foundedDate, () => _pickDate(isFounded: true)),
+              _textField(
+                _phoneCtrl,
+                'Phone Number',
+                keyboardType: TextInputType.phone,
+              ),
+              _textField(
+                _emailCtrl,
+                'Email Address',
+                enabled: false,
+                helper: 'Email cannot be changed',
+              ),
+              _dateField(
+                'Date of Birth',
+                _dateOfBirth,
+                () => _pickDate(isFounded: false),
+              ),
+              _dateField(
+                'Founded Date',
+                _foundedDate,
+                () => _pickDate(isFounded: true),
+              ),
             ]),
             const SizedBox(height: 16),
 
             _cardContainer([
               _sectionTitle('Business Information'),
               _textField(_businessNameCtrl, 'Business Name'),
-              _textField(_businessPhoneCtrl, 'Business Phone', keyboardType: TextInputType.phone),
-              _textField(_businessEmailCtrl, 'Business Email', keyboardType: TextInputType.emailAddress),
-              _textField(_websiteCtrl, 'Website', keyboardType: TextInputType.url),
-              _textField(_businessDescCtrl, 'Business Description', maxLines: 4),
+              _textField(
+                _businessPhoneCtrl,
+                'Business Phone',
+                keyboardType: TextInputType.phone,
+              ),
+              _textField(
+                _businessEmailCtrl,
+                'Business Email',
+                keyboardType: TextInputType.emailAddress,
+              ),
+              _textField(
+                _websiteCtrl,
+                'Website',
+                keyboardType: TextInputType.url,
+              ),
+              _textField(
+                _businessDescCtrl,
+                'Business Description',
+                maxLines: 4,
+              ),
             ]),
             const SizedBox(height: 16),
 
@@ -472,7 +847,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               _textField(_streetCtrl, 'Street Address'),
               _textField(_cityCtrl, 'City'),
               _textField(_stateCtrl, 'State'),
-              _textField(_zipCtrl, 'ZIP Code', keyboardType: TextInputType.number),
+              _textField(
+                _zipCtrl,
+                'ZIP Code',
+                keyboardType: TextInputType.number,
+              ),
             ]),
             const SizedBox(height: 16),
 
@@ -491,9 +870,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       foregroundColor: Colors.white,
                       side: const BorderSide(color: Colors.white),
                       padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
-                    child: const Text('Cancel', style: TextStyle(fontWeight: FontWeight.bold)),
+                    child: const Text(
+                      'Cancel',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -504,15 +888,23 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       backgroundColor: Colors.white,
                       foregroundColor: const Color(0xFF752FED),
                       padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                     child: _saving
                         ? const SizedBox(
                             height: 18,
                             width: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF752FED)),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Color(0xFF752FED),
+                            ),
                           )
-                        : const Text('Save Changes', style: TextStyle(fontWeight: FontWeight.bold)),
+                        : const Text(
+                            'Save Changes',
+                            style: TextStyle(fontWeight: FontWeight.bold),
+                          ),
                   ),
                 ),
               ],
@@ -547,9 +939,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   // ---- helper widgets ----
 
   Widget _sectionTitle(String text) => Padding(
-        padding: const EdgeInsets.only(bottom: 8, top: 4),
-        child: Text(text, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-      );
+    padding: const EdgeInsets.only(bottom: 8, top: 4),
+    child: Text(
+      text,
+      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+    ),
+  );
 
   Widget _imagePickerTile({
     required String label,
@@ -563,19 +958,28 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     if (file != null) {
       preview = FileImage(file);
     } else if (existingUrl != null && existingUrl.isNotEmpty) {
-      final fullUrl = existingUrl.startsWith('http') ? existingUrl : '${widget.apiBaseUrl}$existingUrl';
+      final fullUrl = existingUrl.startsWith('http')
+          ? existingUrl
+          : '${widget.apiBaseUrl}$existingUrl';
       preview = NetworkImage(fullUrl);
     }
 
     return Row(
       children: [
-        CircleAvatar(radius: 32, backgroundImage: preview, child: preview == null ? const Icon(Icons.image) : null),
+        CircleAvatar(
+          radius: 32,
+          backgroundImage: preview,
+          child: preview == null ? const Icon(Icons.image) : null,
+        ),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(subtitle, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+              Text(
+                subtitle,
+                style: const TextStyle(fontSize: 12, color: Colors.grey),
+              ),
               Row(
                 children: [
                   TextButton(onPressed: onPick, child: Text(label)),
@@ -614,7 +1018,41 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         decoration: InputDecoration(
           labelText: label,
           helperText: helper,
-          border: const OutlineInputBorder(),
+          filled: true,
+          fillColor: enabled ? Colors.white : const Color(0xFFF9FAFB),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: 12,
+          ),
+          labelStyle: const TextStyle(color: Color(0xFF6B7280), fontSize: 14),
+          floatingLabelStyle: const TextStyle(
+            color: Color(0xFF752FED),
+            fontWeight: FontWeight.w600,
+          ),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+          ),
+          disabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: const BorderSide(color: Color(0xFFF3F4F6)),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: const BorderSide(color: Color(0xFF752FED), width: 1.5),
+          ),
+          errorBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: const BorderSide(color: Colors.red),
+          ),
+          focusedErrorBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: const BorderSide(color: Colors.red, width: 1.5),
+          ),
         ),
       ),
     );
@@ -625,9 +1063,48 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       padding: const EdgeInsets.only(bottom: 12),
       child: InkWell(
         onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
         child: InputDecorator(
-          decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
-          child: Text(value != null ? DateFormat('dd MMM yyyy').format(value) : 'Select date'),
+          decoration: InputDecoration(
+            labelText: label,
+            filled: true,
+            fillColor: Colors.white,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 12,
+            ),
+            labelStyle: const TextStyle(color: Color(0xFF6B7280), fontSize: 14),
+            floatingLabelStyle: const TextStyle(
+              color: Color(0xFF752FED),
+              fontWeight: FontWeight.w600,
+            ),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: const BorderSide(
+                color: Color(0xFF752FED),
+                width: 1.5,
+              ),
+            ),
+          ),
+          child: Text(
+            value != null
+                ? DateFormat('dd MMM yyyy').format(value)
+                : 'Select date',
+            style: TextStyle(
+              color: value != null
+                  ? const Color(0xFF1F2937)
+                  : const Color(0xFF9CA3AF),
+              fontSize: 14,
+            ),
+          ),
         ),
       ),
     );
@@ -635,33 +1112,156 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   Widget _workingHoursRow(String dayKey, String dayLabel) {
     final dh = _workingHours.days[dayKey]!;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+    final isClosed = !dh.isOpen;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: const Color(0xFFE5E7EB)),
+        borderRadius: BorderRadius.circular(12),
+      ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          SizedBox(width: 48, child: Text(dayLabel, style: const TextStyle(fontWeight: FontWeight.w600))),
-          Switch(
-            value: dh.isOpen,
-            onChanged: (v) => setState(() => dh.isOpen = v),
+          SizedBox(
+            width: 36,
+            child: Text(
+              dayLabel,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF1F2937),
+              ),
+            ),
           ),
-          Text(dh.isOpen ? 'Open' : 'Closed', style: const TextStyle(fontSize: 12)),
+          const SizedBox(width: 8),
+
+          // Checkbox + Closed label
+          InkWell(
+            onTap: () {
+              setState(() {
+                dh.isOpen = !dh.isOpen;
+              });
+            },
+            borderRadius: BorderRadius.circular(6),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: Checkbox(
+                      value: isClosed,
+                      activeColor: const Color(0xFF752FED),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      side: const BorderSide(
+                        color: Color(0xFF9CA3AF),
+                        width: 1.5,
+                      ),
+                      onChanged: (val) {
+                        setState(() {
+                          dh.isOpen = !(val ?? false);
+                        });
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  const Text(
+                    'Closed',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: Color(0xFF374151),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
           const Spacer(),
+
           if (dh.isOpen) ...[
-            _timeChip(dh.open, () => _pickTime(dayKey, isOpenTime: true)),
-            const Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: Text('–')),
-            _timeChip(dh.close, () => _pickTime(dayKey, isOpenTime: false)),
+            _timeColumn(
+              label: 'Open',
+              timeStr: dh.open,
+              onTap: () => _pickTime(dayKey, isOpenTime: true),
+            ),
+            const SizedBox(width: 8),
+            _timeColumn(
+              label: 'Close',
+              timeStr: dh.close,
+              onTap: () => _pickTime(dayKey, isOpenTime: false),
+            ),
           ],
         ],
       ),
     );
   }
 
-  Widget _timeChip(String time, VoidCallback onTap) {
-    return InkWell(
-      onTap: onTap,
-      child: Chip(label: Text(time)),
+  Widget _timeColumn({
+    required String label,
+    required String timeStr,
+    required VoidCallback onTap,
+  }) {
+    final displayText = timeStr.trim().isEmpty ? '--:--' : timeStr;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w500,
+            color: Color(0xFF6B7280),
+          ),
+        ),
+        const SizedBox(height: 3),
+        InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(8),
+          child: Container(
+            width: 86,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: Border.all(color: const Color(0xFFD1D5DB)),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  displayText,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: displayText == '--:--'
+                        ? const Color(0xFF9CA3AF)
+                        : const Color(0xFF1F2937),
+                  ),
+                ),
+                const Icon(
+                  Icons.access_time_rounded,
+                  size: 14,
+                  color: Color(0xFF6B7280),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 
-  String? _requiredValidator(String? v) => (v == null || v.trim().isEmpty) ? 'Required' : null;
+  String? _requiredValidator(String? v) =>
+      (v == null || v.trim().isEmpty) ? 'Required' : null;
 }

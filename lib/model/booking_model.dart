@@ -38,73 +38,88 @@ class BookingModel {
     required this.updatedAt,
   });
 
- factory BookingModel.fromJson(Map<String, dynamic> json) {
-  return BookingModel(
-    id: json['_id']?.toString() ?? '',
+  factory BookingModel.fromJson(Map<String, dynamic> json) {
+    final clientData = (json['client'] is Map)
+        ? Map<String, dynamic>.from(json['client'])
+        : (json['customer'] is Map)
+            ? Map<String, dynamic>.from(json['customer'])
+            : <String, dynamic>{};
 
-    client: ClientModel.fromJson(
-      json['client'] ?? {},
-    ),
-
-    services:
-        (json['services'] as List<dynamic>?)
-            ?.map(
-              (e) => ServiceItemModel.fromJson(e),
-            )
+    final servicesList = (json['services'] as List<dynamic>?)
+            ?.map((e) {
+              if (e is Map<String, dynamic>) {
+                return ServiceItemModel.fromJson(e);
+              } else if (e is Map) {
+                return ServiceItemModel.fromJson(Map<String, dynamic>.from(e));
+              } else if (e is String) {
+                return ServiceItemModel(
+                  id: '',
+                  service: ServiceModel(id: '', name: e, price: 0, duration: 0),
+                  name: e,
+                  price: 0,
+                  duration: 0,
+                );
+              }
+              return null;
+            })
+            .whereType<ServiceItemModel>()
             .toList() ??
-        [],
+        [];
 
-    date:
-        DateTime.tryParse(
-          json['date']?.toString() ?? '',
-        ) ??
-        DateTime.now(),
+    final num? priceNum = (json['totalPrice'] is num)
+        ? (json['totalPrice'] as num)
+        : (json['totalAmount'] is num)
+            ? (json['totalAmount'] as num)
+            : null;
 
-    time:
-        json['time']?.toString() ?? '',
+    final int computedTotalPrice = priceNum != null
+        ? priceNum.toInt()
+        : int.tryParse(json['totalPrice']?.toString() ??
+                json['totalAmount']?.toString() ??
+                '') ??
+            0;
 
-    status:
-        json['status']?.toString() ?? '',
+    final num? durationNum = (json['totalDuration'] is num)
+        ? (json['totalDuration'] as num)
+        : (json['duration'] is num)
+            ? (json['duration'] as num)
+            : null;
 
-    completedAt:
-        json['completedAt'] != null
-            ? DateTime.tryParse(
-                json['completedAt'].toString(),
-              )
-            : null,
+    final int computedDuration = durationNum != null
+        ? durationNum.toInt()
+        : int.tryParse(json['totalDuration']?.toString() ??
+                json['duration']?.toString() ??
+                '') ??
+            0;
 
-    totalDuration:
-        int.tryParse(
-          json['totalDuration'].toString(),
-        ) ?? 0,
-
-    totalPrice:
-        int.tryParse(
-          json['totalPrice'].toString(),
-        ) ?? 0,
-
-    notes:
-        json['notes']?.toString() ?? '',
-
-    owner:
-        json['owner']?.toString() ?? '',
-
-    createdBy:
-        json['createdBy']?.toString() ?? '',
-
-    createdAt:
-        DateTime.tryParse(
-          json['createdAt']?.toString() ?? '',
-        ) ??
-        DateTime.now(),
-
-    updatedAt:
-        DateTime.tryParse(
-          json['updatedAt']?.toString() ?? '',
-        ) ??
-        DateTime.now(),
-  );
-}
+    return BookingModel(
+      id: json['_id']?.toString() ?? json['id']?.toString() ?? '',
+      client: ClientModel.fromJson(clientData),
+      services: servicesList,
+      date: DateTime.tryParse(
+            json['date']?.toString() ??
+                json['scheduledDate']?.toString() ??
+                '',
+          ) ??
+          DateTime.now(),
+      time: json['time']?.toString() ??
+          json['scheduledTime']?.toString() ??
+          '',
+      status: json['status']?.toString() ?? '',
+      completedAt: json['completedAt'] != null
+          ? DateTime.tryParse(json['completedAt'].toString())
+          : null,
+      totalDuration: computedDuration,
+      totalPrice: computedTotalPrice,
+      notes: json['notes']?.toString() ?? '',
+      owner: json['owner']?.toString() ?? '',
+      createdBy: json['createdBy']?.toString() ?? '',
+      createdAt: DateTime.tryParse(json['createdAt']?.toString() ?? '') ??
+          DateTime.now(),
+      updatedAt: DateTime.tryParse(json['updatedAt']?.toString() ?? '') ??
+          DateTime.now(),
+    );
+  }
 
   Map<String, dynamic> toJson() {
     return {
@@ -123,6 +138,40 @@ class BookingModel {
       'createdAt': createdAt.toIso8601String(),
       'updatedAt': updatedAt.toIso8601String(),
     };
+  }
+
+  BookingModel copyWith({
+    String? id,
+    ClientModel? client,
+    List<ServiceItemModel>? services,
+    DateTime? date,
+    String? time,
+    String? status,
+    DateTime? completedAt,
+    int? totalDuration,
+    int? totalPrice,
+    String? notes,
+    String? owner,
+    String? createdBy,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) {
+    return BookingModel(
+      id: id ?? this.id,
+      client: client ?? this.client,
+      services: services ?? this.services,
+      date: date ?? this.date,
+      time: time ?? this.time,
+      status: status ?? this.status,
+      completedAt: completedAt ?? this.completedAt,
+      totalDuration: totalDuration ?? this.totalDuration,
+      totalPrice: totalPrice ?? this.totalPrice,
+      notes: notes ?? this.notes,
+      owner: owner ?? this.owner,
+      createdBy: createdBy ?? this.createdBy,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+    );
   }
 
   Object? operator [](String other) {

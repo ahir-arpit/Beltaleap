@@ -1,3 +1,5 @@
+import 'package:salon_app/model/client_model.dart';
+
 class DashboardModel {
   final double todayRevenue;
   final double monthlyRevenue;
@@ -8,6 +10,8 @@ class DashboardModel {
   final int todayBookings;
   final double percentChange;
   final List<double> revenueChart;
+  final List<ClientModel> birthdayClients;
+  final List<ClientModel> anniversaryClients;
 
   DashboardModel({
     required this.todayRevenue,
@@ -19,6 +23,8 @@ class DashboardModel {
     required this.todayBookings,
     required this.percentChange,
     required this.revenueChart,
+    required this.birthdayClients,
+    required this.anniversaryClients,
   });
 
   factory DashboardModel.fromJson(Map<String, dynamic> json) {
@@ -37,6 +43,12 @@ class DashboardModel {
         (json['chartData'] ?? json['revenueChart'] ?? List.filled(10, 0))
             .map((v) => (v as num).toDouble()),
       ),
+      birthdayClients: (json['birthdayClients'] as List? ?? [])
+          .map((e) => ClientModel.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      anniversaryClients: (json['anniversaryClients'] as List? ?? [])
+          .map((e) => ClientModel.fromJson(e as Map<String, dynamic>))
+          .toList(),
     );
   }
 
@@ -50,6 +62,8 @@ class DashboardModel {
     todayBookings:  0,
     percentChange:  0.0,
     revenueChart:   List.filled(10, 0.0),
+    birthdayClients: [],
+    anniversaryClients: [],
   );
 
   static String _monthName(int month) {
@@ -57,6 +71,9 @@ class DashboardModel {
       '', 'January', 'February', 'March', 'April', 'May', 'June',
       'July', 'August', 'September', 'October', 'November', 'December'
     ];
-    return months[month];
+    if (month >= 1 && month <= 12) {
+      return months[month];
+    }
+    return 'May';
   }
 }

@@ -1,15 +1,18 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
-import 'package:http/http.dart' as http;
+import 'api_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../model/admin_subscription_model.dart';
 import '../utils/api_constants.dart';
+import 'token_storage.dart';
 
 class AdminSubscriptionService {
   Future<Map<String, String>> _headers() async {
-    final prefs = await SharedPreferences.getInstance();
-    final token =
-        prefs.getString('token') ?? prefs.getString('auth_token') ?? '';
+    String? token = await TokenStorage.getToken();
+    if (token == null || token.isEmpty) {
+      final prefs = await SharedPreferences.getInstance();
+      token = prefs.getString('token') ?? prefs.getString('auth_token') ?? '';
+    }
     return {
       'Content-Type': 'application/json',
       'Accept': 'application/json',
@@ -40,7 +43,7 @@ class AdminSubscriptionService {
 
       debugPrint('========== GET ALL USERS WITH SUBSCRIPTION API ==========');
       debugPrint('URL: $uri');
-      final response = await http.get(uri, headers: headers);
+      final response = await ApiClient.get(uri, headers: headers);
       debugPrint('STATUS: ${response.statusCode}');
       debugPrint('BODY: ${response.body}');
       debugPrint('========================================================');
@@ -76,7 +79,7 @@ class AdminSubscriptionService {
       debugPrint('========== PAUSE SUBSCRIPTION API ==========');
       debugPrint('URL: $url');
       debugPrint('BODY: $body');
-      final response = await http.post(url, headers: headers, body: body);
+      final response = await ApiClient.post(url, headers: headers, body: body);
       debugPrint('STATUS: ${response.statusCode}');
       debugPrint('BODY: ${response.body}');
       debugPrint('============================================');
@@ -96,7 +99,7 @@ class AdminSubscriptionService {
 
       debugPrint('========== RESUME SUBSCRIPTION API ==========');
       debugPrint('URL: $url');
-      final response = await http.post(url, headers: headers);
+      final response = await ApiClient.post(url, headers: headers);
       debugPrint('STATUS: ${response.statusCode}');
       debugPrint('BODY: ${response.body}');
       debugPrint('============================================');
@@ -122,7 +125,7 @@ class AdminSubscriptionService {
       debugPrint('========== ADD EXTRA DAYS API ==========');
       debugPrint('URL: $url');
       debugPrint('BODY: $body');
-      final response = await http.post(url, headers: headers, body: body);
+      final response = await ApiClient.post(url, headers: headers, body: body);
       debugPrint('STATUS: ${response.statusCode}');
       debugPrint('BODY: ${response.body}');
       debugPrint('=========================================');
@@ -142,7 +145,7 @@ class AdminSubscriptionService {
 
       debugPrint('========== GET SUBSCRIPTION HISTORY API ==========');
       debugPrint('URL: $url');
-      final response = await http.get(url, headers: headers);
+      final response = await ApiClient.get(url, headers: headers);
       debugPrint('STATUS: ${response.statusCode}');
       debugPrint('BODY: ${response.body}');
       debugPrint('==================================================');
@@ -170,64 +173,61 @@ class AdminSubscriptionService {
   }) async {
     final headers = await _headers();
 
-    // 1. Try to find an existing Payment Collection ID matching this user
-    String targetCollectionId = userId;
+    // 1. Find matching Payment Collection for this user
+    String? targetCollectionId;
     try {
       final colUri = Uri.parse(ApiConstants.adminPaymentCollections);
-      final colRes = await http.get(colUri, headers: headers);
+      final colRes = await ApiClient.get(colUri, headers: headers);
       if (colRes.statusCode == 200 && !colRes.body.trim().startsWith('<')) {
         final colData = jsonDecode(colRes.body);
         final List rawList = colData['payments'] ?? colData['data'] ?? (colData is List ? colData : []);
-        for (final item in rawList) {
-          if (item is Map) {
-            final colId = item['_id']?.toString() ?? item['id']?.toString() ?? '';
-            final salesId = item['salesperson']?['_id']?.toString() ?? item['salesperson']?['id']?.toString();
-            final refId = item['referral']?['_id']?.toString() ?? item['referral']?['id']?.toString();
-            if (colId == userId || salesId == userId || refId == userId) {
-              targetCollectionId = colId;
-              debugPrint('FOUND MATCHING COLLECTION ID: $targetCollectionId FOR USER: $userId');
-              break;
+        final match = rawList.firstWhere(
+          (item) {
+            if (item is Map) {
+              final colId = item['_id']?.toString() ?? item['id']?.toString() ?? '';
+              final salesId = item['salesperson']?['_id']?.toString() ?? item['salesperson']?['id']?.toString();
+              final refId = item['referral']?['_id']?.toString() ?? item['referral']?['id']?.toString();
+              return colId == userId || salesId == userId || refId == userId;
             }
-          }
+            return false;
+          },
+          orElse: () => null,
+        );
+
+        if (match != null && match is Map) {
+          targetCollectionId = match['_id']?.toString() ?? match['id']?.toString();
         }
       }
     } catch (e) {
       debugPrint('PAYMENT COLLECTION LOOKUP ERROR: $e');
     }
 
-    final bodyJson = jsonEncode({'planId': planId});
-
-    // Documented Route: POST /api/subscription-activation/$targetCollectionId
-    final candidateUrls = [
-      ApiConstants.subscriptionActivation(targetCollectionId),
-      if (targetCollectionId != userId) ApiConstants.subscriptionActivation(userId),
-      '${ApiConstants.baseUrl}/subscription-activation/assign/$targetCollectionId',
-      '${ApiConstants.baseUrl}/subscription',
-    ];
-
-    for (final rawUrl in candidateUrls) {
-      try {
-        final url = Uri.parse(rawUrl);
-        final body = rawUrl.endsWith('/subscription')
-            ? jsonEncode({'plan': planId, 'paymentMethod': 'manual', 'userId': userId})
-            : bodyJson;
-
-        debugPrint('========== ACTIVATE SUBSCRIPTION API ==========');
-        debugPrint('URL: $url');
-        debugPrint('BODY: $body');
-
-        final response = await http.post(url, headers: headers, body: body);
-        debugPrint('STATUS: ${response.statusCode}');
-        debugPrint('BODY: ${response.body}');
-
-        if ((response.statusCode == 200 || response.statusCode == 201) &&
-            !response.body.trim().startsWith('<')) {
-          return true;
-        }
-      } catch (e) {
-        debugPrint('ACTIVATE SUBSCRIPTION ERROR ($rawUrl): $e');
-      }
+    // Strict Check: Return early if no valid collection ID was found (never fallback to userId)
+    if (targetCollectionId == null || targetCollectionId.isEmpty) {
+      debugPrint('ASSIGN SUBSCRIPTION ERROR: No valid payment collection found for user: $userId');
+      return false;
     }
+
+    final bodyJson = jsonEncode({'planId': planId});
+    final url = Uri.parse(ApiConstants.subscriptionActivation(targetCollectionId));
+
+    try {
+      debugPrint('========== ACTIVATE SUBSCRIPTION API ==========');
+      debugPrint('URL: $url');
+      debugPrint('BODY: $bodyJson');
+
+      final response = await ApiClient.post(url, headers: headers, body: bodyJson);
+      debugPrint('STATUS: ${response.statusCode}');
+      debugPrint('BODY: ${response.body}');
+
+      if ((response.statusCode == 200 || response.statusCode == 201) &&
+          !response.body.trim().startsWith('<')) {
+        return true;
+      }
+    } catch (e) {
+      debugPrint('ACTIVATE SUBSCRIPTION ERROR ($url): $e');
+    }
+
     return false;
   }
 }

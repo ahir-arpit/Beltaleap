@@ -13,6 +13,7 @@ import 'package:salon_app/view/setting_scrreen.dart';
 import 'package:salon_app/view/shop_screen.dart';
 import 'package:salon_app/controller/shop_controller.dart';
 import 'package:salon_app/controller/auth_controller.dart';
+import 'package:salon_app/controller/business_controller.dart';
 import 'package:salon_app/utils/permission_guard.dart';
 import 'package:salon_app/widgets/permission_dialogs.dart';
 import 'package:salon_app/widgets/bottom_navigation.dart';
@@ -53,6 +54,18 @@ class _ReviewListScreenState extends State<ReviewListScreen> {
               );
               break;
             case 1:
+              final user = context.read<AuthController>().user;
+              if (user != null) {
+                final allowed = checkPermission(
+                  context: context,
+                  user: user,
+                  permission: AppPermissions.canUseCalendarAI,
+                  adminControl: AdminControls.calendarAI,
+                  deniedMessage: 'You do not have permission to access Calendar AI',
+                  disabledMessage: 'Calendar AI features have been disabled',
+                );
+                if (!allowed) break;
+              }
               Navigator.pushReplacement(
                 context,
                 MaterialPageRoute(builder: (_) => const CalendarView()),
@@ -297,13 +310,43 @@ class _ReviewListScreenState extends State<ReviewListScreen> {
                   ),
                   const Spacer(),
                   GestureDetector(
-                    onTap: () {
+                    onTap: () async {
+                      final user = context.read<AuthController>().user;
+                      final bCtrl = context.read<BusinessController>();
+                      if (bCtrl.businessModel == null) {
+                        await bCtrl.getBusinessProfile();
+                      }
+                      final business = bCtrl.businessModel;
+
+                      final String bId =
+                          (business?.id != null && business!.id!.isNotEmpty)
+                              ? business.id!
+                              : (user?.businessId ?? '');
+
+                      final String bName = (business?.businessName != null &&
+                              business!.businessName!.isNotEmpty)
+                          ? business.businessName!
+                          : (user?.salonName.isNotEmpty == true
+                              ? user!.salonName
+                              : 'Our Salon');
+
+                      if (!context.mounted) return;
+                      if (bId.isEmpty) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                                'Unable to load business details. Please try again.'),
+                          ),
+                        );
+                        return;
+                      }
+
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (_) => const ReviewQRScreen(
-                            businessId: "123456",
-                            businessName: "Our Salon",
+                          builder: (_) => ReviewQRScreen(
+                            businessId: bId,
+                            businessName: bName,
                           ),
                         ),
                       );
@@ -529,7 +572,20 @@ class _ReviewListScreenState extends State<ReviewListScreen> {
               Row(
                 children: [
                   GestureDetector(
-                    onTap: () => _showUpdateReviewDialog(review, reviewCtrl),
+                    onTap: () {
+                      final user = context.read<AuthController>().user;
+                      if (user != null) {
+                        final allowed = checkPermission(
+                          context: context,
+                          user: user,
+                          permission: AppPermissions.canManageReviews,
+                          deniedMessage: 'You do not have permission to manage reviews',
+                          disabledMessage: 'Review management has been disabled',
+                        );
+                        if (!allowed) return;
+                      }
+                      _showUpdateReviewDialog(review, reviewCtrl);
+                    },
                     child: const Row(
                       children: [
                         Icon(Icons.edit_outlined, size: 12, color: Colors.white),
@@ -541,7 +597,20 @@ class _ReviewListScreenState extends State<ReviewListScreen> {
                   ),
                   const SizedBox(width: 14),
                   GestureDetector(
-                    onTap: () => _confirmDeleteReview(review, reviewCtrl),
+                    onTap: () {
+                      final user = context.read<AuthController>().user;
+                      if (user != null) {
+                        final allowed = checkPermission(
+                          context: context,
+                          user: user,
+                          permission: AppPermissions.canManageReviews,
+                          deniedMessage: 'You do not have permission to manage reviews',
+                          disabledMessage: 'Review management has been disabled',
+                        );
+                        if (!allowed) return;
+                      }
+                      _confirmDeleteReview(review, reviewCtrl);
+                    },
                     child: const Row(
                       children: [
                         Icon(Icons.delete_outline, size: 12, color: Colors.white),

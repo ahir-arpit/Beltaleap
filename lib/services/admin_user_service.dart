@@ -1,14 +1,19 @@
 import 'dart:convert';
-import 'package:http/http.dart' as http;
+import 'package:flutter/foundation.dart';
+import 'api_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../model/admin_user_model.dart';
 import '../model/admin_user_action_models.dart';
 import '../utils/api_constants.dart';
+import 'token_storage.dart';
 
 class AdminUserService {
   static Future<String?> _getToken() async {
+    final token = await TokenStorage.getToken();
+    if (token != null && token.isNotEmpty) return token;
+
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getString('token');
+    return prefs.getString('token') ?? prefs.getString('auth_token');
   }
 
   static Future<Map<String, String>> _headers() async {
@@ -26,7 +31,7 @@ class AdminUserService {
       final headers = await _headers();
       final url = Uri.parse(ApiConstants.adminUsers);
 
-      final response = await http.get(url, headers: headers);
+      final response = await ApiClient.get(url, headers: headers);
 
       print('ADMIN USERS STATUS: ${response.statusCode}');
       print('ADMIN USERS DATA: ${response.body}');
@@ -66,17 +71,44 @@ class AdminUserService {
       final headers = await _headers();
       final url = Uri.parse(ApiConstants.subscriptionByOwner(ownerId));
 
-      final response = await http.get(url, headers: headers);
+      final response = await ApiClient.get(url, headers: headers);
       print('SUBSCRIPTION HISTORY STATUS: ${response.statusCode}');
 
       if (response.statusCode == 200 || response.statusCode == 201) {
-        final data = jsonDecode(response.body) as Map<String, dynamic>;
-        return SubscriptionHistoryResponse.fromJson(data);
+        final decoded = jsonDecode(response.body);
+
+        if (decoded is Map<String, dynamic>) {
+          return SubscriptionHistoryResponse.fromJson(decoded);
+        }
+
+        if (decoded is List) {
+          final subs = decoded
+              .whereType<Map<String, dynamic>>()
+              .map((e) => SubscriptionModel.fromJson(e))
+              .toList();
+
+          num totalRevenue = 0, totalDiscount = 0;
+          for (final s in subs) {
+            totalRevenue += s.amount;
+            totalDiscount += s.discount;
+          }
+
+          return SubscriptionHistoryResponse(
+            subscriptions: subs,
+            summary: SubscriptionSummary(
+              totalRevenue: totalRevenue,
+              totalDiscount: totalDiscount,
+              totalProfit: totalRevenue - totalDiscount,
+            ),
+          );
+        }
+
+        throw Exception('Unexpected response format for subscription history');
       } else {
         throw Exception('Failed to load subscription history: ${response.statusCode}');
       }
     } catch (e) {
-      print('GET SUBSCRIPTION HISTORY ERROR: $e');
+      debugPrint('GET SUBSCRIPTION HISTORY ERROR: $e');
       rethrow;
     }
   }
@@ -87,17 +119,44 @@ class AdminUserService {
       final headers = await _headers();
       final url = Uri.parse(ApiConstants.paymentHistoryByOwner(ownerId));
 
-      final response = await http.get(url, headers: headers);
+      final response = await ApiClient.get(url, headers: headers);
       print('PAYMENT HISTORY STATUS: ${response.statusCode}');
 
       if (response.statusCode == 200 || response.statusCode == 201) {
-        final data = jsonDecode(response.body) as Map<String, dynamic>;
-        return PaymentHistoryResponse.fromJson(data);
+        final decoded = jsonDecode(response.body);
+
+        if (decoded is Map<String, dynamic>) {
+          return PaymentHistoryResponse.fromJson(decoded);
+        }
+
+        if (decoded is List) {
+          final payments = decoded
+              .whereType<Map<String, dynamic>>()
+              .map((e) => PaymentModel.fromJson(e))
+              .toList();
+
+          num totalRevenue = 0, totalDiscount = 0;
+          for (final p in payments) {
+            totalRevenue += p.amount;
+            totalDiscount += p.discount;
+          }
+
+          return PaymentHistoryResponse(
+            payments: payments,
+            summary: PaymentSummary(
+              totalRevenue: totalRevenue,
+              totalDiscount: totalDiscount,
+              totalProfit: totalRevenue - totalDiscount,
+            ),
+          );
+        }
+
+        throw Exception('Unexpected response format for payment history');
       } else {
         throw Exception('Failed to load payment history: ${response.statusCode}');
       }
     } catch (e) {
-      print('GET PAYMENT HISTORY ERROR: $e');
+      debugPrint('GET PAYMENT HISTORY ERROR: $e');
       rethrow;
     }
   }
@@ -108,7 +167,7 @@ class AdminUserService {
       final headers = await _headers();
       final url = Uri.parse(ApiConstants.adminControls(userId));
 
-      final response = await http.get(url, headers: headers);
+      final response = await ApiClient.get(url, headers: headers);
       print('GET CONTROLS STATUS: ${response.statusCode}');
 
       if (response.statusCode == 200 || response.statusCode == 201) {
@@ -132,7 +191,7 @@ class AdminUserService {
       final headers = await _headers();
       final url = Uri.parse(ApiConstants.adminControls(userId));
 
-      final response = await http.put(
+      final response = await ApiClient.put(
         url,
         headers: headers,
         body: jsonEncode(controls.toJson()),
@@ -152,7 +211,7 @@ class AdminUserService {
       final headers = await _headers();
       final url = Uri.parse(ApiConstants.toggleUserStatus(userId));
 
-      final response = await http.patch(url, headers: headers);
+      final response = await ApiClient.patch(url, headers: headers);
       print('TOGGLE STATUS STATUS: ${response.statusCode}');
 
       if (response.statusCode == 200 || response.statusCode == 201) {
@@ -188,7 +247,7 @@ class AdminUserService {
         if (isActive != null) 'isActive': isActive,
       };
 
-      final response = await http.put(
+      final response = await ApiClient.put(
         url,
         headers: headers,
         body: jsonEncode(body),
@@ -216,7 +275,7 @@ class AdminUserService {
       final headers = await _headers();
       final url = Uri.parse(ApiConstants.adminUserDetail(userId));
 
-      final response = await http.delete(url, headers: headers);
+      final response = await ApiClient.delete(url, headers: headers);
       print('DELETE USER STATUS: ${response.statusCode}');
 
       return response.statusCode == 200 || response.statusCode == 204;

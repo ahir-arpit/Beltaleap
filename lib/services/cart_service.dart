@@ -4,10 +4,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:salon_app/model/cart_model.dart';
 import 'package:salon_app/utils/api_constants.dart';
 
+import 'package:salon_app/services/token_storage.dart';
+
 class CartService {
   Future<String?> _getToken() async {
+    final token = await TokenStorage.getToken();
+    if (token != null && token.isNotEmpty) return token;
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getString('token');
+    return prefs.getString('token') ?? prefs.getString('auth_token') ?? prefs.getString('admin_token');
   }
 
   Future<Map<String, String>> _headers() async {

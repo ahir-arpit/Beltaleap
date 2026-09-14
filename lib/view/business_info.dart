@@ -39,13 +39,13 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
 
   // Working Hours State
   final Map<String, Map<String, dynamic>> _workingHours = {
-    'monday': {'closed': false, 'open': '09:00', 'close': '18:00'},
-    'tuesday': {'closed': false, 'open': '09:00', 'close': '18:00'},
-    'wednesday': {'closed': false, 'open': '09:00', 'close': '18:00'},
-    'thursday': {'closed': false, 'open': '09:00', 'close': '18:00'},
-    'friday': {'closed': false, 'open': '09:00', 'close': '18:00'},
-    'saturday': {'closed': false, 'open': '10:00', 'close': '16:00'},
-    'sunday': {'closed': true, 'open': '09:00', 'close': '18:00'},
+    'monday': {'closed': false, 'open': '', 'close': ''},
+    'tuesday': {'closed': false, 'open': '', 'close': ''},
+    'wednesday': {'closed': false, 'open': '', 'close': ''},
+    'thursday': {'closed': false, 'open': '', 'close': ''},
+    'friday': {'closed': false, 'open': '', 'close': ''},
+    'saturday': {'closed': false, 'open': '', 'close': ''},
+    'sunday': {'closed': false, 'open': '', 'close': ''},
   };
 
   bool _initializedWithData = false;
@@ -103,16 +103,24 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
 
   void _populateControllers(BusinessModel? business) {
     if (business == null) return;
-    _businessNameController.text = business.businessName ?? '';
-    _phoneController.text = business.businessContact?.phone ?? '';
-    _emailController.text = business.businessContact?.email ?? '';
-    _websiteController.text = business.businessContact?.website ?? '';
 
-    _streetController.text = business.address?.street ?? '';
-    _cityController.text = business.address?.city ?? '';
-    _stateController.text = business.address?.state ?? '';
-    _zipCodeController.text = business.address?.zipCode ?? '';
-    _countryController.text = business.address?.country ?? 'India';
+    _businessNameController.text = business.businessName ?? '';
+    _foundedDateController.text = '';
+    _descriptionController.text = '';
+
+    if (business.businessContact != null) {
+      _phoneController.text = business.businessContact?.phone ?? '';
+      _emailController.text = business.businessContact?.email ?? '';
+      _websiteController.text = business.businessContact?.website ?? '';
+    }
+
+    if (business.address != null) {
+      _streetController.text = business.address?.street ?? '';
+      _cityController.text = business.address?.city ?? '';
+      _stateController.text = business.address?.state ?? '';
+      _zipCodeController.text = business.address?.zipCode ?? '';
+      _countryController.text = business.address?.country ?? 'India';
+    }
 
     if (business.socialMedia != null) {
       _facebookController.text = business.socialMedia?.facebook ?? '';
@@ -127,8 +135,8 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
         if (dayHours != null) {
           _workingHours[dayKey] = {
             'closed': dayHours.closed ?? false,
-            'open': dayHours.openTime ?? '09:00',
-            'close': dayHours.closeTime ?? '18:00',
+            'open': dayHours.openTime ?? '',
+            'close': dayHours.closeTime ?? '',
           };
         }
       }
@@ -195,7 +203,8 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
             children: [
               _buildHeader(),
               Expanded(
-                child: businessController.isLoading &&
+                child:
+                    businessController.isLoading &&
                         businessController.businessModel == null
                     ? const Center(child: CircularProgressIndicator())
                     : SingleChildScrollView(
@@ -311,9 +320,7 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
               color: Colors.grey.shade200,
               borderRadius: BorderRadius.circular(8),
             ),
-            child: const Center(
-              child: Icon(Icons.image, color: Colors.grey),
-            ),
+            child: const Center(child: Icon(Icons.image, color: Colors.grey)),
           ),
           const SizedBox(width: 16),
           ElevatedButton.icon(
@@ -349,9 +356,7 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
               color: Colors.grey.shade200,
               borderRadius: BorderRadius.circular(8),
             ),
-            child: const Center(
-              child: Icon(Icons.store, color: Colors.grey),
-            ),
+            child: const Center(child: Icon(Icons.store, color: Colors.grey)),
           ),
           const SizedBox(width: 16),
           ElevatedButton.icon(
@@ -484,102 +489,208 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
       'Sunday',
     ];
 
+    const Map<String, String> shortDays = {
+      'monday': 'Mon',
+      'tuesday': 'Tue',
+      'wednesday': 'Wed',
+      'thursday': 'Thu',
+      'friday': 'Fri',
+      'saturday': 'Sat',
+      'sunday': 'Sun',
+    };
+
     return _buildCardWrapper(
       title: 'Working Hours',
-      titleIcon: Icons.access_time,
+      titleIcon: Icons.access_time_rounded,
       titleIconColor: const Color(0xFF16A34A),
       child: Column(
         children: days.map((day) {
           final key = day.toLowerCase();
-          final data = _workingHours[key] ?? {'closed': false, 'open': '09:00', 'close': '18:00'};
+          final data =
+              _workingHours[key] ??
+              {'closed': false, 'open': '09:00', 'close': '18:00'};
           final bool isClosed = data['closed'] == true;
+          final label = shortDays[key] ?? day;
 
-          return Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
+          return Container(
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: Border.all(color: const Color(0xFFE5E7EB)),
+              borderRadius: BorderRadius.circular(12),
+            ),
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 SizedBox(
-                  width: 80,
+                  width: 36,
                   child: Text(
-                    day,
+                    label,
                     style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                      color: Color(0xFF374151),
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF1F2937),
                     ),
                   ),
                 ),
-                Checkbox(
-                  value: isClosed,
-                  onChanged: (val) {
+                const SizedBox(width: 8),
+
+                // Checkbox + Closed label
+                InkWell(
+                  onTap: () {
                     setState(() {
-                      data['closed'] = val ?? false;
+                      data['closed'] = !isClosed;
                     });
                   },
-                  activeColor: _primaryColor,
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                const Text(
-                  'Closed',
-                  style: TextStyle(fontSize: 12, color: Color(0xFF6B7280)),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Opacity(
-                    opacity: isClosed ? 0.4 : 1.0,
+                  borderRadius: BorderRadius.circular(6),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 4,
+                    ),
                     child: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Expanded(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                            decoration: BoxDecoration(
-                              border: Border.all(color: Colors.grey.shade300),
-                              borderRadius: BorderRadius.circular(8),
+                        SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: Checkbox(
+                            value: isClosed,
+                            activeColor: _primaryColor,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(4),
                             ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  data['open'] ?? '09:00',
-                                  style: const TextStyle(fontSize: 12),
-                                ),
-                                const Icon(Icons.unfold_more, size: 14, color: Colors.grey),
-                              ],
+                            side: const BorderSide(
+                              color: Color(0xFF9CA3AF),
+                              width: 1.5,
                             ),
+                            onChanged: (val) {
+                              setState(() {
+                                data['closed'] = val ?? false;
+                              });
+                            },
                           ),
                         ),
-                        const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 4),
-                          child: Text('to', style: TextStyle(fontSize: 11, color: Colors.grey)),
-                        ),
-                        Expanded(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                            decoration: BoxDecoration(
-                              border: Border.all(color: Colors.grey.shade300),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  data['close'] ?? '18:00',
-                                  style: const TextStyle(fontSize: 12),
-                                ),
-                                const Icon(Icons.unfold_more, size: 14, color: Colors.grey),
-                              ],
-                            ),
+                        const SizedBox(width: 6),
+                        const Text(
+                          'Closed',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: Color(0xFF374151),
                           ),
                         ),
                       ],
                     ),
                   ),
                 ),
+
+                const Spacer(),
+
+                if (!isClosed) ...[
+                  _buildBusinessInfoTimeColumn(
+                    label: 'Open',
+                    timeStr: (data['open'] ?? '').toString(),
+                    onTimeSelected: (newTime) {
+                      setState(() {
+                        data['open'] = newTime;
+                      });
+                    },
+                  ),
+                  const SizedBox(width: 8),
+                  _buildBusinessInfoTimeColumn(
+                    label: 'Close',
+                    timeStr: (data['close'] ?? '').toString(),
+                    onTimeSelected: (newTime) {
+                      setState(() {
+                        data['close'] = newTime;
+                      });
+                    },
+                  ),
+                ],
               ],
             ),
           );
         }).toList(),
       ),
+    );
+  }
+
+  Widget _buildBusinessInfoTimeColumn({
+    required String label,
+    required String timeStr,
+    required Function(String) onTimeSelected,
+  }) {
+    final displayText = timeStr.trim().isEmpty ? '--:--' : timeStr;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w500,
+            color: Color(0xFF6B7280),
+          ),
+        ),
+        const SizedBox(height: 3),
+        InkWell(
+          onTap: () async {
+            int hour = 9;
+            int minute = 0;
+            if (timeStr.contains(':')) {
+              final parts = timeStr.split(':');
+              if (parts.length == 2) {
+                hour = int.tryParse(parts[0]) ?? 9;
+                minute = int.tryParse(parts[1]) ?? 0;
+              }
+            }
+
+            final TimeOfDay? picked = await showTimePicker(
+              context: context,
+              initialTime: TimeOfDay(hour: hour, minute: minute),
+            );
+            if (picked != null) {
+              final formatted =
+                  '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
+              onTimeSelected(formatted);
+            }
+          },
+          borderRadius: BorderRadius.circular(8),
+          child: Container(
+            width: 86,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: Border.all(color: const Color(0xFFD1D5DB)),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  displayText,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: displayText == '--:--'
+                        ? const Color(0xFF9CA3AF)
+                        : const Color(0xFF1F2937),
+                  ),
+                ),
+                const Icon(
+                  Icons.access_time_rounded,
+                  size: 14,
+                  color: Color(0xFF6B7280),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -716,8 +827,10 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
             suffixIcon: suffixIcon != null
                 ? Icon(suffixIcon, size: 18, color: Colors.grey)
                 : null,
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 12,
+            ),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
               borderSide: BorderSide(color: Colors.grey.shade300),
@@ -758,15 +871,19 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
               ),
               child: Text(
                 widget.isPink ? 'Close' : 'Cancel',
-                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: ElevatedButton(
-              onPressed:
-                  controller.isSaving ? null : () => _saveBusinessInfo(controller),
+              onPressed: controller.isSaving
+                  ? null
+                  : () => _saveBusinessInfo(controller),
               style: ElevatedButton.styleFrom(
                 backgroundColor: _primaryColor,
                 foregroundColor: Colors.white,
@@ -810,7 +927,8 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
   Future<void> _saveBusinessInfo(BusinessController controller) async {
     if (_formKey.currentState!.validate()) {
       DayHours makeDayHours(String dayKey) {
-        final d = _workingHours[dayKey] ??
+        final d =
+            _workingHours[dayKey] ??
             {'closed': false, 'open': '09:00', 'close': '18:00'};
         return DayHours(
           closed: d['closed'] == true,

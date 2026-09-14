@@ -40,16 +40,6 @@ class _AdminCouponManagementScreenState
               icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white),
               onPressed: () => Navigator.pop(context),
             ),
-            title: Text(
-              controller.selectedView == 0
-                  ? 'Coupon Management'
-                  : 'Coupon Usage Logs',
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-                fontSize: 18,
-              ),
-            ),
             actions: [
               IconButton(
                 icon: const Icon(Icons.refresh, color: Colors.white),
@@ -458,15 +448,26 @@ class _AdminCouponManagementScreenState
             )
           : LayoutBuilder(
               builder: (context, constraints) {
-                // Responsive Grid calculation
+                // Responsive Grid calculation: 2 boxes per row on mobile!
                 double width = constraints.maxWidth;
-                int crossAxisCount = 1;
-                if (width >= 1100) {
+                int crossAxisCount = 2;
+                if (width >= 1050) {
                   crossAxisCount = 4;
-                } else if (width >= 800) {
+                } else if (width >= 700) {
                   crossAxisCount = 3;
-                } else if (width >= 520) {
-                  crossAxisCount = 2;
+                }
+
+                double aspectRatio = 0.72;
+                if (width < 380) {
+                  aspectRatio = 0.68;
+                } else if (width < 450) {
+                  aspectRatio = 0.71;
+                } else if (width < 600) {
+                  aspectRatio = 0.74;
+                } else if (width >= 1050) {
+                  aspectRatio = 0.85;
+                } else {
+                  aspectRatio = 0.78;
                 }
 
                 return GridView.builder(
@@ -474,9 +475,9 @@ class _AdminCouponManagementScreenState
                   physics: const NeverScrollableScrollPhysics(),
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: crossAxisCount,
-                    crossAxisSpacing: 16,
-                    mainAxisSpacing: 16,
-                    childAspectRatio: 0.85,
+                    crossAxisSpacing: 10,
+                    mainAxisSpacing: 10,
+                    childAspectRatio: aspectRatio,
                   ),
                   itemCount: controller.filteredCoupons.length,
                   itemBuilder: (context, index) {
@@ -610,21 +611,25 @@ class _AdminCouponManagementScreenState
 
           // Coupon Code & Tag
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 10),
             child: Row(
               children: [
-                Text(
-                  coupon.code,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF1E293B),
+                Flexible(
+                  child: Text(
+                    coupon.code,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF1E293B),
+                    ),
                   ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 4),
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
+                    horizontal: 5,
                     vertical: 2,
                   ),
                   decoration: BoxDecoration(
@@ -754,7 +759,9 @@ class _AdminCouponManagementScreenState
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  coupon.maxUses > 0 ? '0/${coupon.maxUses} used' : 'Unlimited',
+                  coupon.maxUses > 0
+                      ? '${coupon.usedCount}/${coupon.maxUses} used'
+                      : 'Unlimited',
                   style: const TextStyle(
                     fontSize: 10,
                     color: Color(0xFF94A3B8),
@@ -896,8 +903,7 @@ class _AdminCouponManagementScreenState
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: controller.filteredUsageLogs.length,
-              separatorBuilder: (_, __) =>
-                  const Divider(color: Color(0xFFF1F5F9)),
+              separatorBuilder: (_, __) => const SizedBox(height: 12),
               itemBuilder: (context, index) {
                 final log = controller.filteredUsageLogs[index];
                 return _buildLogCard(log);
@@ -915,11 +921,14 @@ class _AdminCouponManagementScreenState
   ) {
     final isSelected = controller.selectedLogType == typeValue;
     return ChoiceChip(
+      avatar: isSelected
+          ? const Icon(Icons.check, size: 14, color: Colors.white)
+          : null,
       label: Text(
         label,
         style: TextStyle(
-          fontSize: 12,
-          fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+          fontSize: 13,
+          fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
           color: isSelected ? Colors.white : const Color(0xFF475569),
         ),
       ),
@@ -927,6 +936,7 @@ class _AdminCouponManagementScreenState
       selectedColor: const Color(0xFF8947C5),
       backgroundColor: const Color(0xFFF1F5F9),
       side: BorderSide.none,
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       onSelected: (_) => controller.setSelectedLogType(typeValue),
     );
@@ -936,116 +946,200 @@ class _AdminCouponManagementScreenState
     final controller = Provider.of<CouponController>(context, listen: false);
     final normalizedType = controller.normalizeCouponType(log.type);
 
-    String typeTag = 'DISCOUNT';
-    Color tagBg = const Color(0xFFFCE7F3);
-    Color tagText = const Color(0xFFBE185D);
+    String typeTag = 'Discount';
+    Color tagBg = const Color(0xFFF3E8FF);
+    Color tagText = const Color(0xFF7E22CE);
 
     if (normalizedType == 'free_trial') {
-      typeTag = 'FREE TRIAL';
+      typeTag = 'Free Trial';
       tagBg = const Color(0xFFDCFCE7);
-      tagText = const Color(0xFF15803D);
+      tagText = const Color(0xFF16A34A);
     } else if (normalizedType == 'extra_days') {
-      typeTag = 'EXTRA DAYS';
-      tagBg = const Color(0xFFE0F2FE);
-      tagText = const Color(0xFF0369A1);
+      typeTag = 'Extra Days';
+      tagBg = const Color(0xFFDBEAFE);
+      tagText = const Color(0xFF2563EB);
     }
 
+    final userNameDisplay = log.userName.isNotEmpty
+        ? log.userName
+        : (log.userId.isNotEmpty ? 'User ${log.userId}' : 'User');
+    final userEmailDisplay = log.userEmail.isNotEmpty ? ' (${log.userEmail})' : '';
+
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(12),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.02),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
-      child: Column(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Text(
-                log.couponCode,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF0F172A),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: tagBg,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  typeTag,
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    color: tagText,
-                  ),
-                ),
-              ),
-              const Spacer(),
-              if (log.value > 0)
-                Text(
-                  '${log.value.toInt()}${normalizedType == 'discount' ? '%' : ' Days'}',
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF8947C5),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          if (log.description.isNotEmpty)
-            Text(
-              log.description,
-              style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+          // Left Ticket Icon Container (Matching Image 1 & 2)
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF3E8FF),
+              borderRadius: BorderRadius.circular(12),
             ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              const Icon(
-                Icons.person_outline,
-                size: 14,
-                color: Color(0xFF64748B),
-              ),
-              const SizedBox(width: 4),
-              Text(
-                log.userName.isNotEmpty ? log.userName : 'User ${log.userId}',
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF334155),
+            child: const Icon(
+              Icons.confirmation_number_outlined,
+              color: Color(0xFF8947C5),
+              size: 22,
+            ),
+          ),
+          const SizedBox(width: 14),
+
+          // Main Log Content
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Header: Coupon Code + Type Badge
+                Row(
+                  children: [
+                    Text(
+                      log.couponCode,
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF0F172A),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: tagBg,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        typeTag,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: tagText,
+                        ),
+                      ),
+                    ),
+                    const Spacer(),
+                    if (log.value > 0)
+                      Text(
+                        '${log.value.toInt()}${normalizedType == 'discount' ? '%' : ' Days'}',
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF8947C5),
+                        ),
+                      ),
+                  ],
                 ),
-              ),
-              if (log.userEmail.isNotEmpty) ...[
-                const SizedBox(width: 6),
-                Text(
-                  '(${log.userEmail})',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: Color(0xFF94A3B8),
+                if (log.description.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    log.description,
+                    style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
                   ),
+                ],
+                const SizedBox(height: 10),
+
+                // User Row (Person Icon + Name + Email)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    const Icon(
+                      Icons.person_outline_rounded,
+                      size: 16,
+                      color: Color(0xFF8947C5),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: userNameDisplay,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF334155),
+                              ),
+                            ),
+                            if (userEmailDisplay.isNotEmpty)
+                              TextSpan(
+                                text: userEmailDisplay,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: Color(0xFF64748B),
+                                ),
+                              ),
+                          ],
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+
+                // Plan Row (Assignment/Plan Icon + Plan Name + Status)
+                if (log.planName.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      const Icon(
+                        Icons.assignment_outlined,
+                        size: 16,
+                        color: Color(0xFF8947C5),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          '${log.planName}${log.planStatus.isNotEmpty ? ' - ${log.planStatus}' : ''}',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: Color(0xFF475569),
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+
+                // Date & Time Row (Clock Icon + Date String)
+                const SizedBox(height: 6),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    const Icon(
+                      Icons.access_time_rounded,
+                      size: 16,
+                      color: Color(0xFF8947C5),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      _formatDateTime(log.usedAt),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: Color(0xFF64748B),
+                      ),
+                    ),
+                  ],
                 ),
               ],
-            ],
-          ),
-          const SizedBox(height: 4),
-          Row(
-            children: [
-              const Icon(
-                Icons.access_time_rounded,
-                size: 14,
-                color: Color(0xFF94A3B8),
-              ),
-              const SizedBox(width: 4),
-              Text(
-                'Used at: ${_formatDateTime(log.usedAt)}',
-                style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
-              ),
-            ],
+            ),
           ),
         ],
       ),
@@ -1233,6 +1327,17 @@ class _AdminCouponManagementScreenState
                       return;
                     }
 
+                    final discVal = double.tryParse(discountValCtrl.text.trim()) ?? 0.0;
+                    if (discVal < 0) {
+                      _showSnackBar(ctx, 'Discount value cannot be negative');
+                      return;
+                    }
+
+                    if (discountType == 'percentage' && discVal > 100) {
+                      _showSnackBar(ctx, 'Discount percentage cannot be more than 100%');
+                      return;
+                    }
+
                     final payload = {
                       'code': codeCtrl.text.trim().toUpperCase(),
                       'description': descCtrl.text.trim(),
@@ -1242,7 +1347,9 @@ class _AdminCouponManagementScreenState
                       'maxDiscountAmount':
                           double.tryParse(maxDiscountCtrl.text) ?? 0,
                       'minOrderAmount': double.tryParse(minOrderCtrl.text) ?? 0,
-                      'maxUses': int.tryParse(maxUsesCtrl.text) ?? 100,
+                      'maxUses': maxUsesCtrl.text.trim().isEmpty
+                          ? 0
+                          : (int.tryParse(maxUsesCtrl.text.trim()) ?? 0),
                       'maxUsesPerUser':
                           int.tryParse(maxUsesPerUserCtrl.text) ?? 1,
                       'startDate': startDateCtrl.text.trim(),
@@ -1394,7 +1501,9 @@ class _AdminCouponManagementScreenState
                       'discountValue': 0,
                       'maxDiscountAmount': 0,
                       'minOrderAmount': 0,
-                      'maxUses': int.tryParse(maxUsesCtrl.text) ?? 100,
+                      'maxUses': maxUsesCtrl.text.trim().isEmpty
+                          ? 0
+                          : (int.tryParse(maxUsesCtrl.text.trim()) ?? 0),
                       'maxUsesPerUser':
                           int.tryParse(maxUsesPerUserCtrl.text) ?? 1,
                       'startDate': startDateCtrl.text.trim(),
@@ -1559,7 +1668,9 @@ class _AdminCouponManagementScreenState
                       'discountValue': 0,
                       'maxDiscountAmount': 0,
                       'minOrderAmount': 0,
-                      'maxUses': int.tryParse(maxUsesCtrl.text) ?? 100,
+                      'maxUses': maxUsesCtrl.text.trim().isEmpty
+                          ? 0
+                          : (int.tryParse(maxUsesCtrl.text.trim()) ?? 0),
                       'maxUsesPerUser':
                           int.tryParse(maxUsesPerUserCtrl.text) ?? 1,
                       'startDate': startDateCtrl.text.trim(),
@@ -1807,7 +1918,9 @@ class _AdminCouponManagementScreenState
                       'maxDiscountAmount':
                           double.tryParse(maxDiscountCtrl.text) ?? 0,
                       'minOrderAmount': double.tryParse(minOrderCtrl.text) ?? 0,
-                      'maxUses': int.tryParse(maxUsesCtrl.text) ?? 100,
+                      'maxUses': maxUsesCtrl.text.trim().isEmpty
+                          ? 0
+                          : (int.tryParse(maxUsesCtrl.text.trim()) ?? 0),
                       'maxUsesPerUser':
                           int.tryParse(maxUsesPerUserCtrl.text) ?? 1,
                       'startDate': startDateCtrl.text.trim(),

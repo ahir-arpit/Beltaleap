@@ -144,7 +144,7 @@ class _AllInvoicesViewState extends State<AllInvoicesView> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'BEAUTYLEAP SALON',
+                                  'BELTALEAP SALON',
                                   style: TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.bold,

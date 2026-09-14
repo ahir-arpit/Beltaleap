@@ -5,7 +5,10 @@ import 'package:salon_app/controller/client_infocontroller.dart';
 import 'package:salon_app/controller/service_controller.dart';
 import 'package:salon_app/model/client_model.dart';
 import 'package:salon_app/model/service_model.dart';
+import 'package:salon_app/controller/auth_controller.dart';
 import 'package:salon_app/services/api_services.dart';
+import 'package:salon_app/utils/permission_guard.dart';
+import 'package:salon_app/widgets/permission_dialogs.dart';
 
 
 
@@ -59,6 +62,7 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
 
   // Payment status — matches your API values
   String _paymentStatus = 'Pending';
+  final TextEditingController _paidAmountCtrl = TextEditingController(text: '0');
 
   bool _isSubmitting = false;
 
@@ -125,13 +129,121 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
     _searchCtrl.dispose();
     _discountCtrl.dispose();
     _gstCtrl.dispose();
+    _paidAmountCtrl.dispose();
     super.dispose();
   }
 
   
 
+  void _validateDiscountInput() {
+    final text = _discountCtrl.text.trim();
+    if (text.isEmpty) return;
+
+    final value = double.tryParse(text);
+    if (value == null) return;
+
+    if (value < 0) {
+      _discountCtrl.text = '0';
+      _discountCtrl.selection = TextSelection.fromPosition(
+        TextPosition(offset: _discountCtrl.text.length),
+      );
+      return;
+    }
+
+    if (_isPercentDiscount) {
+      if (value > 100) {
+        _discountCtrl.text = '100';
+        _discountCtrl.selection = TextSelection.fromPosition(
+          TextPosition(offset: _discountCtrl.text.length),
+        );
+      }
+    } else {
+      final maxAmount = _subtotal;
+      if (value > maxAmount) {
+        final capped = maxAmount.toStringAsFixed(maxAmount == maxAmount.roundToDouble() ? 0 : 2);
+        _discountCtrl.text = capped;
+        _discountCtrl.selection = TextSelection.fromPosition(
+          TextPosition(offset: _discountCtrl.text.length),
+        );
+      }
+    }
+  }
+
+  void _validateGstInput() {
+    final text = _gstCtrl.text.trim();
+    if (text.isEmpty) return;
+
+    final value = double.tryParse(text);
+    if (value == null) return;
+
+    if (value < 0) {
+      _gstCtrl.text = '0';
+      _gstCtrl.selection = TextSelection.fromPosition(
+        TextPosition(offset: _gstCtrl.text.length),
+      );
+    } else if (value > 100) {
+      _gstCtrl.text = '100';
+      _gstCtrl.selection = TextSelection.fromPosition(
+        TextPosition(offset: _gstCtrl.text.length),
+      );
+    }
+  }
+
+  bool _validateBeforeSubmit() {
+    final discount = double.tryParse(_discountCtrl.text.trim()) ?? 0.0;
+    final gst = double.tryParse(_gstCtrl.text.trim()) ?? 0.0;
+
+    if (gst < 0 || gst > 100) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('GST must be between 0% and 100%'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+      return false;
+    }
+
+    if (_isPercentDiscount) {
+      if (discount < 0 || discount > 100) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Discount must be between 0% and 100%'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+        return false;
+      }
+    } else {
+      if (discount < 0 || discount > _subtotal) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Discount cannot be more than ₹${_subtotal.toStringAsFixed(0)}'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+        return false;
+      }
+    }
+
+    return true;
+  }
+
   Future<void> _generateInvoice() async {
     if (!_canGenerate || _isSubmitting) return;
+
+    if (!_validateBeforeSubmit()) return;
+
+    final user = context.read<AuthController>().user;
+    if (user == null) return;
+    final allowed = checkPermission(
+      context: context,
+      user: user,
+      permission: AppPermissions.canBillClient,
+      adminControl: AdminControls.canCreateInvoice,
+      deniedMessage: 'You do not have permission to generate invoices',
+      disabledMessage: 'Invoice generation has been disabled',
+    );
+    if (!allowed) return;
 
     setState(() => _isSubmitting = true);
 
@@ -178,7 +290,9 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
         'paymentStatus': statusStr,
         'amountPaid': statusStr == 'paid'
             ? _totalAmount
-            : (statusStr == 'partial' ? _totalAmount * 0.5 : 0.0),
+            : (statusStr == 'partial'
+                ? (double.tryParse(_paidAmountCtrl.text) ?? 0.0)
+                : 0.0),
         'paymentMethod': 'cash',
         'gstRate': gstVal,
       };
@@ -1451,11 +1565,19 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
               // % / ₹ toggle
               Row(
                 children: [
-                  _discountTypeBtn('%', _isPercentDiscount, () =>
-                      setState(() => _isPercentDiscount = true)),
+                  _discountTypeBtn('%', _isPercentDiscount, () {
+                    setState(() {
+                      _isPercentDiscount = true;
+                      _validateDiscountInput();
+                    });
+                  }),
                   const SizedBox(width: 4),
-                  _discountTypeBtn('₹', !_isPercentDiscount, () =>
-                      setState(() => _isPercentDiscount = false)),
+                  _discountTypeBtn('₹', !_isPercentDiscount, () {
+                    setState(() {
+                      _isPercentDiscount = false;
+                      _validateDiscountInput();
+                    });
+                  }),
                 ],
               ),
               const SizedBox(width: 8),
@@ -1464,7 +1586,10 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
                   controller: _discountCtrl,
                   keyboardType: const TextInputType.numberWithOptions(
                       decimal: true),
-                  onChanged: (_) => setState(() {}), // recalc totals
+                  onChanged: (_) {
+                    _validateDiscountInput();
+                    setState(() {}); // recalc totals
+                  },
                   decoration: _inputDecoration(hint: '0'),
                   style: const TextStyle(
                       fontSize: 13, color: Color(0xFF1F2937)),
@@ -1483,8 +1608,11 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
 
           TextField(
             controller: _gstCtrl,
-            keyboardType: TextInputType.number,
-            onChanged: (_) => setState(() {}), // recalc totals
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            onChanged: (_) {
+              _validateGstInput();
+              setState(() {}); // recalc totals
+            },
             decoration: _inputDecoration(hint: '0'),
             style: const TextStyle(fontSize: 13, color: Color(0xFF1F2937)),
           ),
@@ -1502,11 +1630,20 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
               final isSelected = _paymentStatus == status;
               final activeColor = status == 'Pending'
                   ? const Color(0xFFEF4444)   // red
-                  : const Color(0xFFA855F7);  // purple
+                  : (status == 'Partial'
+                      ? const Color(0xFFEAB308) // gold/yellow
+                      : const Color(0xFF9333EA)); // purple
 
               return Expanded(
                 child: GestureDetector(
-                  onTap: () => setState(() => _paymentStatus = status),
+                  onTap: () {
+                    setState(() {
+                      _paymentStatus = status;
+                      if (status == 'Partial' && (_paidAmountCtrl.text == '0' || _paidAmountCtrl.text.isEmpty)) {
+                        _paidAmountCtrl.text = (_totalAmount * 0.5).toStringAsFixed(0);
+                      }
+                    });
+                  },
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
                     margin: EdgeInsets.only(
@@ -1521,8 +1658,8 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
                     child: Text(status,
                       style: TextStyle(
                         color: isSelected
-                            ? Colors.white : const Color(0xFF9CA3AF),
-                        fontWeight: FontWeight.w500, fontSize: 13,
+                            ? Colors.white : const Color(0xFF4B5563),
+                        fontWeight: FontWeight.w600, fontSize: 13,
                       ),
                     ),
                   ),
@@ -1530,6 +1667,66 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
               );
             }).toList(),
           ),
+
+          if (_paymentStatus == 'Partial') ...[
+            const SizedBox(height: 14),
+            const Text(
+              'Amount Paid',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF374151),
+              ),
+            ),
+            const SizedBox(height: 6),
+            TextField(
+              controller: _paidAmountCtrl,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: InputDecoration(
+                hintText: 'Enter amount paid',
+                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: const BorderSide(color: Color(0xFFD1D5DB)),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: const BorderSide(color: Color(0xFF9333EA), width: 1.8),
+                ),
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF0F9FF),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFFBAE6FD)),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Remaining:',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: Color(0xFF4B5563),
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  Text(
+                    '₹${((_totalAmount - (double.tryParse(_paidAmountCtrl.text) ?? 0.0)).clamp(0, double.infinity)).toStringAsFixed(2)}',
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFFEA580C),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );

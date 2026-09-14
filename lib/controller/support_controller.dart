@@ -182,9 +182,10 @@ class SupportController extends ChangeNotifier {
         category: old.category,
         priority: old.priority,
         status: cleanStatus,
+        user: old.user,
+        business: old.business,
         createdAt: old.createdAt,
         updatedAt: DateTime.now(),
-        user: old.user,
         responses: old.responses,
       );
     }
@@ -197,9 +198,10 @@ class SupportController extends ChangeNotifier {
         category: _selectedTicket!.category,
         priority: _selectedTicket!.priority,
         status: cleanStatus,
+        user: _selectedTicket!.user,
+        business: _selectedTicket!.business,
         createdAt: _selectedTicket!.createdAt,
         updatedAt: DateTime.now(),
-        user: _selectedTicket!.user,
         responses: _selectedTicket!.responses,
       );
     }
@@ -221,7 +223,7 @@ class SupportController extends ChangeNotifier {
         message: message.trim(),
         sender: SupportUser(id: 'admin_me', name: 'You (Admin)', email: 'admin@example.com', role: 'admin'),
         senderRole: 'admin',
-        timestamp: DateTime.now(),
+        createdAt: DateTime.now(),
       );
 
       final apiResult = await _api.sendReply(ticketId, message.trim(), token: token);

@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import 'package:salon_app/controller/auth_controller.dart';
-
-import 'package:salon_app/controller/review_controller.dart';
 import 'package:salon_app/controller/working_controller.dart';
 import 'package:salon_app/controller/order_controller.dart';
 import 'package:salon_app/controller/shop_controller.dart';
@@ -21,7 +19,6 @@ import 'package:salon_app/widgets/permission_dialogs.dart';
 import 'package:salon_app/view/shop_screen.dart';
 import 'package:salon_app/view/portfolieo_screeen.dart';
 import 'package:salon_app/view/profile_screen.dart';
-import 'package:salon_app/view/review_list_screen.dart';
 import 'package:salon_app/view/review_screen.dart';
 import 'package:salon_app/view/service_screen.dart';
 import 'package:salon_app/view/working_hour_view.dart';
@@ -38,7 +35,7 @@ import 'package:salon_app/view/admin_salons_screen.dart';
 
 import 'package:salon_app/widgets/bottom_navigation.dart';
 import 'package:salon_app/widgets/admin_bottom_navigation.dart';
-import 'package:salon_app/view/home_view.dart'; // adjust path if HomeView lives elsewhere
+import 'package:salon_app/view/home_view.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -357,33 +354,48 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               subtitle: 'Get customer reviews',
                               hoverColor: const Color(0xFFEEF2FF),
                               arrowColor: const Color(0xFF4338CA),
-                              onTap: () {
+                              onTap: () async {
+                                final bCtrl = context.read<BusinessController>();
+                                if (bCtrl.businessModel == null) {
+                                  await bCtrl.getBusinessProfile();
+                                }
+                                final user = context.read<AuthController>().user;
+                                final business = bCtrl.businessModel;
+
+                                final String bId = (business?.id != null &&
+                                        business!.id!.isNotEmpty)
+                                    ? business.id!
+                                    : (user?.businessId ?? '');
+
+                                final String bName = (business?.businessName != null &&
+                                        business!.businessName!.isNotEmpty)
+                                    ? business.businessName!
+                                    : (user?.salonName.isNotEmpty == true
+                                        ? user!.salonName
+                                        : 'Our Salon');
+
+                                if (!context.mounted) return;
+                                if (bId.isEmpty) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'Unable to load business details. Please try again.',
+                                      ),
+                                    ),
+                                  );
+                                  return;
+                                }
+
+                                debugPrint('USER ID => ${user?.id}');
+                                debugPrint('BUSINESS ID => $bId');
+                                debugPrint('SHARE URL => https://beautyleapai.netlify.app/review/$bId');
+
                                 Navigator.push(
                                   context,
                                   MaterialPageRoute(
                                     builder: (_) => ReviewQRScreen(
-                                      businessId: "123456",
-                                      businessName: "Our Salon",
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
-                            _buildSettingsItem(
-                              icon: Icons.star_rate_rounded,
-                              iconColor: const Color(0xFFD97706),
-                              iconBgColor: const Color(0xFFFEF3C7),
-                              title: 'Customer Reviews',
-                              subtitle: 'Manage ratings & feedback',
-                              hoverColor: const Color(0xFFFFFBEB),
-                              arrowColor: const Color(0xFFD97706),
-                              onTap: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => ChangeNotifierProvider(
-                                      create: (_) => ReviewController(),
-                                      child: const ReviewListScreen(),
+                                      businessId: bId,
+                                      businessName: bName,
                                     ),
                                   ),
                                 );
@@ -397,11 +409,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               subtitle: 'Portfolio QR code',
                               hoverColor: const Color(0xFFFAF5FF),
                               arrowColor: const Color(0xFF9333EA),
-                              onTap: () {
+                              onTap: () async {
+                                final bCtrl = context.read<BusinessController>();
+                                if (bCtrl.businessModel == null) {
+                                  await bCtrl.getBusinessProfile();
+                                }
+                                final user = context.read<AuthController>().user;
+                                final business = bCtrl.businessModel;
+
+                                final String bId = (business?.id != null &&
+                                        business!.id!.isNotEmpty)
+                                    ? business.id!
+                                    : (user?.businessId ?? '');
+
+                                if (!context.mounted) return;
+                                if (bId.isEmpty) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'Unable to load business details. Please try again.',
+                                      ),
+                                    ),
+                                  );
+                                  return;
+                                }
+
                                 Navigator.push(
                                   context,
                                   MaterialPageRoute(
-                                    builder: (_) => PortfolioQRScreen(),
+                                    builder: (_) =>
+                                        PortfolioQRScreen(businessId: bId),
                                   ),
                                 );
                               },
@@ -485,34 +522,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                         const SizedBox(height: 12),
 
-                        // Notifications Section
-                        _buildSectionCard(
-                          title: 'Notifications',
-                          titleIcon: Icons.notifications_none,
-                          children: [
-                            _buildSettingsItem(
-                              icon: Icons.smartphone,
-                              iconColor: const Color(0xFFEA580C),
-                              iconBgColor: const Color(0xFFFFEDD5),
-                              title: 'Push Notifications',
-                              subtitle: 'App alerts',
-                              hoverColor: const Color(0xFFFFF7ED),
-                              arrowColor: const Color(0xFFEA580C),
-                              onTap: () {},
-                            ),
-                            _buildSettingsItem(
-                              icon: Icons.email_outlined,
-                              iconColor: const Color(0xFF0D9488),
-                              iconBgColor: const Color(0xFFCCFBF1),
-                              title: 'Email Notifications',
-                              subtitle: 'Email alerts',
-                              hoverColor: const Color(0xFFF0FDFA),
-                              arrowColor: const Color(0xFF0D9488),
-                              onTap: () {},
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
+
 
                         // About Section
                         _buildAboutCard(),
@@ -812,7 +822,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Widget _buildSettingsItem({
-    required IconData icon,
+    IconData? icon,
+    Widget? customIcon,
     required Color iconColor,
     required Color iconBgColor,
     required String title,
@@ -839,7 +850,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   color: iconBgColor,
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: Icon(icon, color: iconColor, size: 16),
+                child: customIcon ?? Icon(icon, color: iconColor, size: 16),
               ),
               const SizedBox(width: 10),
               Expanded(

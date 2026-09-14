@@ -7,11 +7,19 @@ class PermissionService {
 
   PermissionService(this.user);
 
+  /// Roles that automatically bypass the role permission layer
+  static const Set<String> _bypassRoles = {
+    'owner',
+    'admin',
+    'superadmin',
+    'salon_owner',
+  };
+
   /// Checks if user has specific role permission.
-  /// Owner role automatically bypasses role permissions.
+  /// Owner/Admin roles automatically bypass role permissions.
   bool hasPermission(String permission) {
-    // Owner bypasses role permission layer
-    if (user.role.toLowerCase().trim() == 'owner') {
+    final role = user.role.toLowerCase().trim();
+    if (_bypassRoles.contains(role)) {
       return true;
     }
 

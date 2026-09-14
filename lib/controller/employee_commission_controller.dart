@@ -9,15 +9,38 @@ class EmployeeCommissionController extends ChangeNotifier {
   bool _isLoading = false;
   String? _errorMessage;
 
+  String _searchQuery = '';
+
   final Map<String, double> _inputPercentages = {};
   final Map<String, bool> _savingStatus = {};
 
   EmployeeCommissionDetail? _selectedDetail;
   bool _isDetailLoading = false;
 
-  List<EmployeeCommission> get employees => _employees;
+  List<EmployeeCommission> get employees => filteredEmployees;
+  List<EmployeeCommission> get rawEmployees => _employees;
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
+
+  String get searchQuery => _searchQuery;
+
+  int get totalEmployees => _employees.length;
+  int get commissionSetCount => _employees.where((e) => e.commissionPercentage > 0).length;
+  double get totalCollection => _employees.fold(0.0, (sum, e) => sum + e.totalCollection);
+  double get totalCommission => _employees.fold(0.0, (sum, e) => sum + e.commission);
+
+  List<EmployeeCommission> get filteredEmployees {
+    if (_searchQuery.trim().isEmpty) return _employees;
+    final q = _searchQuery.trim().toLowerCase();
+    return _employees.where((e) {
+      return e.name.toLowerCase().contains(q) || e.email.toLowerCase().contains(q);
+    }).toList();
+  }
+
+  void setSearchQuery(String query) {
+    _searchQuery = query;
+    notifyListeners();
+  }
 
   EmployeeCommissionDetail? get selectedDetail => _selectedDetail;
   bool get isDetailLoading => _isDetailLoading;

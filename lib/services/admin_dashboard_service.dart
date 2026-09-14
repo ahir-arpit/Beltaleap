@@ -4,11 +4,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../model/admin_stats_model.dart';
 import '../model/ai_stats_model.dart';
 import '../utils/api_constants.dart';
+import 'token_storage.dart';
 
 class AdminDashboardService {
   static Future<String?> _getToken() async {
+    final token = await TokenStorage.getToken();
+    if (token != null && token.isNotEmpty) return token;
+
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getString('token');
+    return prefs.getString('token') ?? prefs.getString('auth_token');
   }
 
   static Future<Map<String, String>> _headers() async {

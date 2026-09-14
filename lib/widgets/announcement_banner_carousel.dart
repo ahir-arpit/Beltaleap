@@ -52,26 +52,6 @@ class _AnnouncementBannerCarouselState
     super.dispose();
   }
 
-  // Fallback demo item matching screenshot exactly
-  Announcement get _fallbackAnnouncement {
-    return Announcement(
-      id: 'demo-1',
-      title: 'Raksha bandhan special discount',
-      description: 'This is our demo',
-      image: '',
-      priority: 'high',
-      isActive: true,
-      date: '28 to 01',
-      time: '',
-      actionButton: AnnouncementActionButton(
-        text: 'Click for avail this',
-        link: '',
-      ),
-      createdAt: '',
-      updatedAt: '',
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Consumer<AnnouncementController>(
@@ -79,8 +59,11 @@ class _AnnouncementBannerCarouselState
         final activeList =
             controller.announcements.where((a) => a.isActive).toList();
 
-        final items =
-            activeList.isNotEmpty ? activeList : [_fallbackAnnouncement];
+        if (activeList.isEmpty) {
+          return const SizedBox.shrink();
+        }
+
+        final items = activeList;
         final itemCount = items.length;
 
         return Container(
@@ -188,15 +171,13 @@ class _AnnouncementBannerCarouselState
 
     return InkWell(
       onTap: () {
-        if (announcement.id != 'demo-1') {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) =>
-                  AnnouncementDetailScreen(announcement: announcement),
-            ),
-          );
-        }
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) =>
+                AnnouncementDetailScreen(announcement: announcement),
+          ),
+        );
       },
       child: Row(
         children: [
@@ -310,15 +291,13 @@ class _AnnouncementBannerCarouselState
                   // Action Button
                   ElevatedButton(
                     onPressed: () {
-                      if (announcement.id != 'demo-1') {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => AnnouncementDetailScreen(
-                                announcement: announcement),
-                          ),
-                        );
-                      }
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => AnnouncementDetailScreen(
+                              announcement: announcement),
+                        ),
+                      );
                     },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF7E22CE),
@@ -368,17 +347,20 @@ class _AnnouncementBannerCarouselState
                   bottomRight: Radius.circular(20),
                 ),
               ),
-              child: hasImage
+              child: (hasImage && imageUrl.isNotEmpty)
                   ? Image.network(
                       imageUrl,
                       fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => const Center(
-                        child: Icon(
-                          Icons.campaign_outlined,
-                          size: 40,
-                          color: Color(0xFFC084FC),
-                        ),
-                      ),
+                      errorBuilder: (_, __, ___) {
+                        ApiConstants.markImageFailed(imageUrl);
+                        return const Center(
+                          child: Icon(
+                            Icons.campaign_outlined,
+                            size: 40,
+                            color: Color(0xFFC084FC),
+                          ),
+                        );
+                      },
                     )
                   : const Center(
                       child: Icon(

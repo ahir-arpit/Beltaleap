@@ -10,6 +10,7 @@ class BookingRequest {
   final String? notes;
   final String? owner;
   final DateTime createdAt;
+  final double totalPrice;
 
   BookingRequest({
     required this.id,
@@ -23,6 +24,7 @@ class BookingRequest {
     this.notes,
     this.owner,
     required this.createdAt,
+    this.totalPrice = 0.0,
   });
 
   factory BookingRequest.fromJson(Map<String, dynamic> json) {
@@ -53,23 +55,35 @@ class BookingRequest {
       parsedCreatedAt = DateTime.now();
     }
 
+    final price = double.tryParse(
+          (json['totalPrice'] ?? json['price'] ?? json['amount'] ?? 0).toString(),
+        ) ??
+        0.0;
+
     return BookingRequest(
       id: json['_id']?.toString() ?? json['id']?.toString() ?? '',
-      clientName: json['clientName']?.toString() ??
+      clientName: json['customerName']?.toString() ??
+          json['clientName']?.toString() ??
           json['client']?['name']?.toString() ??
+          json['name']?.toString() ??
           '',
-      clientPhone: json['clientPhone']?.toString() ??
+      clientPhone: json['customerPhone']?.toString() ??
+          json['clientPhone']?.toString() ??
           json['client']?['phone']?.toString() ??
+          json['phone']?.toString() ??
           '',
-      clientEmail: json['clientEmail']?.toString() ??
-          json['client']?['email']?.toString(),
+      clientEmail: json['customerEmail']?.toString() ??
+          json['clientEmail']?.toString() ??
+          json['client']?['email']?.toString() ??
+          json['email']?.toString(),
       services: parsedServices,
       date: parsedDate,
       time: json['time']?.toString() ?? '',
-      status: json['status']?.toString() ?? 'pending',
+      status: json['status']?.toString().trim().toLowerCase() ?? 'pending',
       notes: json['notes']?.toString(),
       owner: json['owner']?.toString(),
       createdAt: parsedCreatedAt,
+      totalPrice: price,
     );
   }
 
@@ -86,6 +100,7 @@ class BookingRequest {
       'notes': notes,
       'owner': owner,
       'createdAt': createdAt.toIso8601String(),
+      'totalPrice': totalPrice,
     };
   }
 }

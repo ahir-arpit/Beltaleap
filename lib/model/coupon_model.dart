@@ -7,6 +7,7 @@ class Coupon {
   final double maxDiscountAmount;
   final double minOrderAmount;
   final int maxUses;
+  final int usedCount;
   final int maxUsesPerUser;
   final String startDate;
   final String endDate;
@@ -25,6 +26,7 @@ class Coupon {
     required this.maxDiscountAmount,
     required this.minOrderAmount,
     required this.maxUses,
+    this.usedCount = 0,
     required this.maxUsesPerUser,
     required this.startDate,
     required this.endDate,
@@ -48,6 +50,12 @@ class Coupon {
       minOrderAmount:
           double.tryParse(json['minOrderAmount']?.toString() ?? '0') ?? 0,
       maxUses: int.tryParse(json['maxUses']?.toString() ?? '0') ?? 0,
+      usedCount: int.tryParse(json['usedCount']?.toString() ??
+              json['currentUses']?.toString() ??
+              json['used']?.toString() ??
+              json['timesUsed']?.toString() ??
+              '0') ??
+          0,
       maxUsesPerUser:
           int.tryParse(json['maxUsesPerUser']?.toString() ?? '0') ?? 0,
       startDate: json['startDate']?.toString() ?? '',
@@ -91,6 +99,8 @@ class CouponUsageLog {
   final String userId;
   final String userName;
   final String userEmail;
+  final String planName;
+  final String planStatus;
   final String usedAt;
 
   CouponUsageLog({
@@ -102,6 +112,8 @@ class CouponUsageLog {
     required this.userId,
     required this.userName,
     required this.userEmail,
+    this.planName = '',
+    this.planStatus = 'active',
     required this.usedAt,
   });
 
@@ -111,6 +123,12 @@ class CouponUsageLog {
         : <String, dynamic>{};
     final coupon = json['coupon'] is Map
         ? Map<String, dynamic>.from(json['coupon'])
+        : <String, dynamic>{};
+    final plan = json['plan'] is Map
+        ? Map<String, dynamic>.from(json['plan'])
+        : <String, dynamic>{};
+    final subscription = json['subscription'] is Map
+        ? Map<String, dynamic>.from(json['subscription'])
         : <String, dynamic>{};
 
     String rawType = json['type']?.toString() ??
@@ -130,6 +148,18 @@ class CouponUsageLog {
       }
     }
 
+    String parsedPlanName = json['planName']?.toString() ??
+        plan['name']?.toString() ??
+        subscription['planName']?.toString() ??
+        (subscription['plan'] is Map
+            ? subscription['plan']['name']?.toString()
+            : subscription['plan']?.toString()) ??
+        '';
+
+    String parsedPlanStatus = json['planStatus']?.toString() ??
+        subscription['status']?.toString() ??
+        'active';
+
     return CouponUsageLog(
       id: json['_id']?.toString() ?? json['id']?.toString() ?? '',
       couponCode: json['couponCode']?.toString() ??
@@ -148,6 +178,8 @@ class CouponUsageLog {
       userId: user['_id']?.toString() ?? user['id']?.toString() ?? '',
       userName: user['name']?.toString() ?? '',
       userEmail: user['email']?.toString() ?? '',
+      planName: parsedPlanName,
+      planStatus: parsedPlanStatus,
       usedAt:
           json['usedAt']?.toString() ?? json['createdAt']?.toString() ?? '',
     );

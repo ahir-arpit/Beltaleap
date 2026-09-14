@@ -2,7 +2,12 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:salon_app/model/portfolio_model.dart';
 
+import 'package:provider/provider.dart';
+import 'package:salon_app/controller/auth_controller.dart';
+import 'package:salon_app/controller/business_controller.dart';
 import 'package:salon_app/services/portfolio_service.dart';
+import 'package:salon_app/utils/permission_guard.dart';
+import 'package:salon_app/widgets/permission_dialogs.dart';
 import 'package:salon_app/view/add_portfolieo_item.dart';
 import 'package:salon_app/view/portfolieo_screeen.dart';
 import 'package:salon_app/view/reel_player_modal.dart';
@@ -48,6 +53,56 @@ class _PortfolioPageState extends State<PortfolioScreen> {
       }
     } catch (e) {
       print("PORTFOLIO SCREEN FETCH ERR: $e");
+    }
+  }
+
+  Future<void> _deleteItem(PortfolioItem item) async {
+    final user = context.read<AuthController>().user;
+    if (user != null) {
+      final allowed = checkPermission(
+        context: context,
+        user: user,
+        permission: AppPermissions.canDeletePortfolio,
+        deniedMessage: 'You do not have permission to delete portfolio items',
+        disabledMessage: 'Deleting portfolio items has been disabled',
+      );
+      if (!allowed) return;
+    }
+
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete Portfolio Item'),
+        content: Text('Are you sure you want to delete "${item.title}"?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true && mounted) {
+      try {
+        await PortfolioService.deletePortfolioItem(item.id);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Portfolio item deleted successfully')),
+          );
+          _loadPortfolioItems();
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Failed to delete item: $e')),
+          );
+        }
+      }
     }
   }
 
@@ -164,10 +219,27 @@ class _PortfolioPageState extends State<PortfolioScreen> {
               _circleIconButton(
                 icon: Icons.share_outlined,
                 onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => PortfolioQRScreen()),
-                  );
+                  final user = context.read<AuthController>().user;
+                  final business =
+                      context.read<BusinessController>().businessModel;
+                  final String bId =
+                      (business?.id != null && business!.id!.isNotEmpty)
+                          ? business.id!
+                          : (user?.id ?? '');
+                  if (bId.isNotEmpty) {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => PortfolioQRScreen(businessId: bId),
+                      ),
+                    );
+                  } else {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Unable to load business details.'),
+                      ),
+                    );
+                  }
                 },
               ),
               const SizedBox(width: 6),
@@ -244,6 +316,17 @@ class _PortfolioPageState extends State<PortfolioScreen> {
   }
 
   void _openAddDialog() {
+    final user = context.read<AuthController>().user;
+    if (user == null) return;
+    final allowed = checkPermission(
+      context: context,
+      user: user,
+      permission: AppPermissions.canEditPortfolio,
+      deniedMessage: 'You do not have permission to edit portfolio',
+      disabledMessage: 'Portfolio management has been disabled',
+    );
+    if (!allowed) return;
+
     showGeneralDialog(
       context: context,
       barrierDismissible: true,
@@ -498,6 +581,25 @@ class _PortfolioPageState extends State<PortfolioScreen> {
                               ),
                             ),
                           ),
+                        Positioned(
+                          top: 6,
+                          right: 6,
+                          child: GestureDetector(
+                            onTap: () => _deleteItem(item),
+                            child: Container(
+                              padding: const EdgeInsets.all(4),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withOpacity(0.6),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.delete_outline,
+                                color: Colors.white,
+                                size: 16,
+                              ),
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                   ),

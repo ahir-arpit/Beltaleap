@@ -59,13 +59,6 @@ class PaymentCollection {
   bool get isSubscribed => subscriptionId != null && subscriptionId!.isNotEmpty;
 
   factory PaymentCollection.fromJson(Map<String, dynamic> json) {
-    double parsedAmount = 0.0;
-    if (json['amount'] is num) {
-      parsedAmount = (json['amount'] as num).toDouble();
-    } else if (json['amount'] != null) {
-      parsedAmount = double.tryParse(json['amount'].toString()) ?? 0.0;
-    }
-
     DateTime? parsedDate;
     if (json['collectedAt'] != null) {
       parsedDate = DateTime.tryParse(json['collectedAt'].toString());
@@ -81,14 +74,19 @@ class PaymentCollection {
       referral: json['referral'] is Map
           ? Referral.fromJson(Map<String, dynamic>.from(json['referral'] as Map))
           : null,
-      amount: parsedAmount,
-      paymentType: json['paymentType']?.toString() ?? 'cash',
+      amount: _toDouble(json['amount']),
+      paymentType: json['paymentType']?.toString() ?? '',
       paymentDetails: json['paymentDetails']?.toString() ?? '',
       notes: json['notes']?.toString() ?? '',
       proofImage: json['proofImage']?.toString() ?? '',
       collectedAt: parsedDate,
       subscriptionId: json['subscriptionId']?.toString(),
     );
+  }
+
+  static double _toDouble(dynamic value) {
+    if (value is num) return value.toDouble();
+    return double.tryParse(value?.toString() ?? '0') ?? 0;
   }
 }
 
@@ -108,9 +106,9 @@ class Salesperson {
   factory Salesperson.fromJson(Map<String, dynamic> json) {
     return Salesperson(
       id: json['_id']?.toString() ?? json['id']?.toString() ?? '',
-      name: json['name']?.toString() ?? 'Unknown',
+      name: json['name']?.toString() ?? '',
       email: json['email']?.toString() ?? '',
-      role: json['role']?.toString() ?? 'salesperson',
+      role: json['role']?.toString() ?? '',
     );
   }
 }
@@ -135,7 +133,7 @@ class Referral {
   factory Referral.fromJson(Map<String, dynamic> json) {
     return Referral(
       id: json['_id']?.toString() ?? json['id']?.toString() ?? '',
-      name: json['name']?.toString() ?? json['ownerName']?.toString() ?? json['salonName']?.toString() ?? 'Client',
+      name: json['name']?.toString() ?? json['ownerName']?.toString() ?? json['salonName']?.toString() ?? '',
       email: json['email']?.toString() ?? '',
       referralCode: json['referralCode']?.toString() ?? json['code']?.toString() ?? '',
       salonName: json['salonName']?.toString() ?? '',

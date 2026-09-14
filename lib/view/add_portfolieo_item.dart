@@ -1,14 +1,21 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:provider/provider.dart';
+import 'package:salon_app/controller/auth_controller.dart';
+import 'package:salon_app/model/portfolio_model.dart';
 import 'package:salon_app/services/portfolio_service.dart';
+import 'package:salon_app/utils/permission_guard.dart';
+import 'package:salon_app/widgets/permission_dialogs.dart';
 
 class AddPortfolioDialog extends StatefulWidget {
   final String sectionTab;
+  final PortfolioItem? itemToEdit;
 
   const AddPortfolioDialog({
     super.key,
     this.sectionTab = 'Before / After',
+    this.itemToEdit,
   });
 
   @override
@@ -38,10 +45,14 @@ class _AddPortfolioDialogState extends State<AddPortfolioDialog> {
   @override
   void initState() {
     super.initState();
-    if (widget.sectionTab == 'Bride Gallery') {
-      _selectedCategory = 'bridal';
-    } else {
-      _selectedCategory = 'bridal';
+    _selectedCategory = 'bridal';
+    if (widget.itemToEdit != null) {
+      _titleController.text = widget.itemToEdit!.title;
+      _descriptionController.text = widget.itemToEdit!.description;
+      final cat = widget.itemToEdit!.category.toLowerCase();
+      if (_categories.any((c) => c['value'] == cat)) {
+        _selectedCategory = cat;
+      }
     }
   }
 
@@ -50,6 +61,7 @@ class _AddPortfolioDialogState extends State<AddPortfolioDialog> {
 
   bool get _isValid {
     if (_titleController.text.trim().isEmpty) return false;
+    if (widget.itemToEdit != null) return true;
     if (_isBrideGallery || _isReels) {
       return _singleImage != null;
     }
@@ -60,7 +72,7 @@ class _AddPortfolioDialogState extends State<AddPortfolioDialog> {
     final picker = ImagePicker();
     final picked =
         await picker.pickImage(source: ImageSource.gallery, imageQuality: 80);
-    if (picked == null) return;
+    if (picked == null || !mounted) return;
     setState(() {
       _singleImage = File(picked.path);
     });
@@ -70,7 +82,7 @@ class _AddPortfolioDialogState extends State<AddPortfolioDialog> {
     final picker = ImagePicker();
     final picked =
         await picker.pickImage(source: ImageSource.gallery, imageQuality: 80);
-    if (picked == null) return;
+    if (picked == null || !mounted) return;
     setState(() {
       if (isBefore) {
         _beforeImage = File(picked.path);
@@ -82,6 +94,17 @@ class _AddPortfolioDialogState extends State<AddPortfolioDialog> {
 
   Future<void> _submit() async {
     if (!_isValid || _isSubmitting) return;
+
+    final user = context.read<AuthController>().user;
+    if (user == null) return;
+    final allowed = checkPermission(
+      context: context,
+      user: user,
+      permission: AppPermissions.canEditPortfolio,
+      deniedMessage: 'You do not have permission to edit portfolio',
+      disabledMessage: 'Portfolio management has been disabled',
+    );
+    if (!allowed) return;
 
     setState(() {
       _isSubmitting = true;
@@ -96,7 +119,17 @@ class _AddPortfolioDialogState extends State<AddPortfolioDialog> {
     final description = _descriptionController.text.trim();
 
     try {
-      if (_isReels && _singleImage != null) {
+      if (widget.itemToEdit != null) {
+        await PortfolioService.updatePortfolioItem(
+          id: widget.itemToEdit!.id,
+          title: title,
+          category: categoryLabel,
+          description: description,
+          beforeImage: _beforeImage,
+          afterImage: _afterImage,
+          singleImage: _singleImage,
+        );
+      } else if (_isReels && _singleImage != null) {
         await PortfolioService.createReel(
           title: title,
           category: categoryLabel,

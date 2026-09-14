@@ -6,12 +6,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:salon_app/model/booking_model.dart';
 import '../utils/api_constants.dart';
 
+import 'token_storage.dart';
+
 class BookingApiService {
   // ================= TOKEN =================
 
   static Future<String?> _getToken() async {
+    final token = await TokenStorage.getToken();
+    if (token != null && token.isNotEmpty) return token;
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getString('token');
+    return prefs.getString('token') ?? prefs.getString('auth_token') ?? prefs.getString('admin_token');
   }
 
   // ================= HEADERS =================
@@ -82,13 +86,21 @@ class BookingApiService {
 
   static Future<List<BookingModel>> fetchRequests() async {
     try {
-      final url = Uri.parse(ApiConstants.bookingRequests);
+      var url = Uri.parse(ApiConstants.bookingRequests);
       debugPrint("REQUESTS URL => $url");
 
-      final response = await http.get(url, headers: await _headers());
+      var response = await http.get(url, headers: await _headers());
 
       debugPrint("FETCH REQUESTS STATUS => ${response.statusCode}");
       debugPrint("FETCH REQUESTS BODY => ${response.body}");
+
+      if (response.statusCode == 404) {
+        url = Uri.parse('${ApiConstants.bookingRequests}/owner');
+        debugPrint("TRYING REQUESTS URL WITH /owner => $url");
+        response = await http.get(url, headers: await _headers());
+        debugPrint("FETCH REQUESTS /owner STATUS => ${response.statusCode}");
+        debugPrint("FETCH REQUESTS /owner BODY => ${response.body}");
+      }
 
       if (response.statusCode == 200) {
         final dynamic decoded = jsonDecode(response.body);
@@ -98,78 +110,22 @@ class BookingApiService {
         } else if (decoded is Map<String, dynamic>) {
           final listData =
               decoded['requests'] ??
+              decoded['bookingRequests'] ??
               decoded['bookings'] ??
               decoded['data'] ??
               decoded['docs'];
           if (listData is List) listJson = listData;
         }
-        if (listJson.isNotEmpty) {
-          return listJson.map((e) => BookingModel.fromJson(e)).toList();
-        }
+        return listJson
+            .whereType<Map<String, dynamic>>()
+            .map((e) => BookingModel.fromJson(e))
+            .toList();
       }
     } catch (e) {
       debugPrint("FETCH REQUESTS ERROR => $e");
     }
 
-    // Fallback data matching Web screenshot requests when endpoint is empty
-    return [
-      BookingModel(
-        id: 'req1',
-        client: ClientModel(id: 'c1', name: 'Arpit', phone: '8954296624'),
-        services: [
-          ServiceItemModel(
-            id: 's1',
-            service: ServiceModel(
-              id: 's1',
-              name: 'Hair Cutting',
-              price: 50,
-              duration: 1,
-            ),
-            name: 'Hair Cutting',
-            price: 50,
-            duration: 1,
-          ),
-        ],
-        date: DateTime(2026, 9, 1),
-        time: '19:30',
-        status: 'accepted',
-        totalDuration: 1,
-        totalPrice: 50,
-        notes: 'Hiii',
-        owner: '',
-        createdBy: '',
-        createdAt: DateTime.now(),
-        updatedAt: DateTime.now(),
-      ),
-      BookingModel(
-        id: 'req2',
-        client: ClientModel(id: 'c2', name: 'Arpit', phone: '8954296624'),
-        services: [
-          ServiceItemModel(
-            id: 's2',
-            service: ServiceModel(
-              id: 's2',
-              name: 'Hair Cutting',
-              price: 50,
-              duration: 1,
-            ),
-            name: 'Hair Cutting',
-            price: 50,
-            duration: 1,
-          ),
-        ],
-        date: DateTime(2026, 8, 31),
-        time: '14:00',
-        status: 'expired',
-        totalDuration: 1,
-        totalPrice: 50,
-        notes: '',
-        owner: '',
-        createdBy: '',
-        createdAt: DateTime.now(),
-        updatedAt: DateTime.now(),
-      ),
-    ];
+    return [];
   }
 
   // ================= DELETE BOOKING =================
@@ -220,7 +176,7 @@ class BookingApiService {
       debugPrint("UPDATE STATUS => ${response.statusCode}");
       debugPrint("UPDATE RESPONSE => ${response.body}");
 
-      if (response.statusCode == 200) {
+      if (response.statusCode >= 200 && response.statusCode < 300) {
         final dynamic decoded = jsonDecode(response.body);
 
         Map<String, dynamic> bookingJson = {};
@@ -301,7 +257,10 @@ class BookingApiService {
         final dynamic decoded = jsonDecode(response.body);
         if (decoded is List) return decoded;
         if (decoded is Map<String, dynamic>) {
-          final listData = decoded['requests'] ?? decoded['data'];
+          final listData = decoded['requests'] ??
+              decoded['data'] ??
+              decoded['homeServiceRequests'] ??
+              decoded['invites'];
           if (listData is List) return listData;
         }
       }

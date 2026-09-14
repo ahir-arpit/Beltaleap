@@ -4,11 +4,15 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../model/company_agent_dashboard_model.dart';
 import '../utils/api_constants.dart';
+import 'token_storage.dart';
 
 class CompanyAgentDashboardService {
   static Future<String?> _getToken() async {
+    final token = await TokenStorage.getToken();
+    if (token != null && token.isNotEmpty) return token;
+
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getString('token');
+    return prefs.getString('token') ?? prefs.getString('auth_token');
   }
 
   Future<CompanyAgentDashboardModel> getDashboard({String? token}) async {

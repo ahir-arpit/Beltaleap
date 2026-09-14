@@ -18,6 +18,8 @@ class ServicesProductsController extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
   ServiceTypeFilter get selectedTypeFilter => _selectedTypeFilter;
   String get selectedCategory => _selectedCategory;
+  List<ServiceProductItem> get allItems => List.unmodifiable(_allItems);
+  List<ServiceProductItem> get services => _allItems.where((i) => i.type.toLowerCase() == 'service').isEmpty ? _allItems : _allItems.where((i) => i.type.toLowerCase() == 'service').toList();
 
   /// Dynamic category list built from data
   List<String> get categories {
@@ -110,10 +112,7 @@ class ServicesProductsController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      // Assuming ApiService is a normal class with instance methods
-      // If your ApiService uses static methods, just use ApiService.getServices() instead.
-      final apiService = ApiService();
-      _allItems = await apiService.getServices();
+      _allItems = await ApiService.getServices();
     } catch (e) {
       _errorMessage = e.toString();
       if (kDebugMode) {
@@ -129,6 +128,17 @@ class ServicesProductsController extends ChangeNotifier {
   void addItem(ServiceProductItem item) {
     _allItems = [item, ..._allItems];
     notifyListeners();
+  }
+
+  /// Update item in list (after update API call).
+  void updateItem(ServiceProductItem item) {
+    final idx = _allItems.indexWhere((i) => i.id == item.id);
+    if (idx != -1) {
+      _allItems[idx] = item;
+      notifyListeners();
+    } else {
+      addItem(item);
+    }
   }
 
   /// Remove item by id (after delete API call).

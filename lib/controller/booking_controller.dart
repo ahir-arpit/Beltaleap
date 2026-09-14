@@ -16,8 +16,18 @@ class BookingController extends ChangeNotifier {
 
   // Getters
   List<BookingModel> get bookings => _bookings;
-  List<BookingModel> get requests => _requests.isNotEmpty ? _requests : _bookings;
+  List<BookingModel> get requests => _requests;
   List<dynamic> get homeInvites => _homeInvites;
+  int get pendingRequestsCount =>
+      _requests.where((r) => r.status.toLowerCase().trim() == 'pending').length;
+
+  int get pendingHomeInvitesCount => _homeInvites.where((item) {
+        if (item is Map) {
+          final s = (item['status'] ?? '').toString().toLowerCase().trim();
+          return s == 'pending';
+        }
+        return false;
+      }).length;
   bool get isLoading => _isLoading;
   String? get error => _error;
 
@@ -141,7 +151,11 @@ class BookingController extends ChangeNotifier {
       final index = _bookings.indexWhere((b) => b.id == id);
 
       if (index != -1) {
-        _bookings[index] = updatedBooking;
+        if (updatedBooking.id.isNotEmpty) {
+          _bookings[index] = updatedBooking;
+        } else {
+          _bookings[index] = _bookings[index].copyWith(status: newStatus);
+        }
       } else {
         await fetchBookings();
       }
@@ -188,8 +202,7 @@ class BookingController extends ChangeNotifier {
       if (_selectedStatus != 'All Status') {
         final bStatus = booking.status.toLowerCase();
         if (_selectedStatus == 'Upcoming') {
-          if (bStatus != 'pending' &&
-              bStatus != 'confirmed' &&
+          if (bStatus != 'confirmed' &&
               bStatus != 'upcoming' &&
               bStatus != 'scheduled') {
             return false;
@@ -201,6 +214,8 @@ class BookingController extends ChangeNotifier {
         } else if (_selectedStatus == 'Completed' && bStatus != 'completed') {
           return false;
         } else if (_selectedStatus == 'Cancelled' && bStatus != 'cancelled') {
+          return false;
+        } else if (_selectedStatus == 'No Show' && bStatus != 'no-show') {
           return false;
         }
       }
@@ -240,7 +255,10 @@ class BookingController extends ChangeNotifier {
 
       // 3. Filter by Client
       if (_selectedClient != 'All Clients') {
-        if (booking.client.name.trim() != _selectedClient.trim()) {
+        final sc = _selectedClient.trim().toLowerCase();
+        final cName = booking.client.name.trim().toLowerCase();
+        final cId = booking.clientId.toLowerCase();
+        if (cName != sc && cId != sc && !cName.contains(sc)) {
           return false;
         }
       }

@@ -268,7 +268,20 @@ class _AdminSalonsScreenState extends State<AdminSalonsScreen> {
                                 ? _buildErrorView(context, controller)
                                 : controller.filteredSalons.isEmpty
                                     ? _buildEmptyView()
-                                    : _buildSalonsTableView(context, controller),
+                                    : LayoutBuilder(
+                                        builder: (context, constraints) {
+                                          if (constraints.maxWidth < 600) {
+                                            return _buildSalonsListView(
+                                              context,
+                                              controller,
+                                            );
+                                          }
+                                          return _buildSalonsTableView(
+                                            context,
+                                            controller,
+                                          );
+                                        },
+                                      ),
                       ),
                     ),
                   ),
@@ -389,6 +402,196 @@ class _AdminSalonsScreenState extends State<AdminSalonsScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  // Salons Mobile ListView Component
+  Widget _buildSalonsListView(
+    BuildContext context,
+    AdminSalonsController controller,
+  ) {
+    return ListView.builder(
+      padding: const EdgeInsets.all(16),
+      itemCount: controller.filteredSalons.length,
+      itemBuilder: (context, index) {
+        final salon = controller.filteredSalons[index];
+        return _buildSalonCard(context, controller, salon);
+      },
+    );
+  }
+
+  // Web-styled Salon Card Widget for Mobile Layout
+  Widget _buildSalonCard(
+    BuildContext context,
+    AdminSalonsController controller,
+    AdminSalonModel salon,
+  ) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFF1F5F9)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.02),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: InkWell(
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => AdminSalonDetailScreen(salonId: salon.id),
+            ),
+          );
+        },
+        child: Column(
+          children: [
+            Row(
+              children: [
+                _buildSalonAvatar(salon),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        salon.businessName,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF0F172A),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        salon.description.isNotEmpty
+                            ? salon.description
+                            : 'No description',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: Color(0xFF94A3B8),
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+                // Status Badge matching Web design (Green dot + Active text)
+                GestureDetector(
+                  onTap: () async {
+                    final newStatus = await controller.updateSalonStatus(
+                      salonId: salon.id,
+                      isActive: !salon.isActive,
+                    );
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            newStatus
+                                ? '${salon.businessName} activated'
+                                : '${salon.businessName} deactivated',
+                          ),
+                          backgroundColor:
+                              newStatus ? Colors.green : Colors.orange,
+                        ),
+                      );
+                    }
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: salon.isActive
+                          ? const Color(0xFFDCFCE7)
+                          : const Color(0xFFFEE2E2),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 6,
+                          height: 6,
+                          decoration: BoxDecoration(
+                            color: salon.isActive
+                                ? const Color(0xFF16A34A)
+                                : Colors.redAccent,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          salon.isActive ? 'Active' : 'Inactive',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: salon.isActive
+                                ? const Color(0xFF16A34A)
+                                : Colors.redAccent,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            const Divider(color: Color(0xFFF1F5F9), height: 1),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.location_city_outlined,
+                      size: 14,
+                      color: Color(0xFF64748B),
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      salon.address?.city ?? 'N/A',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF0F172A),
+                      ),
+                    ),
+                  ],
+                ),
+                Row(
+                  children: [
+                    const Text(
+                      'View Details',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF9333EA),
+                      ),
+                    ),
+                    const SizedBox(width: 2),
+                    const Icon(
+                      Icons.chevron_right,
+                      size: 16,
+                      color: Color(0xFF9333EA),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

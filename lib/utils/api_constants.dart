@@ -3,20 +3,64 @@ import 'dart:io';
 class ApiConstants {
   static const String baseUrl = 'https://beautyleap.onrender.com/api';
 
+  static final Map<String, bool> _localFileCache = <String, bool>{};
+  static final Set<String> _failedImageUrls = <String>{};
+
+  static bool isImageFailed(String? path) {
+    if (path == null || path.trim().isEmpty) return true;
+    final trimmed = path.trim().replaceAll('\\', '/');
+    return _failedImageUrls.contains(trimmed);
+  }
+
+  static void markImageFailed(String? path) {
+    if (path != null && path.trim().isNotEmpty) {
+      final trimmed = path.trim().replaceAll('\\', '/');
+      _failedImageUrls.add(trimmed);
+    }
+  }
+
   static String imageUrl(String? path) {
     if (path == null || path.trim().isEmpty) {
       return '';
     }
     final trimmed = path.trim().replaceAll('\\', '/');
-    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+    if (_failedImageUrls.contains(trimmed)) {
+      return '';
+    }
+    if (trimmed.startsWith('http://') ||
+        trimmed.startsWith('https://') ||
+        trimmed.startsWith('data:')) {
       return trimmed;
     }
-    // Return original path if it exists on local device/disk
-    try {
-      if (File(path).existsSync()) {
+
+    // Fast-path backend relative paths to skip unnecessary disk I/O
+    if (trimmed.startsWith('/uploads') ||
+        trimmed.startsWith('uploads/') ||
+        trimmed.startsWith('/images') ||
+        trimmed.startsWith('images/')) {
+      final domain = baseUrl.replaceAll('/api', '');
+      return trimmed.startsWith('/') ? '$domain$trimmed' : '$domain/$trimmed';
+    }
+
+    // Cache local file existence check to eliminate blocking main-thread I/O during list scrolling
+    if (_localFileCache.containsKey(path)) {
+      if (_localFileCache[path] == true) {
         return path;
       }
-    } catch (_) {}
+    } else {
+      try {
+        final exists = File(path).existsSync();
+        if (_localFileCache.length > 500) {
+          _localFileCache.clear();
+        }
+        _localFileCache[path] = exists;
+        if (exists) {
+          return path;
+        }
+      } catch (_) {
+        _localFileCache[path] = false;
+      }
+    }
 
     final domain = baseUrl.replaceAll('/api', '');
     if (trimmed.startsWith('/')) {
@@ -33,6 +77,8 @@ class ApiConstants {
   static const String profile = '$baseUrl/auth/me';
   static const String updateProfile = '$baseUrl/auth/me';
   static const String services = '$baseUrl/services';
+  static String updateService(String id) => '$baseUrl/services/$id';
+  static String deleteService(String id) => '$baseUrl/services/$id';
   static const String updatePassword = '$baseUrl/auth/update-password';
 
   static const String dashboardStats = '$baseUrl/dashboard/stats';
@@ -74,9 +120,9 @@ class ApiConstants {
   static String cancelBooking(String id) => '$baseUrl/bookings/$id';
 
   // Home Service Requests
-  static const String homeServiceRequests = '$baseUrl/home-service-requests';
+  static const String homeServiceRequests = '$baseUrl/home-service-requests/owner';
   static String updateHomeServiceStatus(String id) =>
-      '$baseUrl/home-service-requests/$id';
+      '$baseUrl/home-service-requests/$id/status';
 
   // Clients
   static const String clients = '$baseUrl/clients';
@@ -102,6 +148,7 @@ class ApiConstants {
 
   // AI Chat
   static const String aiChat = '$baseUrl/ai/chat';
+  static const String aiChatHistory = '$baseUrl/ai/chat-history';
 
   // Portfolio
   static const String portfolio = '$baseUrl/portfolio';
@@ -124,7 +171,12 @@ class ApiConstants {
       '$baseUrl/shop/orders/$id/status';
 
   // Shop Items
-  static String shopItems({String? type, bool? isActive}) {
+  static String exploreShopItems({String type = 'all'}) {
+    final selectedType = type.isEmpty ? 'all' : type.toLowerCase();
+    return '$baseUrl/shop/explore/all?type=$selectedType';
+  }
+
+  static String myShopItems({String? type, bool? isActive}) {
     final params = <String>[];
     final selectedType = (type == null || type.isEmpty)
         ? 'all'
@@ -135,6 +187,9 @@ class ApiConstants {
     }
     return '$baseUrl/shop?${params.join('&')}';
   }
+
+  static String shopItems({String? type, bool? isActive}) =>
+      myShopItems(type: type, isActive: isActive);
 
   static const String createShopItem = '$baseUrl/shop';
   static String updateShopItem(String id) => '$baseUrl/shop/$id';
@@ -156,11 +211,14 @@ class ApiConstants {
 
   // Support Tickets
   static const String supportTickets = '$baseUrl/support/tickets';
-  static const String createTicketEndpoint = '$baseUrl/support';
-  static const String adminSupport = '$baseUrl/admin/support';
-  static String adminSupportById(String id) => '$baseUrl/admin/support/$id';
+  static const String createTicketEndpoint = '$baseUrl/support/tickets';
+  static const String adminSupportTickets = '$baseUrl/admin/support/tickets';
+  static const String adminSupport = '$baseUrl/admin/support/tickets';
+  static String adminSupportById(String id) => '$baseUrl/admin/support/tickets/$id';
   static String adminSupportStatus(String id) =>
-      '$baseUrl/admin/support/$id/status';
+      '$baseUrl/admin/support/tickets/$id/status';
+  static String adminSupportTicketStatus(String id) =>
+      '$baseUrl/admin/support/tickets/$id/status';
   static String supportTicketById(String id) => '$baseUrl/support/tickets/$id';
   static String supportTicketResponse(String id) =>
       '$baseUrl/support/tickets/$id/response';
@@ -196,6 +254,8 @@ class ApiConstants {
 
   static const String adminSubscriptionPayments =
       '$baseUrl/admin/subscription-payments';
+  static const String subscriptionPaymentsAll =
+      '$baseUrl/subscription/payments/all';
   static const String adminPaymentCollections =
       '$baseUrl/admin/payment-collections';
   static String subscriptionActivation(String collectionId) =>
@@ -232,6 +292,8 @@ class ApiConstants {
   static const String agentsWithAreas = '$baseUrl/admin/agents-with-areas';
   static String memberPerformance(String userId) =>
       '$baseUrl/admin/team-performance/$userId';
+  static String memberPerformanceFull(String userId) =>
+      '$baseUrl/admin/team-performance/$userId/full';
   static String areaHistory(String userId) =>
       '$baseUrl/admin/area-history/$userId';
   static String adminChangeUserPassword(String userId) =>
@@ -269,6 +331,11 @@ class ApiConstants {
     }
     return '$baseUrl/subscription/audit-logs/all?actionType=${Uri.encodeComponent(actionType)}';
   }
+
+  // AI Offers Endpoints
+  static const String aiRecommendedOffers = '$baseUrl/ai/recommended-offers';
+  static const String aiPersonalizedOffer = '$baseUrl/ai/personalized-offer';
+  static const String aiGenerateMessage = '$baseUrl/ai/generate-message';
 }
 
 // https://beautyleap.onrender.com/api/auth/business

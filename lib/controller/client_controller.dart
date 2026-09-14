@@ -11,6 +11,7 @@ class ClientController extends ChangeNotifier {
   String _filter = 'All';
 
   List<ClientModel> get clients => _filtered;
+  List<ClientModel> get filteredClients => _filtered;
   bool get isLoading => _isLoading;
   String? get error => _error;
   String get filter => _filter;
@@ -20,6 +21,22 @@ class ClientController extends ChangeNotifier {
   int get regularCount  => _clients.where((c) => c.customerType == 'regular').length;
   int get vipCount      => _clients.where((c) => c.customerType == 'vip').length;
   int get inactiveCount => _clients.where((c) => c.status == 'inactive').length;
+
+  List<ClientModel> get todaysBirthdays {
+    final now = DateTime.now();
+    return _clients.where((c) {
+      if (c.birthday == null) return false;
+      return c.birthday!.month == now.month && c.birthday!.day == now.day;
+    }).toList();
+  }
+
+  List<ClientModel> get todaysAnniversaries {
+    final now = DateTime.now();
+    return _clients.where((c) {
+      if (c.anniversary == null) return false;
+      return c.anniversary!.month == now.month && c.anniversary!.day == now.day;
+    }).toList();
+  }
 
   // ── Load Clients ──────────────────────────────────────────
   Future<void> loadClients() async {

@@ -118,10 +118,46 @@ class ServiceProductItem {
       'type': type,
       'category': category,
       'badge': badge,
-      'duration_minutes': durationMinutes,
+      'duration_minutes': durationMinutes ?? duration,
       'description': description,
-      'image_url': imageUrl,
+      'image_url': imageUrl ?? image,
+      'isActive': isActive,
     };
   }
-  
+
+  ServiceProductItem copyWith({
+    String? id,
+    String? name,
+    String? type,
+    String? category,
+    double? price,
+    int? duration,
+    String? badge,
+    String? image,
+    bool? isActive,
+    String? owner,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    int? durationMinutes,
+    String? description,
+    String? imageUrl,
+  }) {
+    return ServiceProductItem(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      type: type ?? this.type,
+      category: category ?? this.category,
+      price: price ?? this.price,
+      duration: duration ?? this.duration,
+      badge: badge ?? this.badge,
+      image: image ?? this.image,
+      isActive: isActive ?? this.isActive,
+      owner: owner ?? this.owner,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      durationMinutes: durationMinutes ?? this.durationMinutes,
+      description: description ?? this.description,
+      imageUrl: imageUrl ?? this.imageUrl,
+    );
+  }
 }

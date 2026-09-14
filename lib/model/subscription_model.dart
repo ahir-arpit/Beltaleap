@@ -1,21 +1,37 @@
 class SubscriptionPlan {
   final String id;
   final String name;
-  final double price;
-  final double? originalPrice;
+  final String slug;
   final int duration;
+  final String durationUnit;
+  final double originalPrice;
+  final double price;
+  final String currency;
+  final String description;
   final List<String> features;
+  final int freeDays;
+  final int freeMonths;
+  final String? badge;
   final bool isActive;
+  final int sortOrder;
   final DateTime? createdAt;
 
   SubscriptionPlan({
     required this.id,
     required this.name,
-    required this.price,
-    this.originalPrice,
+    this.slug = '',
     required this.duration,
+    this.durationUnit = 'year',
+    this.originalPrice = 0.0,
+    required this.price,
+    this.currency = 'INR',
+    this.description = '',
     required this.features,
+    this.freeDays = 0,
+    this.freeMonths = 0,
+    this.badge,
     required this.isActive,
+    this.sortOrder = 0,
     this.createdAt,
   });
 
@@ -23,39 +39,45 @@ class SubscriptionPlan {
     List<String> parsedFeatures = [];
     if (json['features'] is List) {
       parsedFeatures = (json['features'] as List).map((e) => e.toString()).toList();
-    } else if (json['features'] != null) {
+    } else if (json['features'] != null && json['features'].toString().isNotEmpty) {
       parsedFeatures = [json['features'].toString()];
     }
 
-    double parsedPrice = 0.0;
-    if (json['price'] is num) {
-      parsedPrice = (json['price'] as num).toDouble();
-    } else if (json['price'] != null) {
-      parsedPrice = double.tryParse(json['price'].toString()) ?? 0.0;
+    double parseNumToDouble(dynamic val, [double defaultVal = 0.0]) {
+      if (val is num) return val.toDouble();
+      if (val != null) return double.tryParse(val.toString()) ?? defaultVal;
+      return defaultVal;
     }
 
-    double? parsedOriginal;
-    if (json['originalPrice'] is num) {
-      parsedOriginal = (json['originalPrice'] as num).toDouble();
-    } else if (json['originalPrice'] != null) {
-      parsedOriginal = double.tryParse(json['originalPrice'].toString());
+    int parseNumToInt(dynamic val, [int defaultVal = 0]) {
+      if (val is num) return val.toInt();
+      if (val != null) return int.tryParse(val.toString()) ?? defaultVal;
+      return defaultVal;
     }
 
-    int parsedDuration = 0;
-    if (json['duration'] is num) {
-      parsedDuration = (json['duration'] as num).toInt();
-    } else if (json['duration'] != null) {
-      parsedDuration = int.tryParse(json['duration'].toString()) ?? 0;
-    }
+    double mainPrice = parseNumToDouble(
+      json['price'] ?? json['amount'] ?? json['discountPrice'] ?? json['finalAmount'],
+    );
+    double origPrice = parseNumToDouble(
+      json['originalPrice'] ?? json['mrp'] ?? json['originalAmount'],
+    );
 
     return SubscriptionPlan(
       id: json['_id']?.toString() ?? json['id']?.toString() ?? '',
       name: json['name']?.toString() ?? '',
-      price: parsedPrice,
-      originalPrice: parsedOriginal,
-      duration: parsedDuration,
+      slug: json['slug']?.toString() ?? '',
+      duration: parseNumToInt(json['duration']),
+      durationUnit: json['durationUnit']?.toString() ?? 'year',
+      originalPrice: origPrice,
+      price: mainPrice,
+      currency: json['currency']?.toString() ?? 'INR',
+      description: json['description']?.toString() ?? '',
       features: parsedFeatures,
+      freeDays: parseNumToInt(json['freeDays'] ?? json['bonusDays'] ?? json['trialDays']),
+      freeMonths: parseNumToInt(json['freeMonths'] ?? json['bonusMonths']),
+      badge: json['badge']?.toString(),
       isActive: json['isActive'] == true,
+      sortOrder: parseNumToInt(json['sortOrder']),
       createdAt: json['createdAt'] != null
           ? DateTime.tryParse(json['createdAt'].toString())
           : null,
@@ -66,7 +88,8 @@ class SubscriptionPlan {
 class CurrentSubscription {
   final String id;
   final String owner;
-  final SubscriptionPlan plan;
+  final String planId;
+  final SubscriptionPlan? plan;
   final String status;
   final DateTime startDate;
   final DateTime endDate;
@@ -75,7 +98,8 @@ class CurrentSubscription {
   CurrentSubscription({
     required this.id,
     required this.owner,
-    required this.plan,
+    required this.planId,
+    this.plan,
     required this.status,
     required this.startDate,
     required this.endDate,
@@ -83,18 +107,30 @@ class CurrentSubscription {
   });
 
   factory CurrentSubscription.fromJson(Map<String, dynamic> json) {
+    String pId = '';
+    SubscriptionPlan? pObj;
+
+    if (json['planId'] != null) {
+      pId = json['planId'].toString();
+    }
+
+    if (json['plan'] is Map<String, dynamic>) {
+      pObj = SubscriptionPlan.fromJson(json['plan']);
+      if (pId.isEmpty) pId = pObj.id;
+    } else if (json['plan'] is String) {
+      if (pId.isEmpty) pId = json['plan'].toString();
+    }
+
     return CurrentSubscription(
-      id: json['_id'] ?? json['id'] ?? '',
+      id: json['_id']?.toString() ?? json['id']?.toString() ?? '',
       owner: json['owner'] is Map
-          ? (json['owner']['_id'] ?? '')
+          ? (json['owner']['_id']?.toString() ?? '')
           : (json['owner']?.toString() ?? ''),
-      plan: SubscriptionPlan.fromJson(
-          json['plan'] is Map<String, dynamic> ? json['plan'] : {}),
-      status: json['status'] ?? 'active',
-      startDate:
-          DateTime.tryParse(json['startDate']?.toString() ?? '') ?? DateTime.now(),
-      endDate:
-          DateTime.tryParse(json['endDate']?.toString() ?? '') ?? DateTime.now(),
+      planId: pId,
+      plan: pObj,
+      status: json['status']?.toString().toLowerCase() ?? 'active',
+      startDate: DateTime.tryParse(json['startDate']?.toString() ?? '') ?? DateTime.now(),
+      endDate: DateTime.tryParse(json['endDate']?.toString() ?? '') ?? DateTime.now(),
       createdAt: json['createdAt'] != null
           ? DateTime.tryParse(json['createdAt'].toString())
           : null,
@@ -110,26 +146,43 @@ class CurrentSubscription {
 class CouponValidationResponse {
   final bool valid;
   final Coupon? coupon;
+  final double? originalAmount;
+  final double? discountAmount;
+  final double? finalAmount;
   final double? discountedPrice;
   final String? message;
 
   CouponValidationResponse({
     required this.valid,
     this.coupon,
+    this.originalAmount,
+    this.discountAmount,
+    this.finalAmount,
     this.discountedPrice,
     this.message,
   });
 
   factory CouponValidationResponse.fromJson(Map<String, dynamic> json) {
+    double parseNum(dynamic val) {
+      if (val is num) return val.toDouble();
+      if (val != null) return double.tryParse(val.toString()) ?? 0.0;
+      return 0.0;
+    }
+
+    final orig = parseNum(json['originalAmount']);
+    final disc = parseNum(json['discountAmount']);
+    final fin = parseNum(json['finalAmount'] ?? json['discountedPrice']);
+
     return CouponValidationResponse(
-      valid: json['valid'] ?? false,
+      valid: json['valid'] == true || json['success'] == true,
       coupon: json['coupon'] != null && json['coupon'] is Map<String, dynamic>
           ? Coupon.fromJson(json['coupon'])
           : null,
-      discountedPrice: json['discountedPrice'] != null
-          ? (json['discountedPrice'] as num).toDouble()
-          : null,
-      message: json['message'],
+      originalAmount: orig,
+      discountAmount: disc,
+      finalAmount: fin,
+      discountedPrice: fin,
+      message: json['message']?.toString(),
     );
   }
 }
@@ -155,13 +208,17 @@ class Coupon {
 
   factory Coupon.fromJson(Map<String, dynamic> json) {
     return Coupon(
-      id: json['_id'] ?? json['id'] ?? '',
-      code: json['code'] ?? '',
-      discountType: json['discountType'] ?? '',
-      discountValue: (json['discountValue'] ?? 0).toDouble(),
-      maxUses: json['maxUses'] ?? 0,
-      usedCount: json['usedCount'] ?? 0,
-      applicablePlans: List<String>.from(json['applicablePlans'] ?? []),
+      id: json['_id']?.toString() ?? json['id']?.toString() ?? '',
+      code: json['code']?.toString() ?? '',
+      discountType: json['discountType']?.toString() ?? '',
+      discountValue: (json['discountValue'] is num)
+          ? (json['discountValue'] as num).toDouble()
+          : (double.tryParse(json['discountValue']?.toString() ?? '0') ?? 0.0),
+      maxUses: (json['maxUses'] is num) ? (json['maxUses'] as num).toInt() : 0,
+      usedCount: (json['usedCount'] is num) ? (json['usedCount'] as num).toInt() : 0,
+      applicablePlans: json['applicablePlans'] is List
+          ? List<String>.from(json['applicablePlans'].map((e) => e.toString()))
+          : [],
     );
   }
 }

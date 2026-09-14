@@ -1,14 +1,18 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
-import 'package:http/http.dart' as http;
+import 'api_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../model/admin_salon_model.dart';
 import '../utils/api_constants.dart';
+import 'token_storage.dart';
 
 class AdminSalonService {
   static Future<String?> _getToken() async {
+    final token = await TokenStorage.getToken();
+    if (token != null && token.isNotEmpty) return token;
+
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getString('token');
+    return prefs.getString('token') ?? prefs.getString('auth_token');
   }
 
   static Future<Map<String, String>> _headers() async {
@@ -26,7 +30,7 @@ class AdminSalonService {
       final headers = await _headers();
       final url = Uri.parse(ApiConstants.adminSalons);
 
-      final response = await http.get(url, headers: headers);
+      final response = await ApiClient.get(url, headers: headers);
       debugPrint('ADMIN SALONS STATUS: ${response.statusCode}');
       debugPrint('ADMIN SALONS DATA: ${response.body}');
 
@@ -65,7 +69,7 @@ class AdminSalonService {
       final headers = await _headers();
       final url = Uri.parse(ApiConstants.adminSalonDetail(salonId));
 
-      final response = await http.get(url, headers: headers);
+      final response = await ApiClient.get(url, headers: headers);
       debugPrint('SALON DETAIL STATUS: ${response.statusCode}');
 
       if (response.statusCode == 200 || response.statusCode == 201) {
@@ -95,7 +99,7 @@ class AdminSalonService {
       final headers = await _headers();
       final url = Uri.parse(ApiConstants.adminSalonStatus(salonId));
 
-      final response = await http.patch(
+      final response = await ApiClient.patch(
         url,
         headers: headers,
         body: jsonEncode({'isActive': isActive}),

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import '../controller/subscription_payment_controller.dart';
-import '../model/subscription_payment_model.dart';
 
 class SubscriptionPaymentsScreen extends StatefulWidget {
   const SubscriptionPaymentsScreen({super.key});
@@ -16,6 +15,8 @@ class _SubscriptionPaymentsScreenState extends State<SubscriptionPaymentsScreen>
   final TextEditingController _searchController = TextEditingController();
 
   final List<String> _statuses = ['all', 'completed', 'pending', 'failed', 'refunded'];
+
+  final List<int> _years = [2024, 2025, 2026, 2027];
 
   @override
   void initState() {
@@ -46,12 +47,12 @@ class _SubscriptionPaymentsScreenState extends State<SubscriptionPaymentsScreen>
     }
 
     final StringBuffer csv = StringBuffer();
-    csv.writeln('Owner Name,Owner Email,Amount,Discount,Coupon,Status,Date');
+    csv.writeln('Owner Name,Owner Email,Plan,Amount,Discount,Coupon,Status,Date');
     for (final p in payments) {
-      final name = p.owner?.name ?? 'Unknown';
-      final email = p.owner?.email ?? '';
-      final dateStr = p.createdAt != null ? DateFormat('yyyy-MM-dd').format(p.createdAt!) : '';
-      csv.writeln('"$name","$email",${p.amount},${p.discount},"${p.coupon ?? '-'}","${p.status}","$dateStr"');
+      final name = p.owner.name.isNotEmpty ? p.owner.name : 'Unknown';
+      final email = p.owner.email;
+      final dateStr = DateFormat('yyyy-MM-dd').format(p.paymentDate);
+      csv.writeln('"$name","$email","${p.plan}",${p.amount},${p.discount},"${p.coupon ?? '-'}","${p.status}","$dateStr"');
     }
 
     Clipboard.setData(ClipboardData(text: csv.toString()));
@@ -76,10 +77,6 @@ class _SubscriptionPaymentsScreenState extends State<SubscriptionPaymentsScreen>
           icon: const Icon(Icons.arrow_back, color: Colors.white),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text(
-          'Subscription Payments',
-          style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
-        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh, color: Colors.white),
@@ -98,19 +95,19 @@ class _SubscriptionPaymentsScreenState extends State<SubscriptionPaymentsScreen>
               _buildHeaderCard(),
               const SizedBox(height: 16),
 
-              // Summary Cards (Total Revenue, Total Discount, Total Profit)
+              // Top Cards: Total Revenue, Total Discount, Total Profit
               _buildSummaryRow(),
               const SizedBox(height: 16),
 
-              // Status Filter Pills Bar
-              _buildStatusFilterBar(),
+              // Filter Section: Status Chips + Month & Year Selectors
+              _buildFilterSection(),
               const SizedBox(height: 16),
 
-              // Search & Filter Bar
+              // Search Bar
               _buildSearchBar(),
               const SizedBox(height: 16),
 
-              // Payments Table / List Container
+              // Payments Transactions Container
               _buildPaymentsContainer(),
               const SizedBox(height: 24),
             ],
@@ -150,7 +147,7 @@ class _SubscriptionPaymentsScreenState extends State<SubscriptionPaymentsScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Subscription Payments',
+                  'Payment Overview',
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
@@ -183,13 +180,18 @@ class _SubscriptionPaymentsScreenState extends State<SubscriptionPaymentsScreen>
   }
 
   Widget _buildSummaryRow() {
+    final summary = _controller.summary;
+    final rev = summary?.totalRevenue ?? _controller.totalRevenue;
+    final disc = summary?.totalDiscount ?? _controller.totalDiscount;
+    final prof = summary?.totalProfit ?? _controller.totalProfit;
+
     return LayoutBuilder(
       builder: (ctx, constraints) {
         final isMobile = constraints.maxWidth < 600;
 
         final card1 = _summaryCard(
           title: 'Total Revenue',
-          value: _controller.totalRevenue,
+          value: rev,
           icon: Icons.attach_money_outlined,
           iconBg: const Color(0xFFDCFCE7),
           iconColor: const Color(0xFF16A34A),
@@ -198,7 +200,7 @@ class _SubscriptionPaymentsScreenState extends State<SubscriptionPaymentsScreen>
 
         final card2 = _summaryCard(
           title: 'Total Discount',
-          value: _controller.totalDiscount,
+          value: disc,
           icon: Icons.local_offer_outlined,
           iconBg: const Color(0xFFF3E8FF),
           iconColor: const Color(0xFF8947C5),
@@ -207,7 +209,7 @@ class _SubscriptionPaymentsScreenState extends State<SubscriptionPaymentsScreen>
 
         final card3 = _summaryCard(
           title: 'Total Profit',
-          value: _controller.totalProfit,
+          value: prof,
           icon: Icons.trending_up_outlined,
           iconBg: const Color(0xFFE0F2FE),
           iconColor: const Color(0xFF0284C7),
@@ -296,7 +298,7 @@ class _SubscriptionPaymentsScreenState extends State<SubscriptionPaymentsScreen>
     );
   }
 
-  Widget _buildStatusFilterBar() {
+  Widget _buildFilterSection() {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -310,38 +312,131 @@ class _SubscriptionPaymentsScreenState extends State<SubscriptionPaymentsScreen>
           ),
         ],
       ),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: _statuses.map((status) {
-            final isSelected = _controller.selectedStatus.toLowerCase() == status.toLowerCase();
-            final label = status[0].toUpperCase() + status.substring(1);
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Status Chips Bar
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: _statuses.map((status) {
+                final isSelected = _controller.selectedStatus.toLowerCase() == status.toLowerCase();
+                final label = status[0].toUpperCase() + status.substring(1);
 
-            return Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: InkWell(
-                onTap: () => _controller.changeStatus(status: status),
-                borderRadius: BorderRadius.circular(10),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: isSelected ? const Color(0xFF8947C5) : const Color(0xFFF1F5F9),
+                return Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: InkWell(
+                    onTap: () => _controller.changeStatus(status: status),
                     borderRadius: BorderRadius.circular(10),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: isSelected ? const Color(0xFF8947C5) : const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        label,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+                          color: isSelected ? Colors.white : const Color(0xFF475569),
+                        ),
+                      ),
+                    ),
                   ),
-                  child: Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                      color: isSelected ? Colors.white : const Color(0xFF475569),
+                );
+              }).toList(),
+            ),
+          ),
+          const SizedBox(height: 12),
+          const Divider(height: 1, color: Color(0xFFF1F5F9)),
+          const SizedBox(height: 8),
+
+          // Month and Year Dropdowns Row
+          Row(
+            children: [
+              const Icon(Icons.filter_alt_outlined, size: 18, color: Color(0xFF64748B)),
+              const SizedBox(width: 6),
+              const Text(
+                'Filter by Date:',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF64748B)),
+              ),
+              const SizedBox(width: 12),
+
+              // Month Selector
+              Expanded(
+                child: Container(
+                  height: 36,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<int?>(
+                      isExpanded: true,
+                      value: _controller.selectedMonth,
+                      hint: const Text('All Months', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+                      icon: const Icon(Icons.arrow_drop_down, size: 20, color: Color(0xFF64748B)),
+                      items: [
+                        const DropdownMenuItem<int?>(
+                          value: null,
+                          child: Text('All Months', style: TextStyle(fontSize: 12)),
+                        ),
+                        ...List.generate(12, (index) {
+                          final m = index + 1;
+                          final monthName = DateFormat('MMM').format(DateTime(2026, m));
+                          return DropdownMenuItem<int?>(
+                            value: m,
+                            child: Text('$m - $monthName', style: const TextStyle(fontSize: 12)),
+                          );
+                        }),
+                      ],
+                      onChanged: (val) => _controller.changeMonth(val),
                     ),
                   ),
                 ),
               ),
-            );
-          }).toList(),
-        ),
+              const SizedBox(width: 8),
+
+              // Year Selector
+              Expanded(
+                child: Container(
+                  height: 36,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<int?>(
+                      isExpanded: true,
+                      value: _controller.selectedYear,
+                      hint: const Text('All Years', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+                      icon: const Icon(Icons.arrow_drop_down, size: 20, color: Color(0xFF64748B)),
+                      items: [
+                        const DropdownMenuItem<int?>(
+                          value: null,
+                          child: Text('All Years', style: TextStyle(fontSize: 12)),
+                        ),
+                        ..._years.map(
+                          (yr) => DropdownMenuItem<int?>(
+                            value: yr,
+                            child: Text('$yr', style: const TextStyle(fontSize: 12)),
+                          ),
+                        ),
+                      ],
+                      onChanged: (val) => _controller.changeYear(val),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -428,254 +523,202 @@ class _SubscriptionPaymentsScreenState extends State<SubscriptionPaymentsScreen>
               ),
             )
           else
-            LayoutBuilder(
-              builder: (ctx, constraints) {
-                final isWide = constraints.maxWidth > 700;
-                if (isWide) {
-                  return _buildTableLayout(_controller.payments);
-                }
-                return _buildListLayout(_controller.payments);
+            ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: _controller.payments.length,
+              separatorBuilder: (ctx, i) => const SizedBox(height: 12),
+              itemBuilder: (ctx, i) {
+                final payment = _controller.payments[i];
+                return PaymentCard(
+                  name: payment.owner.name.isNotEmpty ? payment.owner.name : 'Unknown User',
+                  email: payment.owner.email.isNotEmpty ? payment.owner.email : 'No email',
+                  status: payment.status,
+                  amount: payment.amount,
+                  discount: payment.discount,
+                  coupon: payment.coupon,
+                  plan: payment.plan,
+                  paymentDate: payment.paymentDate,
+                );
               },
             ),
         ],
       ),
     );
   }
+}
 
-  Widget _buildTableLayout(List<SubscriptionPayment> payments) {
-    return Column(
-      children: [
-        // Table Header
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            color: const Color(0xFFF8FAFC),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: const Row(
-            children: [
-              Expanded(flex: 3, child: Text('OWNER', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF64748B)))),
-              Expanded(flex: 2, child: Text('AMOUNT', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF64748B)))),
-              Expanded(flex: 2, child: Text('DISCOUNT', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF64748B)))),
-              Expanded(flex: 2, child: Text('COUPON', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF64748B)))),
-              Expanded(flex: 2, child: Text('STATUS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF64748B)))),
-            ],
-          ),
-        ),
-        const SizedBox(height: 6),
-        ListView.separated(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: payments.length,
-          separatorBuilder: (ctx, i) => const Divider(height: 1, color: Color(0xFFE2E8F0)),
-          itemBuilder: (ctx, i) {
-            return _buildTableRow(payments[i]);
-          },
-        ),
-      ],
-    );
-  }
+class PaymentCard extends StatelessWidget {
+  final String name;
+  final String email;
+  final String status;
+  final double amount;
+  final double discount;
+  final String? coupon;
+  final String plan;
+  final DateTime paymentDate;
 
-  Widget _buildTableRow(SubscriptionPayment p) {
-    final name = p.owner?.name.isNotEmpty == true ? p.owner!.name : 'Unknown';
-    final email = p.owner?.email ?? '';
-    final initials = name.split(' ').map((e) => e.isNotEmpty ? e[0].toUpperCase() : '').take(2).join();
-    final discountStr = p.discount > 0 ? '₹${p.discount.toStringAsFixed(0)}' : '₹0';
-    final couponStr = (p.coupon != null && p.coupon!.isNotEmpty) ? p.coupon! : '-';
-    final isCompleted = p.status.toLowerCase() == 'completed';
+  const PaymentCard({
+    super.key,
+    required this.name,
+    required this.email,
+    required this.status,
+    required this.amount,
+    required this.discount,
+    this.coupon,
+    required this.plan,
+    required this.paymentDate,
+  });
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      child: Row(
-        children: [
-          // Owner
-          Expanded(
-            flex: 3,
-            child: Row(
+  @override
+  Widget build(BuildContext context) {
+    final initial = name.trim().isNotEmpty ? name.trim()[0].toUpperCase() : 'U';
+    final isCompleted = status.toLowerCase() == 'completed';
+    final statusColor = isCompleted ? const Color(0xFF16A34A) : const Color(0xFFD97706);
+    final statusBg = isCompleted ? const Color(0xFFDCFCE7) : const Color(0xFFFEF3C7);
+
+    return Card(
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: Color(0xFFE2E8F0)),
+      ),
+      color: const Color(0xFFF8FAFC),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            Row(
               children: [
                 CircleAvatar(
-                  radius: 16,
+                  radius: 20,
                   backgroundColor: const Color(0xFF8947C5),
                   child: Text(
-                    initials.isNotEmpty ? initials : 'U',
-                    style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                    initial,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         name,
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
-                      ),
-                      if (email.isNotEmpty)
-                        Text(
-                          email,
-                          style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF0F172A),
                         ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        email,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF64748B),
+                        ),
+                      ),
+                      if (plan.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          'Plan: $plan',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                            color: Color(0xFF8947C5),
+                          ),
+                        ),
+                      ],
                     ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: statusBg,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    status.toUpperCase(),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: statusColor,
+                    ),
                   ),
                 ),
               ],
             ),
-          ),
-          // Amount
-          Expanded(
-            flex: 2,
-            child: Text(
-              '₹${p.amount.toStringAsFixed(0)}',
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
-            ),
-          ),
-          // Discount
-          Expanded(
-            flex: 2,
-            child: Text(
-              discountStr,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: p.discount > 0 ? FontWeight.bold : FontWeight.normal,
-                color: p.discount > 0 ? const Color(0xFF16A34A) : const Color(0xFF64748B),
-              ),
-            ),
-          ),
-          // Coupon
-          Expanded(
-            flex: 2,
-            child: Text(
-              couponStr,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: p.coupon != null ? FontWeight.bold : FontWeight.normal,
-                color: p.coupon != null ? const Color(0xFF0F172A) : const Color(0xFF64748B),
-              ),
-            ),
-          ),
-          // Status
-          Expanded(
-            flex: 2,
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: isCompleted ? const Color(0xFFDCFCE7) : const Color(0xFFFEF3C7),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  p.status[0].toUpperCase() + p.status.substring(1),
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                    color: isCompleted ? const Color(0xFF16A34A) : const Color(0xFFD97706),
+            const SizedBox(height: 16),
+            const Divider(height: 1, color: Color(0xFFE2E8F0)),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: _InfoItem(
+                    title: 'AMOUNT',
+                    value: '₹${amount.toStringAsFixed(0)}',
                   ),
                 ),
-              ),
+                Expanded(
+                  child: _InfoItem(
+                    title: 'DISCOUNT',
+                    value: '₹${discount.toStringAsFixed(0)}',
+                  ),
+                ),
+                Expanded(
+                  child: _InfoItem(
+                    title: 'COUPON',
+                    value: coupon != null && coupon!.isNotEmpty ? coupon! : '-',
+                  ),
+                ),
+              ],
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
+}
 
-  Widget _buildListLayout(List<SubscriptionPayment> payments) {
-    return ListView.separated(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: payments.length,
-      separatorBuilder: (ctx, i) => const SizedBox(height: 10),
-      itemBuilder: (ctx, i) {
-        final p = payments[i];
-        final name = p.owner?.name.isNotEmpty == true ? p.owner!.name : 'Unknown';
-        final email = p.owner?.email ?? '';
-        final initials = name.split(' ').map((e) => e.isNotEmpty ? e[0].toUpperCase() : '').take(2).join();
-        final isCompleted = p.status.toLowerCase() == 'completed';
+class _InfoItem extends StatelessWidget {
+  final String title;
+  final String value;
 
-        return Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: const Color(0xFFF8FAFC),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
+  const _InfoItem({
+    required this.title,
+    required this.value,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: const TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.bold,
+            color: Color(0xFF94A3B8),
+            letterSpacing: 0.5,
           ),
-          child: Row(
-            children: [
-              CircleAvatar(
-                radius: 18,
-                backgroundColor: const Color(0xFF8947C5),
-                child: Text(
-                  initials.isNotEmpty ? initials : 'U',
-                  style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      name,
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
-                    ),
-                    if (email.isNotEmpty)
-                      Text(
-                        email,
-                        style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-                      ),
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        Text(
-                          '₹${p.amount.toStringAsFixed(0)}',
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
-                        ),
-                        if (p.discount > 0) ...[
-                          const SizedBox(width: 8),
-                          Text(
-                            'Disc: ₹${p.discount.toStringAsFixed(0)}',
-                            style: const TextStyle(fontSize: 11, color: Color(0xFF16A34A), fontWeight: FontWeight.bold),
-                          ),
-                        ],
-                        if (p.coupon != null && p.coupon!.isNotEmpty) ...[
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF3E8FF),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              p.coupon!,
-                              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF8947C5)),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: isCompleted ? const Color(0xFFDCFCE7) : const Color(0xFFFEF3C7),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  p.status[0].toUpperCase() + p.status.substring(1),
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    color: isCompleted ? const Color(0xFF16A34A) : const Color(0xFFD97706),
-                  ),
-                ),
-              ),
-            ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          value,
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.bold,
+            color: Color(0xFF0F172A),
           ),
-        );
-      },
+        ),
+      ],
     );
   }
 }

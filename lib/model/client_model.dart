@@ -1,5 +1,45 @@
 import 'package:flutter/material.dart';
 
+class ReferredByInfo {
+  final String id;
+  final String name;
+  final String? phone;
+  final String? email;
+
+  ReferredByInfo({
+    required this.id,
+    required this.name,
+    this.phone,
+    this.email,
+  });
+
+  factory ReferredByInfo.fromJson(Map<String, dynamic> json) {
+    return ReferredByInfo(
+      id: json['_id']?.toString() ?? json['id']?.toString() ?? '',
+      name: json['name']?.toString() ?? '',
+      phone: json['phone']?.toString(),
+      email: json['email']?.toString(),
+    );
+  }
+}
+
+class AssignedToInfo {
+  final String id;
+  final String name;
+
+  AssignedToInfo({
+    required this.id,
+    required this.name,
+  });
+
+  factory AssignedToInfo.fromJson(Map<String, dynamic> json) {
+    return AssignedToInfo(
+      id: json['_id']?.toString() ?? json['id']?.toString() ?? '',
+      name: json['name']?.toString() ?? '',
+    );
+  }
+}
+
 class CreateClientRequest {
   final String name;
   final String phone;
@@ -58,12 +98,18 @@ class ClientModel {
   final String skinType;
   final String hairType;
   final String referralCode;
-  final String? referredBy;
-  final String? assignedTo;
+  final ReferredByInfo? referredByInfo;
+  final AssignedToInfo? assignedToInfo;
   final int referrals;
   final String notes;
   final DateTime? birthday;
   final DateTime? anniversary;
+
+  final double totalPaid;
+  final double totalDue;
+
+  String? get referredBy => referredByInfo?.name;
+  String? get assignedTo => assignedToInfo?.name;
 
   ClientModel({
     required this.id,
@@ -72,19 +118,30 @@ class ClientModel {
     this.email = '',
     required this.totalVisits,
     required this.totalSpent,
+    this.totalPaid = 0.0,
+    this.totalDue = 0.0,
     required this.lastVisit,
     required this.customerType,
     required this.status,
     this.skinType = '',
     this.hairType = '',
     this.referralCode = '',
-    this.referredBy,
-    this.assignedTo,
+    String? referredBy,
+    String? assignedTo,
+    ReferredByInfo? referredByInfo,
+    AssignedToInfo? assignedToInfo,
     this.referrals = 0,
     this.notes = '',
     this.birthday,
     this.anniversary,
-  });
+  })  : referredByInfo = referredByInfo ??
+            (referredBy != null && referredBy.isNotEmpty
+                ? ReferredByInfo(id: referredBy, name: referredBy)
+                : null),
+        assignedToInfo = assignedToInfo ??
+            (assignedTo != null && assignedTo.isNotEmpty
+                ? AssignedToInfo(id: assignedTo, name: assignedTo)
+                : null);
 
   factory ClientModel.fromJson(Map<String, dynamic> json) {
     final data = (json['client'] is Map)
@@ -114,6 +171,20 @@ class ClientModel {
       }
     }
 
+    ReferredByInfo? refInfo;
+    if (data['referredBy'] is Map) {
+      refInfo = ReferredByInfo.fromJson(Map<String, dynamic>.from(data['referredBy']));
+    } else if (data['referredBy'] != null && data['referredBy'].toString().isNotEmpty) {
+      refInfo = ReferredByInfo(id: data['referredBy'].toString(), name: data['referredBy'].toString());
+    }
+
+    AssignedToInfo? assignInfo;
+    if (data['assignedTo'] is Map) {
+      assignInfo = AssignedToInfo.fromJson(Map<String, dynamic>.from(data['assignedTo']));
+    } else if (data['assignedTo'] != null && data['assignedTo'].toString().isNotEmpty) {
+      assignInfo = AssignedToInfo(id: data['assignedTo'].toString(), name: data['assignedTo'].toString());
+    }
+
     return ClientModel(
       id: data['_id']?.toString() ?? data['id']?.toString() ?? '',
       name: data['name']?.toString() ?? '',
@@ -121,6 +192,14 @@ class ClientModel {
       email: data['email']?.toString() ?? '',
       totalVisits: int.tryParse(data['totalVisits'].toString()) ?? 0,
       totalSpent: double.tryParse(data['totalSpent'].toString()) ?? 0.0,
+      totalPaid: double.tryParse(
+              (data['totalPaid'] ?? data['paidAmount'] ?? data['paid'] ?? 0)
+                  .toString()) ??
+          0.0,
+      totalDue: double.tryParse(
+              (data['totalDue'] ?? data['dueAmount'] ?? data['due'] ?? 0)
+                  .toString()) ??
+          0.0,
       lastVisit: lastVisitStr,
       customerType: data['customerType']?.toString() ?? 'new',
       status: data['status']?.toString() ?? 'active',
@@ -131,8 +210,8 @@ class ClientModel {
           data['clientCode']?.toString() ??
           data['refCode']?.toString() ??
           '',
-      referredBy: data['referredBy']?.toString(),
-      assignedTo: data['assignedTo']?.toString(),
+      referredByInfo: refInfo,
+      assignedToInfo: assignInfo,
       referrals: int.tryParse(data['referrals'].toString()) ?? 0,
       notes: data['notes']?.toString() ?? '',
       birthday: data['birthday'] != null
@@ -157,8 +236,8 @@ class ClientModel {
     'customerType': customerType,
     if (skinType.isNotEmpty) 'skinType': skinType.toLowerCase(),
     if (hairType.isNotEmpty) 'hairType': hairType.toLowerCase(),
-    if (referredBy != null && referredBy!.isNotEmpty) 'referredBy': referredBy,
-    if (assignedTo != null && assignedTo!.isNotEmpty) 'assignedTo': assignedTo,
+    if (referredByInfo != null) 'referredBy': referredByInfo!.id.isNotEmpty ? referredByInfo!.id : referredByInfo!.name,
+    if (assignedToInfo != null) 'assignedTo': assignedToInfo!.id.isNotEmpty ? assignedToInfo!.id : assignedToInfo!.name,
     if (notes.isNotEmpty) 'notes': notes,
     if (birthday != null) 'birthday': formatDateOnly(birthday!),
     if (anniversary != null) 'anniversary': formatDateOnly(anniversary!),
@@ -204,6 +283,8 @@ class ClientModel {
     String? email,
     int? totalVisits,
     double? totalSpent,
+    double? totalPaid,
+    double? totalDue,
     String? lastVisit,
     String? customerType,
     String? status,
@@ -212,6 +293,8 @@ class ClientModel {
     String? referralCode,
     String? referredBy,
     String? assignedTo,
+    ReferredByInfo? referredByInfo,
+    AssignedToInfo? assignedToInfo,
     int? referrals,
     String? notes,
     DateTime? birthday,
@@ -224,14 +307,18 @@ class ClientModel {
       email: email ?? this.email,
       totalVisits: totalVisits ?? this.totalVisits,
       totalSpent: totalSpent ?? this.totalSpent,
+      totalPaid: totalPaid ?? this.totalPaid,
+      totalDue: totalDue ?? this.totalDue,
       lastVisit: lastVisit ?? this.lastVisit,
       customerType: customerType ?? this.customerType,
       status: status ?? this.status,
       skinType: skinType ?? this.skinType,
       hairType: hairType ?? this.hairType,
       referralCode: referralCode ?? this.referralCode,
-      referredBy: referredBy ?? this.referredBy,
-      assignedTo: assignedTo ?? this.assignedTo,
+      referredBy: referredBy,
+      assignedTo: assignedTo,
+      referredByInfo: referredByInfo ?? this.referredByInfo,
+      assignedToInfo: assignedToInfo ?? this.assignedToInfo,
       referrals: referrals ?? this.referrals,
       notes: notes ?? this.notes,
       birthday: birthday ?? this.birthday,

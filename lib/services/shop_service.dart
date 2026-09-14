@@ -5,10 +5,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:salon_app/model/shop_model.dart';
 import 'package:salon_app/utils/api_constants.dart';
 
+import 'package:salon_app/services/token_storage.dart';
+
 class ShopService {
   Future<String?> _getToken() async {
+    final token = await TokenStorage.getToken();
+    if (token != null && token.isNotEmpty) return token;
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getString('token');
+    return prefs.getString('token') ?? prefs.getString('auth_token') ?? prefs.getString('admin_token');
   }
 
   Future<Map<String, String>> _headers() async {
@@ -20,80 +24,130 @@ class ShopService {
     };
   }
 
-  /// GET /api/shop
-  Future<List<ShopItemModel>> getShopItems({String? type, bool? isActive}) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final token = prefs.getString('token');
-      String? currentUserId = prefs.getString('userId');
+  /// GET /api/shop/explore/all?type=...
+  Future<List<ShopItemModel>> getExploreItems({
+    String type = 'all',
+    String? token,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    final authToken = (token != null && token.isNotEmpty) ? token : (await _getToken());
+    String? currentUserId = prefs.getString('userId');
 
-      if ((currentUserId == null || currentUserId.isEmpty) && token != null) {
-        try {
-          final parts = token.split('.');
-          if (parts.length == 3) {
-            final normalized = base64Url.normalize(parts[1]);
-            final payload = jsonDecode(utf8.decode(base64Url.decode(normalized)));
-            currentUserId = payload['id']?.toString() ?? payload['_id']?.toString();
-            if (currentUserId != null) {
-              await prefs.setString('userId', currentUserId);
-            }
+    if ((currentUserId == null || currentUserId.isEmpty) && authToken != null) {
+      try {
+        final parts = authToken.split('.');
+        if (parts.length == 3) {
+          final normalized = base64Url.normalize(parts[1]);
+          final payload = jsonDecode(utf8.decode(base64Url.decode(normalized)));
+          currentUserId = payload['id']?.toString() ?? payload['_id']?.toString();
+          if (currentUserId != null) {
+            await prefs.setString('userId', currentUserId);
           }
-        } catch (_) {}
-      }
+        }
+      } catch (_) {}
+    }
 
-      List<String> queryParams = [];
-      if (type != null && type.isNotEmpty && type.toLowerCase() != 'all') {
-        queryParams.add('type=${type.toLowerCase()}');
-      }
-      if (isActive != null) {
-        queryParams.add('isActive=$isActive');
-      }
+    final uri = Uri.parse(ApiConstants.exploreShopItems(type: type));
+    final headers = <String, String>{
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      if (authToken != null && authToken.isNotEmpty) 'Authorization': 'Bearer $authToken',
+    };
 
-      String url = '${ApiConstants.baseUrl}/shop';
-      if (queryParams.isNotEmpty) {
-        url += '?${queryParams.join('&')}';
-      }
+    final response = await http.get(uri, headers: headers);
 
-      print("GET SHOP ITEMS URL: $url");
-      final headers = await _headers();
+    print('========== EXPLORE SHOP API ==========');
+    print('URL => $uri');
+    print('STATUS => ${response.statusCode}');
+    print('BODY => ${response.body}');
+    print('======================================');
 
-      var response = await http.get(
-        Uri.parse(url),
-        headers: headers,
-      );
-      print("GET SHOP API STATUS: ${response.statusCode} DATA: ${response.body}");
+    if (response.statusCode == 200) {
+      final decoded = jsonDecode(response.body);
 
-      if (response.statusCode == 401) {
-        // Retry without token as public fallback
-        response = await http.get(
-          Uri.parse(url),
-          headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+      final List data = decoded is List
+          ? decoded
+          : (decoded is Map<String, dynamic> ? (decoded['data'] ?? decoded['items'] ?? []) : []);
+
+      final items = data
+          .map((e) => ShopItemModel.fromJson(Map<String, dynamic>.from(e), currentUserId: currentUserId))
+          .toList();
+
+      print('========== EXPLORE DEBUG ==========');
+      print('EXPLORE API COUNT => ${items.length}');
+      for (final item in items) {
+        final ownerIdStr = item.owner is ShopOwnerModel
+            ? (item.owner as ShopOwnerModel).id
+            : item.owner?.toString();
+        print(
+          'ITEM => ${item.title} | '
+          'OWNER => $ownerIdStr | '
+          'IS OWN => ${item.isOwn} | '
+          'TYPE => ${item.type} | '
+          'VISIBILITY => ${item.visibility} | '
+          'ACTIVE => ${item.isActive}',
         );
       }
+      print('===================================');
 
-      if (response.statusCode == 200) {
-        final dynamic decoded = jsonDecode(response.body);
-        List<dynamic> list = [];
-        if (decoded is List) {
-          list = decoded;
-        } else if (decoded is Map<String, dynamic> && decoded['items'] is List) {
-          list = decoded['items'];
-        } else if (decoded is Map<String, dynamic> && decoded['data'] is List) {
-          list = decoded['data'];
-        }
-
-        print("SHOP ITEM COUNT RETURNED BY API: ${list.length}");
-
-        return list
-            .map((item) => ShopItemModel.fromJson(item as Map<String, dynamic>, currentUserId: currentUserId))
-            .toList();
-      } else {
-        throw Exception('Failed to fetch shop items (${response.statusCode})');
-      }
-    } catch (e) {
-      print("Error in getShopItems: $e");
-      rethrow;
+      return items;
     }
+
+    throw Exception('Failed to load explore items: ${response.statusCode}');
+  }
+
+  /// GET /api/shop (My Shop)
+  Future<List<ShopItemModel>> getMyShopItems({String? type, bool? isActive}) async {
+    final prefs = await SharedPreferences.getInstance();
+    final authToken = await _getToken();
+    String? currentUserId = prefs.getString('userId');
+
+    if ((currentUserId == null || currentUserId.isEmpty) && authToken != null) {
+      try {
+        final parts = authToken.split('.');
+        if (parts.length == 3) {
+          final normalized = base64Url.normalize(parts[1]);
+          final payload = jsonDecode(utf8.decode(base64Url.decode(normalized)));
+          currentUserId = payload['id']?.toString() ?? payload['_id']?.toString();
+          if (currentUserId != null) {
+            await prefs.setString('userId', currentUserId);
+          }
+        }
+      } catch (_) {}
+    }
+
+    final uri = Uri.parse(ApiConstants.myShopItems(type: type, isActive: isActive));
+    final headers = await _headers();
+
+    final response = await http.get(uri, headers: headers);
+
+    print('========== MY SHOP API ==========');
+    print('URL => $uri');
+    print('STATUS => ${response.statusCode}');
+    print('BODY => ${response.body}');
+    print('=================================');
+
+    if (response.statusCode == 200) {
+      final decoded = jsonDecode(response.body);
+
+      final List data = decoded is List
+          ? decoded
+          : (decoded is Map<String, dynamic> ? (decoded['data'] ?? decoded['items'] ?? []) : []);
+
+      return data
+          .map((e) => ShopItemModel.fromJson(Map<String, dynamic>.from(e), currentUserId: currentUserId))
+          .toList();
+    }
+
+    throw Exception('Failed to load my shop items: ${response.statusCode}');
+  }
+
+  /// GET /api/shop or /api/shop/explore/all (Fallback method)
+  Future<List<ShopItemModel>> getShopItems({String? type, bool? isActive, String? ownerId}) async {
+    if (ownerId == null || ownerId.isEmpty) {
+      return getExploreItems(type: type ?? 'all');
+    }
+    return getMyShopItems(type: type, isActive: isActive);
   }
 
   /// POST /api/shop

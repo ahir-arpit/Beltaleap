@@ -20,14 +20,10 @@ class SubscriptionPlanController extends ChangeNotifier {
 
     try {
       final res = await _service.getPlans();
-      if (res.isNotEmpty) {
-        _plans = res;
-      } else {
-        _plans = _getDefaultSamplePlans();
-      }
+      _plans = res;
     } catch (e) {
       _errorMessage = 'Failed to load plans: $e';
-      _plans = _getDefaultSamplePlans();
+      _plans = [];
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -100,58 +96,5 @@ class SubscriptionPlanController extends ChangeNotifier {
     final ok = await _service.seedPlans();
     await fetchPlans();
     return ok;
-  }
-
-  List<SubscriptionPlan> _getDefaultSamplePlans() {
-    return [
-      SubscriptionPlan(
-        id: 'plan1',
-        name: 'Plan 1 (1-Year)',
-        duration: 1,
-        mrp: 14999,
-        discountPrice: 9500,
-        features: 'Single Salon, Multiple User Access',
-        description: '1 Year Subscription Plan',
-        isActive: true,
-        bonusDays: 0,
-        bonusMonths: 0,
-      ),
-      SubscriptionPlan(
-        id: 'plan2',
-        name: 'Growth plan',
-        duration: 1,
-        mrp: 35000,
-        discountPrice: 33000,
-        features: '1 year vip access, 30 primium leads, 3 month social media in peak season, 2 Ai reel, 15 posters for promotion.\nNo guarantees',
-        description: 'Growth Subscription Plan',
-        isActive: true,
-        bonusDays: 7,
-        bonusMonths: 1,
-      ),
-      SubscriptionPlan(
-        id: 'plan3',
-        name: 'Plan 2 (2-Year)',
-        duration: 2,
-        mrp: 29999,
-        discountPrice: 14999,
-        features: 'Single Salon, Multiple User Access',
-        description: '2 Year Subscription Plan',
-        isActive: true,
-        bonusDays: 0,
-        bonusMonths: 0,
-      ),
-      SubscriptionPlan(
-        id: 'plan4',
-        name: 'Plan 3 (Mega Fest 3-Year Offer)',
-        duration: 3,
-        mrp: 44999,
-        discountPrice: 17999,
-        features: 'Single Salon, Multiple User Access',
-        description: '3 Year Mega Fest Offer',
-        isActive: true,
-        bonusDays: 0,
-        bonusMonths: 0,
-      ),
-    ];
   }
 }

@@ -4,11 +4,15 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:salon_app/model/portfolio_model.dart';
 import 'package:salon_app/utils/api_constants.dart';
+import 'token_storage.dart';
 
 class PortfolioService {
   static Future<String> _getToken() async {
+    final token = await TokenStorage.getToken();
+    if (token != null && token.isNotEmpty) return token;
+
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getString('token') ?? '';
+    return prefs.getString('token') ?? prefs.getString('auth_token') ?? '';
   }
 
   // 1️⃣ GET all portfolio items (optionally filter by category e.g. "Bridal")

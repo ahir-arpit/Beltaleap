@@ -112,6 +112,7 @@ class _VoiceCommandsSheetState extends State<VoiceCommandsSheet> with SingleTick
         await _initSpeech();
       }
 
+      if (!mounted) return;
       if (_isAvailable) {
         setState(() {
           _isListening = true;

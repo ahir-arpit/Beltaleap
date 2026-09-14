@@ -392,7 +392,60 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   // ── 2. CHARTS SECTION ───────────────────────────────────────────────────
+  int _getLabelInterval(int length) {
+    if (length <= 6) return 1;
+    if (length <= 12) return 2;
+    if (length <= 20) return 4;
+    if (length <= 31) return 5;
+    return (length / 6).ceil();
+  }
+
+  String _formatMonth(String value) {
+    try {
+      final date = DateTime.parse(value);
+      return DateFormat('MMM yy').format(date);
+    } catch (_) {
+      return value;
+    }
+  }
+
+  String _formatRevenue(double value) {
+    if (value >= 10000000) {
+      return '${(value / 10000000).toStringAsFixed(1)}Cr';
+    }
+    if (value >= 100000) {
+      return '${(value / 100000).toStringAsFixed(1)}L';
+    }
+    if (value >= 1000) {
+      return '${(value / 1000).toStringAsFixed(0)}K';
+    }
+    return value.toStringAsFixed(0);
+  }
+
   Widget _buildRevenueChartCard(AdminStatsModel? stats) {
+    final List<MonthlyRevenueModel> rawData = stats?.monthlyRevenue ?? [];
+    final List<MonthlyRevenueModel> data = rawData.isNotEmpty
+        ? rawData
+        : [
+            MonthlyRevenueModel(month: 'Aug 2024', revenue: 120000, count: 80),
+            MonthlyRevenueModel(month: 'Sep 2024', revenue: 95000, count: 65),
+          ];
+
+    if (data.isEmpty) {
+      return const SizedBox(
+        height: 180,
+        child: Center(child: Text('No revenue data available')),
+      );
+    }
+
+    final maxRevenue = data
+        .map((e) => e.revenue)
+        .reduce((a, b) => a > b ? a : b);
+
+    final chartMaxY = maxRevenue <= 0 ? 1000.0 : maxRevenue * 1.15;
+    final chartMaxX = data.length <= 1 ? 1.0 : (data.length - 1).toDouble();
+    final labelInterval = _getLabelInterval(data.length);
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -416,14 +469,22 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             height: 180,
             child: LineChart(
               LineChartData(
+                minY: 0,
+                maxY: chartMaxY,
+
+                // Dynamic X-axis
                 minX: 0,
-                maxX: 2,
-                gridData: FlGridData(
+                maxX: chartMaxX,
+
+                gridData: const FlGridData(
                   show: true,
                   drawVerticalLine: false,
-                  getDrawingHorizontalLine: (val) =>
-                      FlLine(color: const Color(0xFFF1F5F9), strokeWidth: 1),
                 ),
+
+                borderData: FlBorderData(
+                  show: false,
+                ),
+
                 titlesData: FlTitlesData(
                   topTitles: const AxisTitles(
                     sideTitles: SideTitles(showTitles: false),
@@ -431,83 +492,67 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   rightTitles: const AxisTitles(
                     sideTitles: SideTitles(showTitles: false),
                   ),
-                  leftTitles: AxisTitles(
-                    sideTitles: SideTitles(
-                      showTitles: true,
-                      reservedSize: 36,
-                      interval: 30000,
-                      getTitlesWidget: (val, meta) {
-                        if (val == 30000)
-                          return const Text(
-                            '30K',
-                            style: TextStyle(
-                              fontSize: 10,
-                              color: Color(0xFF94A3B8),
-                            ),
-                          );
-                        if (val == 60000)
-                          return const Text(
-                            '60K',
-                            style: TextStyle(
-                              fontSize: 10,
-                              color: Color(0xFF94A3B8),
-                            ),
-                          );
-                        if (val == 80000)
-                          return const Text(
-                            '80K',
-                            style: TextStyle(
-                              fontSize: 10,
-                              color: Color(0xFF94A3B8),
-                            ),
-                          );
-                        if (val == 100000)
-                          return const Text(
-                            '100K',
-                            style: TextStyle(
-                              fontSize: 10,
-                              color: Color(0xFF94A3B8),
-                            ),
-                          );
-                        return const Text('');
-                      },
-                    ),
-                  ),
                   bottomTitles: AxisTitles(
                     sideTitles: SideTitles(
                       showTitles: true,
-                      reservedSize: 22,
-                      interval: 1,
-                      getTitlesWidget: (val, meta) {
-                        final labels = ['10 Aug', '20 Aug', '30 Aug'];
-                        final idx = val.round();
-                        if (idx >= 0 && idx < labels.length) {
-                          return Text(
-                            labels[idx],
+                      reservedSize: 30,
+                      interval: labelInterval.toDouble(),
+                      getTitlesWidget: (value, meta) {
+                        final index = value.toInt();
+                        if (index < 0 || index >= data.length) {
+                          return const SizedBox.shrink();
+                        }
+                        return SideTitleWidget(
+                          meta: meta,
+                          child: Text(
+                            _formatMonth(data[index].month),
                             style: const TextStyle(
-                              fontSize: 10,
+                              fontSize: 9,
                               color: Color(0xFF94A3B8),
                             ),
-                          );
-                        }
-                        return const Text('');
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  leftTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      reservedSize: 45,
+                      getTitlesWidget: (value, meta) {
+                        return Text(
+                          _formatRevenue(value),
+                          style: const TextStyle(
+                            fontSize: 9,
+                            color: Color(0xFF94A3B8),
+                          ),
+                        );
                       },
                     ),
                   ),
                 ),
-                borderData: FlBorderData(show: false),
+
                 lineBarsData: [
                   LineChartBarData(
-                    spots: const [
-                      FlSpot(0, 100000),
-                      FlSpot(1, 60000),
-                      FlSpot(2, 30000),
-                    ],
+                    spots: List.generate(
+                      data.length,
+                      (index) {
+                        return FlSpot(
+                          index.toDouble(),
+                          data[index].revenue,
+                        );
+                      },
+                    ),
+
                     isCurved: true,
                     color: const Color(0xFF8947C5),
                     barWidth: 2,
                     isStrokeCapRound: true,
-                    dotData: const FlDotData(show: false),
+
+                    dotData: const FlDotData(
+                      show: true,
+                    ),
+
                     belowBarData: BarAreaData(
                       show: true,
                       color: const Color(0xFF8947C5).withOpacity(0.08),
@@ -522,7 +567,95 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
+  double _niceNumber(double value) {
+    if (value <= 1000) {
+      return (value / 100).ceil() * 100;
+    }
+    if (value <= 10000) {
+      return (value / 1000).ceil() * 1000;
+    }
+    if (value <= 100000) {
+      return (value / 20000).ceil() * 20000;
+    }
+    if (value <= 1000000) {
+      return (value / 50000).ceil() * 50000;
+    }
+    return (value / 100000).ceil() * 100000;
+  }
+
+  double _getYInterval(double maxY) {
+    return maxY / 4;
+  }
+
+  String _formatTokens(double value) {
+    if (value >= 1000000) {
+      return '${(value / 1000000).toStringAsFixed(1)}M';
+    }
+    if (value >= 1000) {
+      final k = value / 1000;
+      if (k == k.roundToDouble()) {
+        return '${k.toInt()}K';
+      }
+      return '${k.toStringAsFixed(1)}K';
+    }
+    return value.toInt().toString();
+  }
+
+  List<_DailyGroupedToken> _getGroupedTokens(List<AiDailyUsagePoint> points) {
+    final Map<String, _DailyGroupedToken> dataMap = {};
+
+    for (final p in points) {
+      final dt = DateTime.tryParse(p.date) ?? DateTime.now();
+      final dateOnly = DateTime(dt.year, dt.month, dt.day);
+      final key = DateFormat('yyyy-MM-dd').format(dateOnly);
+      final displayLabel = DateFormat('dd MMM').format(dateOnly);
+
+      final existingTokens = dataMap[key]?.totalTokens ?? 0;
+      dataMap[key] = _DailyGroupedToken(
+        displayLabel,
+        existingTokens + p.totalTokens,
+        dateOnly,
+      );
+    }
+
+    final now = DateTime.now();
+    final List<_DailyGroupedToken> result = [];
+
+    // Guarantee minimum last 3 calendar days (e.g. today-2, today-1, today)
+    for (int i = 2; i >= 0; i--) {
+      final date = DateTime(now.year, now.month, now.day).subtract(Duration(days: i));
+      final key = DateFormat('yyyy-MM-dd').format(date);
+      final displayLabel = DateFormat('dd MMM').format(date);
+
+      if (dataMap.containsKey(key)) {
+        result.add(dataMap[key]!);
+      } else {
+        result.add(_DailyGroupedToken(displayLabel, 0, date));
+      }
+    }
+
+    return result;
+  }
+
   Widget _buildAiUsageChartCard(AiStatsModel? aiStats) {
+    final data = _getGroupedTokens(aiStats?.dailyData ?? []);
+
+    if (data.isEmpty) {
+      return const SizedBox(
+        height: 190,
+        child: Center(child: Text('No token usage data available')),
+      );
+    }
+
+    final maxTokens = data
+        .map((e) => e.totalTokens.toDouble())
+        .reduce((a, b) => a > b ? a : b);
+
+    final chartMaxY = maxTokens <= 0 ? 1000.0 : _niceNumber(maxTokens * 1.15);
+    final yInterval = _getYInterval(chartMaxY);
+    final chartMaxX = data.length <= 1 ? 0.0 : (data.length - 1).toDouble();
+    final labelInterval = _getLabelInterval(data.length);
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -543,17 +676,26 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           ),
           const SizedBox(height: 16),
           SizedBox(
-            height: 180,
+            height: 190,
             child: LineChart(
               LineChartData(
+                minY: 0,
+                maxY: chartMaxY,
+
+                // Dynamic X-axis
                 minX: 0,
-                maxX: 2,
+                maxX: chartMaxX,
+
                 gridData: FlGridData(
                   show: true,
-                  drawVerticalLine: false,
-                  getDrawingHorizontalLine: (val) =>
-                      FlLine(color: const Color(0xFFF1F5F9), strokeWidth: 1),
+                  drawVerticalLine: data.length > 1,
+                  horizontalInterval: yInterval,
                 ),
+
+                borderData: FlBorderData(
+                  show: false,
+                ),
+
                 titlesData: FlTitlesData(
                   topTitles: const AxisTitles(
                     sideTitles: SideTitles(showTitles: false),
@@ -561,83 +703,68 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   rightTitles: const AxisTitles(
                     sideTitles: SideTitles(showTitles: false),
                   ),
-                  leftTitles: AxisTitles(
-                    sideTitles: SideTitles(
-                      showTitles: true,
-                      reservedSize: 36,
-                      interval: 3000,
-                      getTitlesWidget: (val, meta) {
-                        if (val == 3000)
-                          return const Text(
-                            '3K',
-                            style: TextStyle(
-                              fontSize: 10,
-                              color: Color(0xFF94A3B8),
-                            ),
-                          );
-                        if (val == 5000)
-                          return const Text(
-                            '5K',
-                            style: TextStyle(
-                              fontSize: 10,
-                              color: Color(0xFF94A3B8),
-                            ),
-                          );
-                        if (val == 10000)
-                          return const Text(
-                            '10K',
-                            style: TextStyle(
-                              fontSize: 10,
-                              color: Color(0xFF94A3B8),
-                            ),
-                          );
-                        if (val == 12622)
-                          return const Text(
-                            '12.6K',
-                            style: TextStyle(
-                              fontSize: 10,
-                              color: Color(0xFF94A3B8),
-                            ),
-                          );
-                        return const Text('');
-                      },
-                    ),
-                  ),
                   bottomTitles: AxisTitles(
                     sideTitles: SideTitles(
                       showTitles: true,
-                      reservedSize: 22,
-                      interval: 1,
-                      getTitlesWidget: (val, meta) {
-                        final labels = ['10 Aug', '20 Aug', '30 Aug'];
-                        final idx = val.round();
-                        if (idx >= 0 && idx < labels.length) {
-                          return Text(
-                            labels[idx],
+                      reservedSize: 30,
+                      interval: labelInterval.toDouble(),
+                      getTitlesWidget: (value, meta) {
+                        final index = value.toInt();
+                        if (index < 0 || index >= data.length) {
+                          return const SizedBox.shrink();
+                        }
+                        return SideTitleWidget(
+                          meta: meta,
+                          child: Text(
+                            DateFormat('dd MMM').format(data[index].fullDate),
                             style: const TextStyle(
-                              fontSize: 10,
+                              fontSize: 9,
                               color: Color(0xFF94A3B8),
                             ),
-                          );
-                        }
-                        return const Text('');
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  leftTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      reservedSize: 45,
+                      interval: yInterval,
+                      getTitlesWidget: (value, meta) {
+                        return Text(
+                          _formatTokens(value),
+                          style: const TextStyle(
+                            fontSize: 9,
+                            color: Color(0xFF94A3B8),
+                          ),
+                        );
                       },
                     ),
                   ),
                 ),
-                borderData: FlBorderData(show: false),
+
                 lineBarsData: [
                   LineChartBarData(
-                    spots: const [
-                      FlSpot(0, 3000),
-                      FlSpot(1, 6000),
-                      FlSpot(2, 12622),
-                    ],
+                    spots: List.generate(
+                      data.length,
+                      (index) {
+                        return FlSpot(
+                          index.toDouble(),
+                          data[index].totalTokens.toDouble(),
+                        );
+                      },
+                    ),
+
                     isCurved: true,
                     color: const Color(0xFF10B981),
                     barWidth: 2,
                     isStrokeCapRound: true,
-                    dotData: const FlDotData(show: false),
+
+                    dotData: const FlDotData(
+                      show: true,
+                    ),
+
                     belowBarData: BarAreaData(
                       show: true,
                       color: const Color(0xFF10B981).withOpacity(0.08),
@@ -647,10 +774,35 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               ),
             ),
           ),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: const Color(0xFF10B981), width: 2),
+                ),
+              ),
+              const SizedBox(width: 6),
+              const Text(
+                'Total Tokens',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF10B981),
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );
   }
+
+
 
   // ── 3. TOKEN STATISTICS SECTION ─────────────────────────────────────────
   Widget _buildTokenStatsSection(AiStatsModel? ai) {
@@ -934,42 +1086,38 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     final managers = stats?.totalManagers ?? 0;
     final staff = stats?.totalStaff ?? 0;
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final crossAxisCount = constraints.maxWidth > 600 ? 3 : 1;
-
-        return GridView.count(
-          crossAxisCount: crossAxisCount,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisSpacing: 12,
-          mainAxisSpacing: 12,
-          childAspectRatio: crossAxisCount == 1 ? 3.5 : 2.5,
-          children: [
-            _roleCard(
-              'Total Owners',
-              NumberFormat('#,###').format(owners),
-              Icons.storefront_outlined,
-              const Color(0xFFFCE7F3),
-              const Color(0xFFDB2777),
-            ),
-            _roleCard(
-              'Total Managers',
-              NumberFormat('#,###').format(managers),
-              Icons.badge_outlined,
-              const Color(0xFFE0F2FE),
-              const Color(0xFF0284C7),
-            ),
-            _roleCard(
-              'Total Staff',
-              NumberFormat('#,###').format(staff),
-              Icons.person_outline,
-              const Color(0xFFDCFCE7),
-              const Color(0xFF16A34A),
-            ),
-          ],
-        );
-      },
+    return Row(
+      children: [
+        Expanded(
+          child: _roleCard(
+            'Total Owners',
+            NumberFormat('#,###').format(owners),
+            Icons.domain_outlined,
+            const Color(0xFFFDF2F8),
+            const Color(0xFFDB2777),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _roleCard(
+            'Total Managers',
+            NumberFormat('#,###').format(managers),
+            Icons.groups_outlined,
+            const Color(0xFFF3E8FF),
+            const Color(0xFF9333EA),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _roleCard(
+            'Total Staff',
+            NumberFormat('#,###').format(staff),
+            Icons.person_outline,
+            const Color(0xFFDCFCE7),
+            const Color(0xFF16A34A),
+          ),
+        ),
+      ],
     );
   }
 
@@ -981,37 +1129,57 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     Color iconColor,
   ) {
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.02),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                title,
-                style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                count,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF0F172A),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      color: Color(0xFF64748B),
+                    ),
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 4),
+                Text(
+                  count,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF0F172A),
+                  ),
+                ),
+              ],
+            ),
           ),
           Container(
             padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
+            decoration: BoxDecoration(
+              color: bg,
+              borderRadius: BorderRadius.circular(12),
+            ),
             child: Icon(icon, color: iconColor, size: 20),
           ),
         ],
@@ -1160,4 +1328,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       ),
     );
   }
+}
+
+class _DailyGroupedToken {
+  final String displayDate;
+  final int totalTokens;
+  final DateTime fullDate;
+
+  _DailyGroupedToken(this.displayDate, this.totalTokens, this.fullDate);
 }

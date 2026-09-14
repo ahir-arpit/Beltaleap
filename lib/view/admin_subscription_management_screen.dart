@@ -8,20 +8,30 @@ import '../model/subscription_plan_model.dart';
 import '../services/subscription_plan_service.dart';
 
 class AdminSubscriptionManagementScreen extends StatefulWidget {
-  const AdminSubscriptionManagementScreen({super.key});
+  final bool initialShowAuditLogs;
+
+  const AdminSubscriptionManagementScreen({
+    super.key,
+    this.initialShowAuditLogs = false,
+  });
 
   @override
-  State<AdminSubscriptionManagementScreen> createState() => _AdminSubscriptionManagementScreenState();
+  State<AdminSubscriptionManagementScreen> createState() =>
+      _AdminSubscriptionManagementScreenState();
 }
 
-class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionManagementScreen> {
+class _AdminSubscriptionManagementScreenState
+    extends State<AdminSubscriptionManagementScreen> {
   final TextEditingController _searchController = TextEditingController();
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      Provider.of<SubscriptionAuditController>(context, listen: false).fetchAuditLogs();
+      Provider.of<SubscriptionAuditController>(
+        context,
+        listen: false,
+      ).fetchAuditLogs();
     });
   }
 
@@ -50,7 +60,14 @@ class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionMan
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
-      create: (_) => AdminSubscriptionController()..fetchUsers(),
+      create: (_) {
+        final ctrl = AdminSubscriptionController();
+        ctrl.fetchUsers();
+        if (widget.initialShowAuditLogs) {
+          ctrl.toggleAuditLogsView(true);
+        }
+        return ctrl;
+      },
       child: Consumer<AdminSubscriptionController>(
         builder: (context, controller, child) {
           return Scaffold(
@@ -63,10 +80,14 @@ class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionMan
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.all(16),
                   child: controller.selectedHistory != null
-                      ? _buildSubscriptionHistoryView(context, controller, controller.selectedHistory!)
+                      ? _buildSubscriptionHistoryView(
+                          context,
+                          controller,
+                          controller.selectedHistory!,
+                        )
                       : controller.showAuditLogs
-                          ? _buildAuditLogsView(context, controller)
-                          : _buildMainDashboardView(context, controller),
+                      ? _buildAuditLogsView(context, controller)
+                      : _buildMainDashboardView(context, controller),
                 ),
               ),
             ),
@@ -77,7 +98,10 @@ class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionMan
   }
 
   // ── MAIN DASHBOARD VIEW (SCREENSHOT 1) ───────────────────────────────────
-  Widget _buildMainDashboardView(BuildContext context, AdminSubscriptionController controller) {
+  Widget _buildMainDashboardView(
+    BuildContext context,
+    AdminSubscriptionController controller,
+  ) {
     final allCount = controller.rawUsers.length;
     final activeCount = controller.activeSubsCount;
     final expiredCount = controller.expiredSubsCount;
@@ -107,7 +131,11 @@ class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionMan
                 borderRadius: BorderRadius.circular(20),
                 child: const Padding(
                   padding: EdgeInsets.all(4),
-                  child: Icon(Icons.arrow_back, size: 22, color: Color(0xFF0F172A)),
+                  child: Icon(
+                    Icons.arrow_back,
+                    size: 22,
+                    color: Color(0xFF0F172A),
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
@@ -127,20 +155,28 @@ class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionMan
                 ),
               ),
               IconButton(
-                icon: const Icon(Icons.refresh, size: 20, color: Color(0xFF9333EA)),
+                icon: const Icon(
+                  Icons.refresh,
+                  size: 20,
+                  color: Color(0xFF9333EA),
+                ),
                 tooltip: 'Refresh Users',
                 onPressed: () => controller.fetchUsers(),
               ),
               InkWell(
                 onTap: () {
                   controller.toggleAuditLogsView(true);
-                  Provider.of<SubscriptionAuditController>(context, listen: false)
-                      .fetchAuditLogs();
+                  Provider.of<SubscriptionAuditController>(
+                    context,
+                    listen: false,
+                  ).fetchAuditLogs();
                 },
                 borderRadius: BorderRadius.circular(12),
                 child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
                     color: const Color(0xFFF8FAFC),
                     borderRadius: BorderRadius.circular(12),
@@ -149,8 +185,11 @@ class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionMan
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.history_toggle_off_rounded,
-                          size: 16, color: Color(0xFF9333EA)),
+                      Icon(
+                        Icons.history_toggle_off_rounded,
+                        size: 16,
+                        color: Color(0xFF9333EA),
+                      ),
                       SizedBox(width: 6),
                       Text(
                         'Audit Logs',
@@ -178,30 +217,100 @@ class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionMan
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
-                    _buildMetricCard('Total Subs', '$allCount', Icons.person_outline, const Color(0xFF8B5CF6), const Color(0xFFF5F3FF)),
+                    _buildMetricCard(
+                      'Total Subs',
+                      '$allCount',
+                      Icons.person_outline,
+                      const Color(0xFF8B5CF6),
+                      const Color(0xFFF5F3FF),
+                    ),
                     const SizedBox(width: 10),
-                    _buildMetricCard('Active', '$activeCount', Icons.check_circle_outline, const Color(0xFF16A34A), const Color(0xFFDCFCE7)),
+                    _buildMetricCard(
+                      'Active',
+                      '$activeCount',
+                      Icons.check_circle_outline,
+                      const Color(0xFF16A34A),
+                      const Color(0xFFDCFCE7),
+                    ),
                     const SizedBox(width: 10),
-                    _buildMetricCard('Expired', '$expiredCount', Icons.cancel_outlined, const Color(0xFFDC2626), const Color(0xFFFEE2E2)),
+                    _buildMetricCard(
+                      'Expired',
+                      '$expiredCount',
+                      Icons.cancel_outlined,
+                      const Color(0xFFDC2626),
+                      const Color(0xFFFEE2E2),
+                    ),
                     const SizedBox(width: 10),
-                    _buildMetricCard('Expiring', '${controller.expiringSubsCount}', Icons.arrow_circle_down_outlined, const Color(0xFFD97706), const Color(0xFFFEF3C7)),
+                    _buildMetricCard(
+                      'Expiring',
+                      '${controller.expiringSubsCount}',
+                      Icons.arrow_circle_down_outlined,
+                      const Color(0xFFD97706),
+                      const Color(0xFFFEF3C7),
+                    ),
                     const SizedBox(width: 10),
-                    _buildMetricCard('Revenue', _formatCurrency(controller.totalRevenue), Icons.mail_outline, const Color(0xFF2563EB), const Color(0xFFEFF6FF)),
+                    _buildMetricCard(
+                      'Revenue',
+                      _formatCurrency(controller.totalRevenue),
+                      Icons.mail_outline,
+                      const Color(0xFF2563EB),
+                      const Color(0xFFEFF6FF),
+                    ),
                   ],
                 ),
               );
             }
             return Row(
               children: [
-                Expanded(child: _buildMetricCard('Total Subs', '$allCount', Icons.person_outline, const Color(0xFF8B5CF6), const Color(0xFFF5F3FF))),
+                Expanded(
+                  child: _buildMetricCard(
+                    'Total Subs',
+                    '$allCount',
+                    Icons.person_outline,
+                    const Color(0xFF8B5CF6),
+                    const Color(0xFFF5F3FF),
+                  ),
+                ),
                 const SizedBox(width: 10),
-                Expanded(child: _buildMetricCard('Active', '$activeCount', Icons.check_circle_outline, const Color(0xFF16A34A), const Color(0xFFDCFCE7))),
+                Expanded(
+                  child: _buildMetricCard(
+                    'Active',
+                    '$activeCount',
+                    Icons.check_circle_outline,
+                    const Color(0xFF16A34A),
+                    const Color(0xFFDCFCE7),
+                  ),
+                ),
                 const SizedBox(width: 10),
-                Expanded(child: _buildMetricCard('Expired', '$expiredCount', Icons.cancel_outlined, const Color(0xFFDC2626), const Color(0xFFFEE2E2))),
+                Expanded(
+                  child: _buildMetricCard(
+                    'Expired',
+                    '$expiredCount',
+                    Icons.cancel_outlined,
+                    const Color(0xFFDC2626),
+                    const Color(0xFFFEE2E2),
+                  ),
+                ),
                 const SizedBox(width: 10),
-                Expanded(child: _buildMetricCard('Expiring', '${controller.expiringSubsCount}', Icons.arrow_circle_down_outlined, const Color(0xFFD97706), const Color(0xFFFEF3C7))),
+                Expanded(
+                  child: _buildMetricCard(
+                    'Expiring',
+                    '${controller.expiringSubsCount}',
+                    Icons.arrow_circle_down_outlined,
+                    const Color(0xFFD97706),
+                    const Color(0xFFFEF3C7),
+                  ),
+                ),
                 const SizedBox(width: 10),
-                Expanded(child: _buildMetricCard('Revenue', _formatCurrency(controller.totalRevenue), Icons.mail_outline, const Color(0xFF2563EB), const Color(0xFFEFF6FF))),
+                Expanded(
+                  child: _buildMetricCard(
+                    'Revenue',
+                    _formatCurrency(controller.totalRevenue),
+                    Icons.mail_outline,
+                    const Color(0xFF2563EB),
+                    const Color(0xFFEFF6FF),
+                  ),
+                ),
               ],
             );
           },
@@ -219,9 +328,9 @@ class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionMan
               const SizedBox(width: 8),
               _buildFilterChip(context, controller, 'Expired', expiredCount),
               const SizedBox(width: 8),
-              _buildFilterChip(context, controller, 'Pending', 17),
+              _buildFilterChip(context, controller, 'Pending', controller.pendingSubsCount),
               const SizedBox(width: 8),
-              _buildFilterChip(context, controller, 'No Sub', 0),
+              _buildFilterChip(context, controller, 'No Sub', controller.noSubCount),
             ],
           ),
         ),
@@ -245,7 +354,10 @@ class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionMan
                   onChanged: (val) => controller.setSearchQuery(val),
                   decoration: const InputDecoration(
                     hintText: 'Search by name, email or phone...',
-                    hintStyle: TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
+                    hintStyle: TextStyle(
+                      color: Color(0xFF94A3B8),
+                      fontSize: 13,
+                    ),
                     border: InputBorder.none,
                   ),
                 ),
@@ -277,23 +389,43 @@ class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionMan
               children: [
                 Text(
                   '${controller.selectedUserIds.length} users selected',
-                  style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF1D4ED8), fontSize: 13),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF1D4ED8),
+                    fontSize: 13,
+                  ),
                 ),
                 const Spacer(),
                 ElevatedButton.icon(
-                  onPressed: () => _showAddExtraDaysDialog(context, controller, isBulk: true),
+                  onPressed: () => _showAddExtraDaysDialog(
+                    context,
+                    controller,
+                    isBulk: true,
+                  ),
                   icon: const Icon(Icons.add, size: 14, color: Colors.white),
-                  label: const Text('Add +30 Days to Selected', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                  label: const Text(
+                    'Add +30 Days to Selected',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                  ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF2563EB),
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 8),
                 IconButton(
-                  icon: const Icon(Icons.close, size: 18, color: Color(0xFF1D4ED8)),
+                  icon: const Icon(
+                    Icons.close,
+                    size: 18,
+                    color: Color(0xFF1D4ED8),
+                  ),
                   onPressed: () => controller.selectAllUsers(false),
                 ),
               ],
@@ -312,324 +444,389 @@ class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionMan
           child: controller.isLoading
               ? const Padding(
                   padding: EdgeInsets.symmetric(vertical: 60),
-                  child: Center(child: CircularProgressIndicator(color: Color(0xFF9333EA))),
+                  child: Center(
+                    child: CircularProgressIndicator(color: Color(0xFF9333EA)),
+                  ),
                 )
               : controller.users.isEmpty
-                  ? Container(
-                      padding: const EdgeInsets.all(40),
-                      child: Column(
-                        children: [
-                          Icon(Icons.search_off_outlined, size: 48, color: Colors.grey.shade400),
-                          const SizedBox(height: 12),
-                          const Text('No Subscription Users Found', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
-                        ],
+              ? Container(
+                  padding: const EdgeInsets.all(40),
+                  child: Column(
+                    children: [
+                      Icon(
+                        Icons.search_off_outlined,
+                        size: 48,
+                        color: Colors.grey.shade400,
                       ),
-                    )
-                  : SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(minWidth: 950),
-                        child: DataTable(
-                          headingRowColor: WidgetStateProperty.all(const Color(0xFFF8FAFC)),
-                          horizontalMargin: 12,
-                          columnSpacing: 16,
-                          headingTextStyle: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF64748B),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'No Subscription Users Found',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              : SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minWidth: 950),
+                    child: DataTable(
+                      headingRowColor: WidgetStateProperty.all(
+                        const Color(0xFFF8FAFC),
+                      ),
+                      horizontalMargin: 12,
+                      columnSpacing: 16,
+                      headingTextStyle: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF64748B),
+                      ),
+                      columns: [
+                        DataColumn(
+                          label: Checkbox(
+                            value:
+                                controller.selectedUserIds.length ==
+                                    controller.users.length &&
+                                controller.users.isNotEmpty,
+                            onChanged: (val) =>
+                                controller.selectAllUsers(val ?? false),
+                            activeColor: const Color(0xFF9333EA),
                           ),
-                          columns: [
-                            DataColumn(
-                              label: Checkbox(
-                                value: controller.selectedUserIds.length == controller.users.length && controller.users.isNotEmpty,
-                                onChanged: (val) => controller.selectAllUsers(val ?? false),
+                        ),
+                        const DataColumn(label: Text('USER')),
+                        const DataColumn(label: Text('PLAN')),
+                        const DataColumn(label: Text('AMOUNT')),
+                        const DataColumn(label: Text('START DATE')),
+                        const DataColumn(label: Text('END DATE')),
+                        const DataColumn(label: Text('DAYS LEFT')),
+                        const DataColumn(label: Text('STATUS')),
+                        const DataColumn(label: Text('ACTION')),
+                      ],
+                      rows: controller.users.map((user) {
+                        final isSelected = controller.selectedUserIds.contains(
+                          user.userId,
+                        );
+                        final daysLeft = user.daysLeft;
+                        final status = user.effectiveStatus;
+
+                        return DataRow(
+                          cells: [
+                            // Checkbox
+                            DataCell(
+                              Checkbox(
+                                value: isSelected,
+                                onChanged: (_) =>
+                                    controller.toggleUserSelection(user.userId),
                                 activeColor: const Color(0xFF9333EA),
                               ),
                             ),
-                            const DataColumn(label: Text('USER')),
-                            const DataColumn(label: Text('PLAN')),
-                            const DataColumn(label: Text('AMOUNT')),
-                            const DataColumn(label: Text('START DATE')),
-                            const DataColumn(label: Text('END DATE')),
-                            const DataColumn(label: Text('DAYS LEFT')),
-                            const DataColumn(label: Text('STATUS')),
-                            const DataColumn(label: Text('ACTION')),
-                          ],
-                          rows: controller.users.map((user) {
-                            final isSelected = controller.selectedUserIds.contains(user.userId);
-                            final daysLeft = user.daysLeft;
-                            final status = user.effectiveStatus;
 
-                            return DataRow(
-                              cells: [
-                                // Checkbox
-                                DataCell(
-                                  Checkbox(
-                                    value: isSelected,
-                                    onChanged: (_) => controller.toggleUserSelection(user.userId),
-                                    activeColor: const Color(0xFF9333EA),
+                            // USER: Initials Chip + Name + Email
+                            DataCell(
+                              Row(
+                                children: [
+                                  CircleAvatar(
+                                    radius: 14,
+                                    backgroundColor: _getAvatarBgColor(
+                                      user.name,
+                                    ),
+                                    child: Text(
+                                      _getInitials(user.name),
+                                      style: const TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.white,
+                                      ),
+                                    ),
                                   ),
-                                ),
-
-                                // USER: Initials Chip + Name + Email
-                                DataCell(
-                                  Row(
+                                  const SizedBox(width: 10),
+                                  Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
-                                      CircleAvatar(
-                                        radius: 14,
-                                        backgroundColor: _getAvatarBgColor(user.name),
-                                        child: Text(
-                                          _getInitials(user.name),
-                                          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white),
+                                      Text(
+                                        user.name,
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.bold,
+                                          color: Color(0xFF0F172A),
                                         ),
                                       ),
-                                      const SizedBox(width: 10),
-                                      Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        mainAxisAlignment: MainAxisAlignment.center,
-                                        children: [
-                                          Text(
-                                            user.name,
-                                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
-                                          ),
-                                          Text(
-                                            user.email,
-                                            style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-                                          ),
-                                        ],
+                                      Text(
+                                        user.email,
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          color: Color(0xFF64748B),
+                                        ),
                                       ),
                                     ],
                                   ),
+                                ],
+                              ),
+                            ),
+
+                            // PLAN: Purple Text Link
+                            DataCell(
+                              Text(
+                                user.subscription?.plan ?? 'No Active Plan',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF9333EA),
                                 ),
+                              ),
+                            ),
 
-                                // PLAN: Purple Text Link
-                                DataCell(
-                                  Text(
-                                    user.subscription?.plan ?? 'No Active Plan',
-                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF9333EA)),
-                                  ),
+                            // AMOUNT
+                            DataCell(
+                              Text(
+                                user.hasSubscription
+                                    ? _formatCurrency(
+                                        user.subscription?.amount ?? 0,
+                                      )
+                                    : '₹-',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
+                                  color: user.hasSubscription
+                                      ? const Color(0xFF0F172A)
+                                      : const Color(0xFF64748B),
                                 ),
+                              ),
+                            ),
 
-                                // AMOUNT
-                                DataCell(
-                                  Text(
-                                    user.hasSubscription
-                                        ? _formatCurrency(
-                                            user.subscription?.amount ?? 0)
-                                        : '₹-',
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.bold,
-                                      color: user.hasSubscription
-                                          ? const Color(0xFF0F172A)
-                                          : const Color(0xFF64748B),
-                                    ),
-                                  ),
+                            // START DATE
+                            DataCell(
+                              Text(
+                                user.hasSubscription
+                                    ? _formatDate(user.subscription?.startDate)
+                                    : 'N/A',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: Color(0xFF334155),
                                 ),
+                              ),
+                            ),
 
-                                // START DATE
-                                DataCell(Text(
-                                    user.hasSubscription
-                                        ? _formatDate(
-                                            user.subscription?.startDate)
-                                        : 'N/A',
-                                    style: const TextStyle(
-                                        fontSize: 12,
-                                        color: Color(0xFF334155)))),
-
-                                // END DATE
-                                DataCell(Text(
-                                    user.hasSubscription
-                                        ? _formatDate(
-                                            user.subscription?.endDate)
-                                        : 'N/A',
-                                    style: const TextStyle(
-                                        fontSize: 12,
-                                        color: Color(0xFF334155)))),
-
-                                // DAYS LEFT: Green if >0, Red if <=0, '-' if no sub
-                                DataCell(
-                                  Text(
-                                    user.hasSubscription
-                                        ? '${daysLeft}d'
-                                        : '-',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.bold,
-                                      color: !user.hasSubscription
-                                          ? const Color(0xFF64748B)
-                                          : (daysLeft <= 0
-                                              ? const Color(0xFFDC2626)
-                                              : const Color(0xFF16A34A)),
-                                    ),
-                                  ),
+                            // END DATE
+                            DataCell(
+                              Text(
+                                user.hasSubscription
+                                    ? _formatDate(user.subscription?.endDate)
+                                    : 'N/A',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: Color(0xFF334155),
                                 ),
+                              ),
+                            ),
 
-                                // STATUS Pill Chip
-                                DataCell(_buildStatusBadge(status)),
+                            // DAYS LEFT: Green if >0, Red if <=0, '-' if no sub
+                            DataCell(
+                              Text(
+                                user.hasSubscription ? '${daysLeft}d' : '-',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: !user.hasSubscription
+                                      ? const Color(0xFF64748B)
+                                      : (daysLeft <= 0
+                                            ? const Color(0xFFDC2626)
+                                            : const Color(0xFF16A34A)),
+                                ),
+                              ),
+                            ),
 
-                                // ACTION Column: If NO sub, show ONLY 'Add Sub' green button!
-                                DataCell(
-                                  !user.hasSubscription
-                                      ? ElevatedButton(
-                                          onPressed: () =>
-                                              _showAddSubscriptionDialog(
-                                                  context, controller, user),
-                                          style: ElevatedButton.styleFrom(
-                                            backgroundColor:
-                                                const Color(0xFFDCFCE7),
-                                            foregroundColor:
-                                                const Color(0xFF16A34A),
-                                            elevation: 0,
-                                            padding:
-                                                const EdgeInsets.symmetric(
+                            // STATUS Pill Chip//
+                            DataCell(_buildStatusBadge(status)),
+
+                            // ACTION Column: If NO sub, show ONLY 'Add Sub' green button!//
+                            DataCell(
+                              !user.hasSubscription
+                                  ? ElevatedButton(
+                                      onPressed: () =>
+                                          _showAddSubscriptionDialog(
+                                            context,
+                                            controller,
+                                            user,
+                                          ),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: const Color(
+                                          0xFFDCFCE7,
+                                        ),
+                                        foregroundColor: const Color(
+                                          0xFF16A34A,
+                                        ),
+                                        elevation: 0,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 4,
+                                        ),
+                                        minimumSize: const Size(0, 26),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            6,
+                                          ),
+                                        ),
+                                      ),
+                                      child: const Text(
+                                        'Add Sub',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 11,
+                                        ),
+                                      ),
+                                    )
+                                  : Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        if (status == 'paused')
+                                          ElevatedButton(
+                                            onPressed: () async {
+                                              final ok = await controller
+                                                  .resumeSubscription(
+                                                    user.userId,
+                                                  );
+                                              if (context.mounted && ok) {
+                                                ScaffoldMessenger.of(
+                                                  context,
+                                                ).showSnackBar(
+                                                  const SnackBar(
+                                                    content: Text(
+                                                      'Subscription Resumed!',
+                                                    ),
+                                                    backgroundColor: Color(
+                                                      0xFF16A34A,
+                                                    ),
+                                                  ),
+                                                );
+                                              }
+                                            },
+                                            style: ElevatedButton.styleFrom(
+                                              backgroundColor: const Color(
+                                                0xFFDCFCE7,
+                                              ), // Light green pill
+                                              foregroundColor: const Color(
+                                                0xFF16A34A,
+                                              ),
+                                              elevation: 0,
+                                              padding:
+                                                  const EdgeInsets.symmetric(
                                                     horizontal: 10,
-                                                    vertical: 4),
+                                                    vertical: 4,
+                                                  ),
+                                              minimumSize: const Size(0, 26),
+                                              shape: RoundedRectangleBorder(
+                                                borderRadius:
+                                                    BorderRadius.circular(6),
+                                              ),
+                                            ),
+                                            child: const Text(
+                                              'Resume',
+                                              style: TextStyle(
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 11,
+                                              ),
+                                            ),
+                                          )
+                                        else
+                                          TextButton(
+                                            onPressed: () => _showPauseDialog(
+                                              context,
+                                              controller,
+                                              user,
+                                            ),
+                                            child: const Text(
+                                              'Pause',
+                                              style: TextStyle(
+                                                color: Color(0xFFF97316),
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 11,
+                                              ),
+                                            ),
+                                          ),
+                                        const SizedBox(width: 4),
+                                        ElevatedButton(
+                                          onPressed: () =>
+                                              _showAddExtraDaysDialog(
+                                                context,
+                                                controller,
+                                                user: user,
+                                              ),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: const Color(
+                                              0xFFEFF6FF,
+                                            ),
+                                            foregroundColor: const Color(
+                                              0xFF2563EB,
+                                            ),
+                                            elevation: 0,
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 4,
+                                            ),
                                             minimumSize: const Size(0, 26),
                                             shape: RoundedRectangleBorder(
-                                                borderRadius:
-                                                    BorderRadius.circular(6)),
+                                              borderRadius:
+                                                  BorderRadius.circular(6),
+                                            ),
                                           ),
-                                          child: const Text('Add Sub',
-                                              style: TextStyle(
-                                                  fontWeight: FontWeight.bold,
-                                                  fontSize: 11)),
-                                        )
-                                      : Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            if (status == 'paused')
-                                              ElevatedButton(
-                                                onPressed: () async {
-                                                  final ok = await controller
-                                                      .resumeSubscription(
-                                                          user.userId);
-                                                  if (context.mounted && ok) {
-                                                    ScaffoldMessenger.of(
-                                                            context)
-                                                        .showSnackBar(
-                                                      const SnackBar(
-                                                          content: Text(
-                                                              'Subscription Resumed!'),
-                                                          backgroundColor: Color(
-                                                              0xFF16A34A)),
-                                                    );
-                                                  }
-                                                },
-                                                style: ElevatedButton.styleFrom(
-                                                  backgroundColor: const Color(
-                                                      0xFFDCFCE7), // Light green pill
-                                                  foregroundColor: const Color(
-                                                      0xFF16A34A),
-                                                  elevation: 0,
-                                                  padding: const EdgeInsets
-                                                      .symmetric(
-                                                      horizontal: 10,
-                                                      vertical: 4),
-                                                  minimumSize:
-                                                      const Size(0, 26),
-                                                  shape:
-                                                      RoundedRectangleBorder(
-                                                          borderRadius:
-                                                              BorderRadius
-                                                                  .circular(
-                                                                      6)),
-                                                ),
-                                                child: const Text('Resume',
-                                                    style: TextStyle(
-                                                        fontWeight:
-                                                            FontWeight.bold,
-                                                        fontSize: 11)),
-                                              )
-                                            else
-                                              TextButton(
-                                                onPressed: () =>
-                                                    _showPauseDialog(
-                                                        context,
-                                                        controller,
-                                                        user),
-                                                child: const Text('Pause',
-                                                    style: TextStyle(
-                                                        color:
-                                                            Color(0xFFF97316),
-                                                        fontWeight:
-                                                            FontWeight.bold,
-                                                        fontSize: 11)),
-                                              ),
-                                            const SizedBox(width: 4),
-                                            ElevatedButton(
-                                              onPressed: () =>
-                                                  _showAddExtraDaysDialog(
-                                                      context, controller,
-                                                      user: user),
-                                              style: ElevatedButton.styleFrom(
-                                                backgroundColor: const Color(
-                                                    0xFFEFF6FF),
-                                                foregroundColor: const Color(
-                                                    0xFF2563EB),
-                                                elevation: 0,
-                                                padding: const EdgeInsets
-                                                    .symmetric(
-                                                    horizontal: 8,
-                                                    vertical: 4),
-                                                minimumSize:
-                                                    const Size(0, 26),
-                                                shape: RoundedRectangleBorder(
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                            6)),
-                                              ),
-                                              child: const Text('+Days',
-                                                  style: TextStyle(
-                                                      fontWeight:
-                                                          FontWeight.bold,
-                                                      fontSize: 11)),
+                                          child: const Text(
+                                            '+Days',
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 11,
                                             ),
-                                            const SizedBox(width: 4),
-                                            InkWell(
-                                              onTap: () {
-                                                controller
-                                                    .fetchSubscriptionHistory(
-                                                        user.userId);
-                                              },
-                                              child: const Padding(
-                                                padding: EdgeInsets.all(4.0),
-                                                child: Row(
-                                                  children: [
-                                                    Icon(
-                                                        Icons
-                                                            .remove_red_eye_outlined,
-                                                        size: 14,
-                                                        color:
-                                                            Color(0xFF9333EA)),
-                                                    SizedBox(width: 2),
-                                                    Text('History',
-                                                        style: TextStyle(
-                                                            color: Color(
-                                                                0xFF9333EA),
-                                                            fontWeight:
-                                                                FontWeight
-                                                                    .bold,
-                                                            fontSize: 11)),
-                                                  ],
-                                                ),
-                                              ),
-                                            ),
-                                          ],
+                                          ),
                                         ),
-                                ),
-                              ],
-                            );
-                          }).toList(),
-                        ),
-                      ),
+                                        const SizedBox(width: 4),
+                                        InkWell(
+                                          onTap: () {
+                                            controller.fetchSubscriptionHistory(
+                                              user.userId,
+                                            );
+                                          },
+                                          child: const Padding(
+                                            padding: EdgeInsets.all(4.0),
+                                            child: Row(
+                                              children: [
+                                                Icon(
+                                                  Icons.remove_red_eye_outlined,
+                                                  size: 14,
+                                                  color: Color(0xFF9333EA),
+                                                ),
+                                                SizedBox(width: 2),
+                                                Text(
+                                                  'History',
+                                                  style: TextStyle(
+                                                    color: Color(0xFF9333EA),
+                                                    fontWeight: FontWeight.bold,
+                                                    fontSize: 11,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                            ),
+                          ],
+                        );
+                      }).toList(),
                     ),
+                  ),
+                ),
         ),
       ],
     );
   }
 
-  // ── ADD SUBSCRIPTION MODAL DIALOG (SCREENSHOT 1 & 2) ────────────────────────
+  // ── ADD SUBSCRIPTION MODAL DIALOG ──//
   void _showAddSubscriptionDialog(
     BuildContext context,
     AdminSubscriptionController controller,
@@ -645,32 +842,45 @@ class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionMan
         return StatefulBuilder(
           builder: (context, setState) {
             if (isLoadingPlans && availablePlans.isEmpty) {
-              SubscriptionPlanService().getPlans().then((plans) {
-                if (ctx.mounted) {
-                  setState(() {
-                    availablePlans = plans;
-                    isLoadingPlans = false;
+              SubscriptionPlanService()
+                  .getPlans()
+                  .then((plans) {
+                    if (ctx.mounted) {
+                      setState(() {
+                        availablePlans = plans;
+                        isLoadingPlans = false;
+                      });
+                    }
+                  })
+                  .catchError((_) {
+                    if (ctx.mounted) {
+                      setState(() {
+                        isLoadingPlans = false;
+                      });
+                    }
                   });
-                }
-              }).catchError((_) {
-                if (ctx.mounted) {
-                  setState(() {
-                    isLoadingPlans = false;
-                  });
-                }
-              });
             }
 
             return AlertDialog(
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16)),
+                borderRadius: BorderRadius.circular(16),
+              ),
               backgroundColor: Colors.white,
-              titlePadding:
-                  const EdgeInsets.only(left: 20, right: 20, top: 20, bottom: 4),
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-              actionsPadding:
-                  const EdgeInsets.only(left: 20, right: 20, bottom: 20),
+              titlePadding: const EdgeInsets.only(
+                left: 20,
+                right: 20,
+                top: 20,
+                bottom: 4,
+              ),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 20,
+                vertical: 10,
+              ),
+              actionsPadding: const EdgeInsets.only(
+                left: 20,
+                right: 20,
+                bottom: 20,
+              ),
               title: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -685,15 +895,18 @@ class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionMan
                   const SizedBox(height: 4),
                   RichText(
                     text: TextSpan(
-                      style:
-                          const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: Color(0xFF64748B),
+                      ),
                       children: [
                         const TextSpan(text: 'Add subscription for '),
                         TextSpan(
                           text: user.name,
                           style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF0F172A)),
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF0F172A),
+                          ),
                         ),
                       ],
                     ),
@@ -726,18 +939,23 @@ class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionMan
                         hint: const Text(
                           'Choose a plan...',
                           style: TextStyle(
-                              fontSize: 13, color: Color(0xFF64748B)),
+                            fontSize: 13,
+                            color: Color(0xFF64748B),
+                          ),
                         ),
                         value: selectedPlan,
                         isExpanded: true,
-                        icon: const Icon(Icons.keyboard_arrow_down_rounded,
-                            color: Color(0xFF0F172A)),
+                        icon: const Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          color: Color(0xFF0F172A),
+                        ),
                         items: availablePlans.map((plan) {
                           final priceVal = plan.discountPrice > 0
                               ? plan.discountPrice
                               : plan.mrp;
-                          final priceStr =
-                              priceVal > 0 ? priceVal.toInt().toString() : '';
+                          final priceStr = priceVal > 0
+                              ? priceVal.toInt().toString()
+                              : '';
                           return DropdownMenuItem<SubscriptionPlan>(
                             value: plan,
                             child: Text(
@@ -766,13 +984,17 @@ class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionMan
                             width: 12,
                             height: 12,
                             child: CircularProgressIndicator(
-                                strokeWidth: 2, color: Color(0xFF9333EA)),
+                              strokeWidth: 2,
+                              color: Color(0xFF9333EA),
+                            ),
                           ),
                           SizedBox(width: 8),
                           Text(
                             'Loading available plans...',
                             style: TextStyle(
-                                fontSize: 11, color: Color(0xFF64748B)),
+                              fontSize: 11,
+                              color: Color(0xFF64748B),
+                            ),
                           ),
                         ],
                       ),
@@ -783,16 +1005,21 @@ class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionMan
                 OutlinedButton(
                   onPressed: () => Navigator.pop(ctx),
                   style: OutlinedButton.styleFrom(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 10,
+                    ),
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8)),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                     side: const BorderSide(color: Color(0xFFCBD5E1)),
                   ),
                   child: const Text(
                     'Cancel',
                     style: TextStyle(
-                        color: Color(0xFF0F172A), fontWeight: FontWeight.bold),
+                      color: Color(0xFF0F172A),
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
                 ElevatedButton(
@@ -808,7 +1035,8 @@ class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionMan
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
                                 content: Text(
-                                    'Subscription "${selectedPlan!.name}" added for ${user.name}!'),
+                                  'Subscription "${selectedPlan!.name}" added for ${user.name}!',
+                                ),
                                 backgroundColor: const Color(0xFF16A34A),
                               ),
                             );
@@ -817,13 +1045,17 @@ class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionMan
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF00C853),
                     foregroundColor: Colors.white,
-                    disabledBackgroundColor:
-                        const Color(0xFF00C853).withOpacity(0.5),
+                    disabledBackgroundColor: const Color(
+                      0xFF00C853,
+                    ).withOpacity(0.5),
                     elevation: 0,
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 10,
+                    ),
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8)),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                   ),
                   child: const Text(
                     'Add',
@@ -838,15 +1070,22 @@ class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionMan
     );
   }
 
-  // ── 7. PAUSE SUBSCRIPTION MODAL DIALOG (SCREENSHOT 3) ──────────────────────
-  void _showPauseDialog(BuildContext context, AdminSubscriptionController controller, UserSubscription user) {
+  // ── 7. PAUSE SUBSCRIPTION MODAL DIALOG  ─────────────
+  void _showPauseDialog(
+    BuildContext context,
+    AdminSubscriptionController controller,
+    UserSubscription user,
+  ) {
     final reasonCtrl = TextEditingController();
 
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Pause Subscription', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+        title: const Text(
+          'Pause Subscription',
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -856,22 +1095,41 @@ class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionMan
                 style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
                 children: [
                   const TextSpan(text: 'Pausing subscription for '),
-                  TextSpan(text: user.name, style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF0F172A))),
+                  TextSpan(
+                    text: user.name,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF0F172A),
+                    ),
+                  ),
                 ],
               ),
             ),
             const SizedBox(height: 16),
-            const Text('Reason for pausing', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF334155))),
+            const Text(
+              'Reason for pausing',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF334155),
+              ),
+            ),
             const SizedBox(height: 6),
             TextField(
               controller: reasonCtrl,
               maxLines: 3,
               decoration: InputDecoration(
                 hintText: 'Enter reason for pausing this subscription...',
-                hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                hintStyle: const TextStyle(
+                  fontSize: 12,
+                  color: Color(0xFF94A3B8),
+                ),
                 filled: true,
                 fillColor: const Color(0xFFF8FAFC),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                ),
               ),
             ),
           ],
@@ -879,24 +1137,47 @@ class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionMan
         actions: [
           OutlinedButton(
             onPressed: () => Navigator.pop(ctx),
-            style: OutlinedButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
-            child: const Text('Cancel', style: TextStyle(color: Color(0xFF334155), fontWeight: FontWeight.bold)),
+            style: OutlinedButton.styleFrom(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+            child: const Text(
+              'Cancel',
+              style: TextStyle(
+                color: Color(0xFF334155),
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ),
           ElevatedButton(
             onPressed: () async {
               final reason = reasonCtrl.text.trim();
               Navigator.pop(ctx);
-              final ok = await controller.pauseSubscription(user.userId, reason);
+              final ok = await controller.pauseSubscription(
+                user.userId,
+                reason,
+              );
               if (context.mounted && ok) {
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Subscription paused successfully'), backgroundColor: Color(0xFFF97316)));
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Subscription paused successfully'),
+                    backgroundColor: Color(0xFFF97316),
+                  ),
+                );
               }
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFFF97316), // Bright Orange
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
             ),
-            child: const Text('Pause', style: TextStyle(fontWeight: FontWeight.bold)),
+            child: const Text(
+              'Pause',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
           ),
         ],
       ),
@@ -917,41 +1198,72 @@ class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionMan
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Add Extra Days', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+        title: const Text(
+          'Add Extra Days',
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              isBulk ? 'Add days to ${controller.selectedUserIds.length} selected subscriptions' : "Add days to ${user?.name}'s subscription",
+              isBulk
+                  ? 'Add days to ${controller.selectedUserIds.length} selected subscriptions'
+                  : "Add days to ${user?.name}'s subscription",
               style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
             ),
             const SizedBox(height: 16),
-            const Text('Days to add', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF334155))),
+            const Text(
+              'Days to add',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF334155),
+              ),
+            ),
             const SizedBox(height: 6),
             TextField(
               controller: daysCtrl,
               keyboardType: TextInputType.number,
               decoration: InputDecoration(
                 hintText: 'Enter number of days...',
-                hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                hintStyle: const TextStyle(
+                  fontSize: 12,
+                  color: Color(0xFF94A3B8),
+                ),
                 filled: true,
                 fillColor: const Color(0xFFF8FAFC),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                ),
               ),
             ),
             const SizedBox(height: 12),
-            const Text('Reason (optional)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF334155))),
+            const Text(
+              'Reason (optional)',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF334155),
+              ),
+            ),
             const SizedBox(height: 6),
             TextField(
               controller: reasonCtrl,
               maxLines: 2,
               decoration: InputDecoration(
                 hintText: 'Enter reason for adding extra days...',
-                hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                hintStyle: const TextStyle(
+                  fontSize: 12,
+                  color: Color(0xFF94A3B8),
+                ),
                 filled: true,
                 fillColor: const Color(0xFFF8FAFC),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                ),
               ),
             ),
           ],
@@ -959,8 +1271,18 @@ class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionMan
         actions: [
           OutlinedButton(
             onPressed: () => Navigator.pop(ctx),
-            style: OutlinedButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
-            child: const Text('Cancel', style: TextStyle(color: Color(0xFF334155), fontWeight: FontWeight.bold)),
+            style: OutlinedButton.styleFrom(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+            child: const Text(
+              'Cancel',
+              style: TextStyle(
+                color: Color(0xFF334155),
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ),
           ElevatedButton(
             onPressed: () async {
@@ -969,23 +1291,45 @@ class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionMan
               Navigator.pop(ctx);
 
               if (isBulk) {
-                final count = await controller.bulkAddExtraDays(days: days, reason: reason);
+                final count = await controller.bulkAddExtraDays(
+                  days: days,
+                  reason: reason,
+                );
                 if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Added $days days to $count users!'), backgroundColor: const Color(0xFF2563EB)));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Added $days days to $count users!'),
+                      backgroundColor: const Color(0xFF2563EB),
+                    ),
+                  );
                 }
               } else if (user != null) {
-                final ok = await controller.addExtraDays(userId: user.userId, days: days, reason: reason);
+                final ok = await controller.addExtraDays(
+                  userId: user.userId,
+                  days: days,
+                  reason: reason,
+                );
                 if (context.mounted && ok) {
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Added $days days to ${user.name}!'), backgroundColor: const Color(0xFF2563EB)));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Added $days days to ${user.name}!'),
+                      backgroundColor: const Color(0xFF2563EB),
+                    ),
+                  );
                 }
               }
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFF2563EB), // Bright Blue
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
             ),
-            child: const Text('Add Days', style: TextStyle(fontWeight: FontWeight.bold)),
+            child: const Text(
+              'Add Days',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
           ),
         ],
       ),
@@ -1017,15 +1361,32 @@ class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionMan
                 borderRadius: BorderRadius.circular(20),
                 child: const Padding(
                   padding: EdgeInsets.all(4),
-                  child: Icon(Icons.arrow_back_ios_new, size: 16, color: Color(0xFF334155)),
+                  child: Icon(
+                    Icons.arrow_back_ios_new,
+                    size: 16,
+                    color: Color(0xFF334155),
+                  ),
                 ),
               ),
               const SizedBox(width: 12),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Subscription History', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0F172A))),
-                  Text('${history.name} - ${history.subscriptions.length} subscriptions', style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+                  const Text(
+                    'Subscription History',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF0F172A),
+                    ),
+                  ),
+                  Text(
+                    '${history.name} - ${history.subscriptions.length} subscriptions',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Color(0xFF64748B),
+                    ),
+                  ),
                 ],
               ),
             ],
@@ -1039,15 +1400,33 @@ class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionMan
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(
-                child: _buildHistorySummaryCard('Total Revenue', _formatCurrency(history.totalRevenue), Icons.attach_money, const Color(0xFF16A34A), const Color(0xFFDCFCE7)),
+                child: _buildHistorySummaryCard(
+                  'Total Revenue',
+                  _formatCurrency(history.totalRevenue),
+                  Icons.attach_money,
+                  const Color(0xFF16A34A),
+                  const Color(0xFFDCFCE7),
+                ),
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: _buildHistorySummaryCard('Total Discount', _formatCurrency(history.totalDiscount), Icons.local_offer_outlined, const Color(0xFF9333EA), const Color(0xFFF3E8FF)),
+                child: _buildHistorySummaryCard(
+                  'Total Discount',
+                  _formatCurrency(history.totalDiscount),
+                  Icons.local_offer_outlined,
+                  const Color(0xFF9333EA),
+                  const Color(0xFFF3E8FF),
+                ),
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: _buildHistorySummaryCard('Total Profit', _formatCurrency(history.totalProfit), Icons.trending_up, const Color(0xFF2563EB), const Color(0xFFEFF6FF)),
+                child: _buildHistorySummaryCard(
+                  'Total Profit',
+                  _formatCurrency(history.totalProfit),
+                  Icons.trending_up,
+                  const Color(0xFF2563EB),
+                  const Color(0xFFEFF6FF),
+                ),
               ),
             ],
           ),
@@ -1068,8 +1447,14 @@ class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionMan
             child: ConstrainedBox(
               constraints: const BoxConstraints(minWidth: 700),
               child: DataTable(
-                headingRowColor: WidgetStateProperty.all(const Color(0xFFF8FAFC)),
-                headingTextStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
+                headingRowColor: WidgetStateProperty.all(
+                  const Color(0xFFF8FAFC),
+                ),
+                headingTextStyle: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF64748B),
+                ),
                 columns: const [
                   DataColumn(label: Text('PLAN')),
                   DataColumn(label: Text('STATUS')),
@@ -1082,13 +1467,65 @@ class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionMan
                 rows: history.subscriptions.map((sub) {
                   return DataRow(
                     cells: [
-                      DataCell(Text(sub.plan, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)))),
+                      DataCell(
+                        Text(
+                          sub.plan,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF0F172A),
+                          ),
+                        ),
+                      ),
                       DataCell(_buildStatusBadge(sub.status)),
-                      DataCell(Text(_formatCurrency(sub.amount), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)))),
-                      DataCell(Text(sub.discount > 0 ? _formatCurrency(sub.discount) : '-', style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)))),
-                      DataCell(Text(sub.coupon, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)))),
-                      DataCell(Text(_formatDate(sub.startDate), style: const TextStyle(fontSize: 12, color: Color(0xFF334155)))),
-                      DataCell(Text(_formatDate(sub.endDate), style: const TextStyle(fontSize: 12, color: Color(0xFF334155)))),
+                      DataCell(
+                        Text(
+                          _formatCurrency(sub.amount),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF0F172A),
+                          ),
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          sub.discount > 0
+                              ? _formatCurrency(sub.discount)
+                              : '-',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFF64748B),
+                          ),
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          sub.coupon,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFF64748B),
+                          ),
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          _formatDate(sub.startDate),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFF334155),
+                          ),
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          _formatDate(sub.endDate),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFF334155),
+                          ),
+                        ),
+                      ),
                     ],
                   );
                 }).toList(),
@@ -1102,7 +1539,9 @@ class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionMan
 
   // ── 10. AUDIT LOGS SUB-VIEW (SCREENSHOT 1) ───────────────────────────────
   Widget _buildAuditLogsView(
-      BuildContext context, AdminSubscriptionController controller) {
+    BuildContext context,
+    AdminSubscriptionController controller,
+  ) {
     return Consumer<SubscriptionAuditController>(
       builder: (context, auditController, child) {
         return Column(
@@ -1120,32 +1559,51 @@ class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionMan
               child: Row(
                 children: [
                   InkWell(
-                    onTap: () => controller.toggleAuditLogsView(false),
+                    onTap: () {
+                      if (widget.initialShowAuditLogs) {
+                        Navigator.pop(context);
+                      } else {
+                        controller.toggleAuditLogsView(false);
+                      }
+                    },
                     borderRadius: BorderRadius.circular(20),
                     child: const Padding(
                       padding: EdgeInsets.all(4),
-                      child: Icon(Icons.arrow_back_ios_new,
-                          size: 16, color: Color(0xFF334155)),
+                      child: Icon(
+                        Icons.arrow_back_ios_new,
+                        size: 16,
+                        color: Color(0xFF334155),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 12),
                   const Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Subscription Audit Logs',
-                          style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF0F172A))),
-                      Text('Track all admin subscription actions',
-                          style: TextStyle(
-                              fontSize: 12, color: Color(0xFF64748B))),
+                      Text(
+                        'Subscription Audit Logs',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF0F172A),
+                        ),
+                      ),
+                      Text(
+                        'Track all admin subscription actions',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF64748B),
+                        ),
+                      ),
                     ],
                   ),
                   const Spacer(),
                   IconButton(
-                    icon: const Icon(Icons.refresh,
-                        size: 20, color: Color(0xFF9333EA)),
+                    icon: const Icon(
+                      Icons.refresh,
+                      size: 20,
+                      color: Color(0xFF9333EA),
+                    ),
                     onPressed: () => auditController.fetchAuditLogs(),
                   ),
                 ],
@@ -1169,7 +1627,9 @@ class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionMan
                   Container(
                     width: 160,
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 2),
+                      horizontal: 12,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       border: Border.all(color: const Color(0xFFCBD5E1)),
                       borderRadius: BorderRadius.circular(8),
@@ -1179,21 +1639,31 @@ class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionMan
                         value: auditController.selectedActionFilter,
                         isExpanded: true,
                         style: const TextStyle(
-                            fontSize: 12,
-                            color: Color(0xFF0F172A),
-                            fontWeight: FontWeight.bold),
+                          fontSize: 12,
+                          color: Color(0xFF0F172A),
+                          fontWeight: FontWeight.bold,
+                        ),
                         items: const [
                           DropdownMenuItem(
-                              value: 'all', child: Text('All Actions')),
+                            value: 'all',
+                            child: Text('All Actions'),
+                          ),
                           DropdownMenuItem(
-                              value: 'add_days',
-                              child: Text('Add Extra Days')),
+                            value: 'add_days',
+                            child: Text('Add Extra Days'),
+                          ),
                           DropdownMenuItem(
-                              value: 'pause', child: Text('Pause')),
+                            value: 'pause',
+                            child: Text('Pause'),
+                          ),
                           DropdownMenuItem(
-                              value: 'resume', child: Text('Resume')),
+                            value: 'resume',
+                            child: Text('Resume'),
+                          ),
                           DropdownMenuItem(
-                              value: 'activate', child: Text('Activate')),
+                            value: 'activate',
+                            child: Text('Activate'),
+                          ),
                         ],
                         onChanged: (val) {
                           if (val != null) {
@@ -1210,7 +1680,8 @@ class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionMan
                       padding: EdgeInsets.all(40),
                       child: Center(
                         child: CircularProgressIndicator(
-                            color: Color(0xFF9333EA)),
+                          color: Color(0xFF9333EA),
+                        ),
                       ),
                     )
                   else if (auditController.filteredLogs.isEmpty)
@@ -1220,9 +1691,10 @@ class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionMan
                         child: Text(
                           'No Audit Logs Found',
                           style: TextStyle(
-                              fontSize: 14,
-                              color: Color(0xFF64748B),
-                              fontWeight: FontWeight.w500),
+                            fontSize: 14,
+                            color: Color(0xFF64748B),
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
                       ),
                     )
@@ -1233,11 +1705,13 @@ class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionMan
                         constraints: const BoxConstraints(minWidth: 850),
                         child: DataTable(
                           headingRowColor: WidgetStateProperty.all(
-                              const Color(0xFFF8FAFC)),
+                            const Color(0xFFF8FAFC),
+                          ),
                           headingTextStyle: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF64748B)),
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF64748B),
+                          ),
                           columns: const [
                             DataColumn(label: Text('Date')),
                             DataColumn(label: Text('Admin')),
@@ -1248,8 +1722,9 @@ class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionMan
                           ],
                           rows: auditController.filteredLogs.map((log) {
                             final dateStr = log.date != null
-                                ? DateFormat('dd MMM yyyy, HH:mm')
-                                    .format(log.date!)
+                                ? DateFormat(
+                                    'dd MMM yyyy, HH:mm',
+                                  ).format(log.date!)
                                 : '-';
 
                             String displayAction = 'Add Extra Days';
@@ -1270,10 +1745,15 @@ class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionMan
 
                             return DataRow(
                               cells: [
-                                DataCell(Text(dateStr,
+                                DataCell(
+                                  Text(
+                                    dateStr,
                                     style: const TextStyle(
-                                        fontSize: 11,
-                                        color: Color(0xFF334155)))),
+                                      fontSize: 11,
+                                      color: Color(0xFF334155),
+                                    ),
+                                  ),
+                                ),
                                 DataCell(
                                   Column(
                                     crossAxisAlignment:
@@ -1285,31 +1765,40 @@ class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionMan
                                             ? log.admin.name
                                             : 'Admin',
                                         style: const TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.bold,
-                                            color: Color(0xFF0F172A)),
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                          color: Color(0xFF0F172A),
+                                        ),
                                       ),
                                       if (log.admin.email.isNotEmpty)
-                                        Text(log.admin.email,
-                                            style: const TextStyle(
-                                                fontSize: 10,
-                                                color: Color(0xFF64748B))),
+                                        Text(
+                                          log.admin.email,
+                                          style: const TextStyle(
+                                            fontSize: 10,
+                                            color: Color(0xFF64748B),
+                                          ),
+                                        ),
                                     ],
                                   ),
                                 ),
                                 DataCell(
                                   Container(
                                     padding: const EdgeInsets.symmetric(
-                                        horizontal: 8, vertical: 3),
+                                      horizontal: 8,
+                                      vertical: 3,
+                                    ),
                                     decoration: BoxDecoration(
-                                        color: const Color(0xFFF3E8FF),
-                                        borderRadius:
-                                            BorderRadius.circular(12)),
-                                    child: Text(displayAction,
-                                        style: const TextStyle(
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.bold,
-                                            color: Color(0xFF9333EA))),
+                                      color: const Color(0xFFF3E8FF),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Text(
+                                      displayAction,
+                                      style: const TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.bold,
+                                        color: Color(0xFF9333EA),
+                                      ),
+                                    ),
                                   ),
                                 ),
                                 DataCell(
@@ -1323,22 +1812,27 @@ class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionMan
                                             ? log.targetUser.name
                                             : 'User',
                                         style: const TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.bold,
-                                            color: Color(0xFF0F172A)),
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                          color: Color(0xFF0F172A),
+                                        ),
                                       ),
                                       if (log.targetUser.email.isNotEmpty)
-                                        Text(log.targetUser.email,
-                                            style: const TextStyle(
-                                                fontSize: 10,
-                                                color: Color(0xFF64748B))),
+                                        Text(
+                                          log.targetUser.email,
+                                          style: const TextStyle(
+                                            fontSize: 10,
+                                            color: Color(0xFF64748B),
+                                          ),
+                                        ),
                                     ],
                                   ),
                                 ),
                                 DataCell(
                                   Padding(
                                     padding: const EdgeInsets.symmetric(
-                                        vertical: 6),
+                                      vertical: 6,
+                                    ),
                                     child: Column(
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
@@ -1346,29 +1840,44 @@ class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionMan
                                           MainAxisAlignment.center,
                                       children: [
                                         if (log.details.daysAdded > 0)
-                                          Text('Days: ${log.details.daysAdded}',
-                                              style: const TextStyle(
-                                                  fontSize: 11,
-                                                  color: Color(0xFF64748B))),
-                                        Text('Reason: $reasonStr',
+                                          Text(
+                                            'Days: ${log.details.daysAdded}',
                                             style: const TextStyle(
-                                                fontSize: 11,
-                                                color: Color(0xFF64748B))),
+                                              fontSize: 11,
+                                              color: Color(0xFF64748B),
+                                            ),
+                                          ),
+                                        Text(
+                                          'Reason: $reasonStr',
+                                          style: const TextStyle(
+                                            fontSize: 11,
+                                            color: Color(0xFF64748B),
+                                          ),
+                                        ),
                                         if (log.details.total.isNotEmpty)
-                                          Text('Total: ${log.details.total}',
-                                              style: const TextStyle(
-                                                  fontSize: 11,
-                                                  color: Color(0xFF64748B))),
+                                          Text(
+                                            'Total: ${log.details.total}',
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                              color: Color(0xFF64748B),
+                                            ),
+                                          ),
                                         if (log.details.success.isNotEmpty)
-                                          Text('Success: ${log.details.success}',
-                                              style: const TextStyle(
-                                                  fontSize: 11,
-                                                  color: Color(0xFF15803D))),
+                                          Text(
+                                            'Success: ${log.details.success}',
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                              color: Color(0xFF15803D),
+                                            ),
+                                          ),
                                         if (log.details.planName.isNotEmpty)
-                                          Text('Sub: ${log.details.planName}',
-                                              style: const TextStyle(
-                                                  fontSize: 11,
-                                                  color: Color(0xFF64748B))),
+                                          Text(
+                                            'Sub: ${log.details.planName}',
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                              color: Color(0xFF64748B),
+                                            ),
+                                          ),
                                       ],
                                     ),
                                   ),
@@ -1376,17 +1885,20 @@ class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionMan
                                 DataCell(
                                   Container(
                                     padding: const EdgeInsets.symmetric(
-                                        horizontal: 8, vertical: 3),
+                                      horizontal: 8,
+                                      vertical: 3,
+                                    ),
                                     decoration: BoxDecoration(
-                                        color: const Color(0xFFDCFCE7),
-                                        borderRadius:
-                                            BorderRadius.circular(12)),
+                                      color: const Color(0xFFDCFCE7),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
                                     child: Text(
                                       log.status.toUpperCase(),
                                       style: const TextStyle(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.bold,
-                                          color: Color(0xFF16A34A)),
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.bold,
+                                        color: Color(0xFF16A34A),
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -1406,7 +1918,13 @@ class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionMan
   }
 
   // ── HELPER WIDGETS ────────────────────────────────────────────────────────
-  Widget _buildMetricCard(String title, String val, IconData icon, Color color, Color bg) {
+  Widget _buildMetricCard(
+    String title,
+    String val,
+    IconData icon,
+    Color color,
+    Color bg,
+  ) {
     return Container(
       constraints: const BoxConstraints(minWidth: 120),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -1426,9 +1944,23 @@ class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionMan
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: const TextStyle(fontSize: 10, color: Color(0xFF64748B), fontWeight: FontWeight.w500)),
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 10,
+                  color: Color(0xFF64748B),
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
               const SizedBox(height: 2),
-              Text(val, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF0F172A))),
+              Text(
+                val,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF0F172A),
+                ),
+              ),
             ],
           ),
         ],
@@ -1436,7 +1968,12 @@ class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionMan
     );
   }
 
-  Widget _buildFilterChip(BuildContext context, AdminSubscriptionController controller, String label, int count) {
+  Widget _buildFilterChip(
+    BuildContext context,
+    AdminSubscriptionController controller,
+    String label,
+    int count,
+  ) {
     final isSelected = controller.selectedStatusFilter == label;
     return InkWell(
       onTap: () => controller.setStatusFilter(label),
@@ -1444,23 +1981,35 @@ class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionMan
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected ? Colors.white : const Color(0xFFF1F5F9).withOpacity(0.8),
+          color: isSelected
+              ? Colors.white
+              : const Color(0xFFF1F5F9).withOpacity(0.8),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: isSelected ? Colors.white : const Color(0xFFCBD5E1)),
+          border: Border.all(
+            color: isSelected ? Colors.white : const Color(0xFFCBD5E1),
+          ),
         ),
         child: Text(
           '$label ($count)',
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.bold,
-            color: isSelected ? const Color(0xFF9333EA) : const Color(0xFF475569),
+            color: isSelected
+                ? const Color(0xFF9333EA)
+                : const Color(0xFF475569),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildHistorySummaryCard(String title, String val, IconData icon, Color color, Color bg) {
+  Widget _buildHistorySummaryCard(
+    String title,
+    String val,
+    IconData icon,
+    Color color,
+    Color bg,
+  ) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
       decoration: BoxDecoration(
@@ -1480,7 +2029,12 @@ class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionMan
                   title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 11, color: Color(0xFF64748B), height: 1.2, fontWeight: FontWeight.w500),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: Color(0xFF64748B),
+                    height: 1.2,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ),
               const SizedBox(width: 4),
@@ -1498,7 +2052,11 @@ class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionMan
             child: Text(
               val,
               maxLines: 1,
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: color),
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: color,
+              ),
             ),
           ),
         ],
@@ -1536,11 +2094,18 @@ class _AdminSubscriptionManagementScreenState extends State<AdminSubscriptionMan
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration:
-          BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
-      child: Text(label,
-          style: TextStyle(
-              fontSize: 11, fontWeight: FontWeight.bold, color: text)),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.bold,
+          color: text,
+        ),
+      ),
     );
   }
 

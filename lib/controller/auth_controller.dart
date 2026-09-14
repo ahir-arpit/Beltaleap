@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:salon_app/model/user_model.dart';
 import 'package:salon_app/services/api_services.dart';
+import 'package:salon_app/services/token_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class AuthController extends ChangeNotifier {
@@ -52,6 +53,10 @@ class AuthController extends ChangeNotifier {
         if (userData is Map<String, dynamic>) {
           _user = UserModel.fromJson(userData);
           _isLoggedIn = true;
+          final prefs = await SharedPreferences.getInstance();
+          if (_user!.name.isNotEmpty) {
+            await prefs.setString('cached_user_name', _user!.name);
+          }
           notifyListeners();
         }
       }
@@ -69,11 +74,24 @@ class AuthController extends ChangeNotifier {
   // CHECK SESSION
   Future<void> checkSession() async {
     final prefs = await SharedPreferences.getInstance();
-    final token = prefs.getString('token');
+    final token = await TokenStorage.getToken();
+    final cachedName = prefs.getString('cached_user_name');
     print("STORED TOKEN : $token");
 
     if (token != null && token.isNotEmpty) {
       _isLoggedIn = true;
+      if (cachedName != null && cachedName.isNotEmpty && _user == null) {
+        _user = UserModel(
+          id: '',
+          name: cachedName,
+          salonName: '',
+          phone: '',
+          email: '',
+          language: 'en',
+          role: 'owner',
+        );
+        notifyListeners();
+      }
       await fetchCurrentUser();
     } else {
       _isLoggedIn = false;
@@ -128,14 +146,7 @@ class AuthController extends ChangeNotifier {
       }
 
       // SAVE TOKEN
-      final prefs =
-          await SharedPreferences
-              .getInstance();
-
-      await prefs.setString(
-        'token',
-        token,
-      );
+      await TokenStorage.saveToken(token);
 
       print(
         "LOGIN TOKEN SAVED SUCCESS",
@@ -225,14 +236,7 @@ class AuthController extends ChangeNotifier {
       if (token != null &&
           token.isNotEmpty) {
 
-        final prefs =
-            await SharedPreferences
-                .getInstance();
-
-        await prefs.setString(
-          'token',
-          token,
-        );
+        await TokenStorage.saveToken(token);
 
         print(
           "SIGNUP TOKEN SAVED",
@@ -284,12 +288,12 @@ class AuthController extends ChangeNotifier {
       print(e);
     }
 
+    // CLEAR TOKEN
+    await TokenStorage.clearToken();
     final prefs =
         await SharedPreferences
             .getInstance();
-
-    // CLEAR TOKEN
-    await prefs.remove('token');
+    await prefs.remove('cached_user_name');
 
     _user = null;
 

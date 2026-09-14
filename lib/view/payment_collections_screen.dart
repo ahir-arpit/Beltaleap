@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../controller/payment_collection_controller.dart';
 import '../model/payment_collection_model.dart';
+import '../utils/api_constants.dart';
 
 class PaymentCollectionsScreen extends StatefulWidget {
   const PaymentCollectionsScreen({super.key});
@@ -40,6 +41,7 @@ class _PaymentCollectionsScreenState extends State<PaymentCollectionsScreen> {
 
   void _openActivateSubscriptionDialog(PaymentCollection payment, PaymentCollectionController controller) {
     String? selectedPlanId;
+    final refName = payment.referral?.name.trim().isNotEmpty == true ? payment.referral!.name.trim() : '-';
 
     showDialog(
       context: context,
@@ -69,7 +71,7 @@ class _PaymentCollectionsScreenState extends State<PaymentCollectionsScreen> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'For ${payment.referral?.name ?? "Customer"} (₹${payment.amount.toStringAsFixed(0)})',
+                      'For $refName (₹${payment.amount.toStringAsFixed(0)})',
                       style: const TextStyle(
                         fontSize: 14,
                         color: Color(0xFF64748B),
@@ -194,32 +196,48 @@ class _PaymentCollectionsScreenState extends State<PaymentCollectionsScreen> {
   }
 
   void _viewProofImage(String url) {
+    if (url.trim().isEmpty) return;
+
+    final imageUrl = url.startsWith('http')
+        ? url
+        : '${ApiConstants.baseUrl}$url';
+
     showDialog(
       context: context,
       builder: (_) => Dialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         child: Container(
           padding: const EdgeInsets.all(16),
+          constraints: const BoxConstraints(maxWidth: 500),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('Payment Proof', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                  const Text('Payment Proof', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF0F172A))),
                   IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
                 ],
               ),
               const SizedBox(height: 10),
-              Container(
-                height: 250,
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF1F5F9),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Center(
-                  child: Icon(Icons.receipt_long, size: 60, color: Color(0xFF94A3B8)),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.network(
+                  imageUrl,
+                  height: 300,
+                  width: double.infinity,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => Container(
+                    height: 200,
+                    width: double.infinity,
+                    color: const Color(0xFFF1F5F9),
+                    child: const Center(
+                      child: Text(
+                        'Unable to load proof image',
+                        style: TextStyle(color: Color(0xFF64748B), fontSize: 13),
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -286,7 +304,7 @@ class _PaymentCollectionsScreenState extends State<PaymentCollectionsScreen> {
                   _buildStatCards(controller),
                   const SizedBox(height: 20),
 
-                  // Data Table Container
+                  // Data Table / List Container
                   _buildMainContainer(controller),
                 ],
               ),
@@ -480,14 +498,26 @@ class _PaymentCollectionsScreenState extends State<PaymentCollectionsScreen> {
 
   DataRow _buildDataRow(PaymentCollection p, PaymentCollectionController controller) {
     final sp = p.salesperson;
-    final spInitial = (sp?.name.isNotEmpty ?? false) ? sp!.name[0].toUpperCase() : 'V';
-    final ref = p.referral;
-    final refInitial = (ref?.name.isNotEmpty ?? false) ? ref!.name[0].toUpperCase() : 'C';
+    final spName = (sp?.name.trim().isNotEmpty ?? false) ? sp!.name.trim() : '-';
+    final spRole = (sp?.role.trim().isNotEmpty ?? false) ? sp!.role.trim() : '-';
+    final spEmail = (sp?.email.trim().isNotEmpty ?? false) ? sp!.email.trim() : '-';
+    final spInitial = spName != '-' ? spName[0].toUpperCase() : 'S';
 
-    final isCash = p.paymentType.toLowerCase() == 'cash';
+    final ref = p.referral;
+    final refName = (ref?.name.trim().isNotEmpty ?? false) ? ref!.name.trim() : '-';
+    final refEmail = (ref?.email.trim().isNotEmpty ?? false) ? ref!.email.trim() : '-';
+    final refCode = (ref?.referralCode.trim().isNotEmpty ?? false) ? ref!.referralCode.trim() : '';
+    final refInitial = refName != '-' ? refName[0].toUpperCase() : 'C';
+
+    final paymentTypeRaw = p.paymentType.trim().toLowerCase();
+    final isCash = paymentTypeRaw == 'cash';
+    final paymentMethodLabel = paymentTypeRaw.isEmpty
+        ? '-'
+        : (isCash ? 'Cash' : (paymentTypeRaw == 'online' ? 'Online' : p.paymentType.trim()));
+
     final formattedDate = p.collectedAt != null
         ? DateFormat('d MMM yyyy, h:mm a').format(p.collectedAt!)
-        : '1d ago';
+        : '-';
 
     return DataRow(
       cells: [
@@ -511,29 +541,31 @@ class _PaymentCollectionsScreenState extends State<PaymentCollectionsScreen> {
                   Row(
                     children: [
                       Text(
-                        sp?.name ?? 'Vendor',
+                        spName,
                         style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF0F172A)),
                       ),
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: (sp?.role == 'company_agent') ? const Color(0xFFFFEDD5) : const Color(0xFFF3E8FF),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          sp?.role ?? 'agent',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            color: (sp?.role == 'company_agent') ? const Color(0xFFC2410C) : const Color(0xFF7E22CE),
+                      if (spRole != '-') ...[
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: (spRole == 'company_agent') ? const Color(0xFFFFEDD5) : const Color(0xFFF3E8FF),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            spRole,
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                              color: (spRole == 'company_agent') ? const Color(0xFFC2410C) : const Color(0xFF7E22CE),
+                            ),
                           ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                   Text(
-                    sp?.email ?? '',
+                    spEmail,
                     style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
                   ),
                 ],
@@ -560,16 +592,16 @@ class _PaymentCollectionsScreenState extends State<PaymentCollectionsScreen> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Text(
-                    ref?.name ?? 'Customer',
+                    refName,
                     style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF0F172A)),
                   ),
                   Text(
-                    ref?.email ?? '',
+                    refEmail,
                     style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
                   ),
-                  if (ref?.referralCode.isNotEmpty ?? false)
+                  if (refCode.isNotEmpty)
                     Text(
-                      'Code: ${ref!.referralCode}',
+                      'Code: $refCode',
                       style: const TextStyle(fontSize: 11, color: Color(0xFF7E22CE), fontWeight: FontWeight.w500),
                     ),
                 ],
@@ -599,7 +631,7 @@ class _PaymentCollectionsScreenState extends State<PaymentCollectionsScreen> {
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
-                  isCash ? 'Cash' : 'Online',
+                  paymentMethodLabel,
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -691,137 +723,320 @@ class _PaymentCollectionsScreenState extends State<PaymentCollectionsScreen> {
     );
   }
 
+  // Mobile/Card view matching Web Design Screenshot 1
   Widget _buildListLayout(PaymentCollectionController controller) {
     return ListView.separated(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       itemCount: controller.payments.length,
-      separatorBuilder: (_, __) => const Divider(height: 1, color: Color(0xFFE2E8F0)),
+      separatorBuilder: (_, __) => const SizedBox(height: 12),
       itemBuilder: (context, i) {
         final p = controller.payments[i];
-        final sp = p.salesperson;
-        final ref = p.referral;
-        final isCash = p.paymentType.toLowerCase() == 'cash';
+        return _buildPaymentCard(p, controller);
+      },
+    );
+  }
 
-        return Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
+  Widget _buildPaymentCard(PaymentCollection p, PaymentCollectionController controller) {
+    final sp = p.salesperson;
+    final spName = (sp?.name.trim().isNotEmpty ?? false) ? sp!.name.trim() : '-';
+    final spRole = (sp?.role.trim().isNotEmpty ?? false) ? sp!.role.trim() : '-';
+    final spEmail = (sp?.email.trim().isNotEmpty ?? false) ? sp!.email.trim() : '-';
+    final spInitial = spName != '-' ? spName[0].toUpperCase() : 'S';
+
+    final ref = p.referral;
+    final refName = (ref?.name.trim().isNotEmpty ?? false) ? ref!.name.trim() : '-';
+    final refCode = (ref?.referralCode.trim().isNotEmpty ?? false) ? ref!.referralCode.trim() : '';
+    final refInitial = refName != '-' ? refName[0].toUpperCase() : 'C';
+
+    final paymentTypeRaw = p.paymentType.trim().toLowerCase();
+    final isCash = paymentTypeRaw == 'cash';
+    final paymentMethodLabel = paymentTypeRaw.isEmpty
+        ? '-'
+        : (isCash ? 'Cash' : (paymentTypeRaw == 'online' ? 'Online' : p.paymentType.trim()));
+
+    final formattedDate = p.collectedAt != null
+        ? DateFormat('d MMM yyyy, h:mm a').format(p.collectedAt!)
+        : '-';
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.03),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // 1. Salesperson Header Row
+          Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 16,
-                        backgroundColor: const Color(0xFF8947C5),
-                        child: Text(
-                          (sp?.name.isNotEmpty ?? false) ? sp!.name[0].toUpperCase() : 'V',
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        sp?.name ?? 'Vendor',
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                      ),
-                    ],
+              CircleAvatar(
+                radius: 18,
+                backgroundColor: const Color(0xFFF3E8FF),
+                child: Text(
+                  spInitial,
+                  style: const TextStyle(
+                    color: Color(0xFF8947C5),
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
                   ),
-                  Text(
-                    '₹${p.amount.toStringAsFixed(0)}',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF0F172A)),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
-                  borderRadius: BorderRadius.circular(10),
                 ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('From Whom:', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
-                        Text(ref?.name ?? 'Customer', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                      ],
-                    ),
-                    if (ref?.referralCode.isNotEmpty ?? false) ...[
-                      const SizedBox(height: 4),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text('Code:', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
-                          Text(ref!.referralCode, style: const TextStyle(fontSize: 12, color: Color(0xFF7E22CE))),
-                        ],
-                      ),
-                    ],
-                    const SizedBox(height: 4),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text('Method:', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: isCash ? const Color(0xFFDCFCE7) : const Color(0xFFDBEAFE),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
+                        Flexible(
                           child: Text(
-                            isCash ? 'Cash' : 'Online',
-                            style: TextStyle(
-                              fontSize: 11,
+                            spName,
+                            style: const TextStyle(
+                              fontSize: 15,
                               fontWeight: FontWeight.bold,
-                              color: isCash ? const Color(0xFF15803D) : const Color(0xFF1E40AF),
+                              color: Color(0xFF0F172A),
                             ),
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
+                        if (spRole != '-') ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFFF7ED),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              spRole,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFFC2410C),
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      spEmail,
+                      style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 12),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  if (p.proofImage.isNotEmpty)
-                    TextButton.icon(
-                      onPressed: () => _viewProofImage(p.proofImage),
-                      icon: const Icon(Icons.visibility_outlined, size: 14),
-                      label: const Text('Proof', style: TextStyle(fontSize: 12)),
-                    )
-                  else
-                    const SizedBox.shrink(),
-                  p.isSubscribed
-                      ? Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          // 2. Customer / Referral Sub-row
+          Padding(
+            padding: const EdgeInsets.only(left: 14),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.subdirectory_arrow_right,
+                  size: 18,
+                  color: Color(0xFF8947C5),
+                ),
+                const SizedBox(width: 6),
+                CircleAvatar(
+                  radius: 14,
+                  backgroundColor: const Color(0xFFE0F2FE),
+                  child: Text(
+                    refInitial,
+                    style: const TextStyle(
+                      color: Color(0xFF0284C7),
+                      fontWeight: FontWeight.bold,
+                      fontSize: 11,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          refName,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF0F172A),
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      if (refCode.isNotEmpty) ...[
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFDCFCE7),
+                            color: const Color(0xFFF3E8FF),
                             borderRadius: BorderRadius.circular(6),
                           ),
-                          child: const Text('Active', style: TextStyle(color: Color(0xFF16A34A), fontWeight: FontWeight.bold, fontSize: 12)),
+                          child: Text(
+                            refCode,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF8947C5),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // 3. Amount & Payment Box Grid (matching Screenshot 1)
+          Row(
+            children: [
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Amount',
+                        style: TextStyle(fontSize: 12, color: Color(0xFF64748B), fontWeight: FontWeight.w500),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '₹${p.amount.toStringAsFixed(0)}',
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF0F172A),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Payment',
+                        style: TextStyle(fontSize: 12, color: Color(0xFF64748B), fontWeight: FontWeight.w500),
+                      ),
+                      const SizedBox(height: 4),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: isCash ? const Color(0xFFDCFCE7) : const Color(0xFFDBEAFE),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          paymentMethodLabel,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: isCash ? const Color(0xFF16A34A) : const Color(0xFF1E40AF),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+
+          // 4. Action & Date Footer Row
+          Row(
+            children: [
+              if (p.proofImage.isNotEmpty)
+                OutlinedButton(
+                  onPressed: () => _viewProofImage(p.proofImage),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF8947C5),
+                    side: const BorderSide(color: Color(0xFFCBD5E1)),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  ),
+                  child: const Text(
+                    'View proof',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                  ),
+                ),
+              const Spacer(),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    formattedDate,
+                    style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                  ),
+                  const SizedBox(width: 8),
+                  p.isSubscribed
+                      ? Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFDCFCE7),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Text(
+                            'Active',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF16A34A),
+                            ),
+                          ),
                         )
                       : ElevatedButton(
                           onPressed: () => _openActivateSubscriptionDialog(p, controller),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFF9333EA),
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                             elevation: 0,
                           ),
-                          child: const Text('Subscribe', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
+                          child: const Text(
+                            'Subscribe',
+                            style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                          ),
                         ),
                 ],
               ),
             ],
           ),
-        );
-      },
+        ],
+      ),
     );
   }
 }

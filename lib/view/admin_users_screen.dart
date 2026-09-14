@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:intl/intl.dart';
 import '../controller/admin_users_controller.dart';
 import '../model/admin_user_model.dart';
 import '../model/admin_user_action_models.dart';
@@ -64,9 +63,102 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
             body: SafeArea(
               child: Column(
                 children: [
+                  // 0. TOP STATS CARDS (Web Dashboard Header matching Screenshot 1)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final isWide = constraints.maxWidth > 600;
+                        if (isWide) {
+                          return Row(
+                            children: [
+                              Expanded(
+                                child: _buildWebStatCard(
+                                  'TOTAL USERS',
+                                  '${controller.totalCount}',
+                                  const Color(0xFF0F172A),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: _buildWebStatCard(
+                                  'OWNERS',
+                                  '${controller.ownerCount}',
+                                  const Color(0xFF9333EA),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: _buildWebStatCard(
+                                  'TEAM',
+                                  '${controller.teamCount}',
+                                  const Color(0xFF2563EB),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: _buildWebStatCard(
+                                  'ACTIVE',
+                                  controller.activePercentage,
+                                  const Color(0xFF16A34A),
+                                ),
+                              ),
+                            ],
+                          );
+                        }
+                        return Column(
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _buildWebStatCard(
+                                    'TOTAL USERS',
+                                    '${controller.totalCount}',
+                                    const Color(0xFF0F172A),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: _buildWebStatCard(
+                                    'OWNERS',
+                                    '${controller.ownerCount}',
+                                    const Color(0xFF9333EA),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _buildWebStatCard(
+                                    'TEAM',
+                                    '${controller.teamCount}',
+                                    const Color(0xFF2563EB),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: _buildWebStatCard(
+                                    'ACTIVE',
+                                    controller.activePercentage,
+                                    const Color(0xFF16A34A),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+
                   // 1. FILTER & CONTROLS HEADER CARD
                   Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    margin: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 6,
+                    ),
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       color: Colors.white,
@@ -92,11 +184,14 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                                 decoration: BoxDecoration(
                                   color: const Color(0xFFF8FAFC),
                                   borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                                  border: Border.all(
+                                    color: const Color(0xFFE2E8F0),
+                                  ),
                                 ),
                                 child: TextField(
                                   controller: _searchController,
-                                  onChanged: (val) => controller.setSearchText(val),
+                                  onChanged: (val) =>
+                                      controller.setSearchText(val),
                                   style: const TextStyle(fontSize: 13),
                                   decoration: InputDecoration(
                                     hintText: 'Search by name, email, phone...',
@@ -109,9 +204,13 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                                       size: 18,
                                       color: Color(0xFF94A3B8),
                                     ),
-                                    suffixIcon: _searchController.text.isNotEmpty
+                                    suffixIcon:
+                                        _searchController.text.isNotEmpty
                                         ? IconButton(
-                                            icon: const Icon(Icons.clear, size: 16),
+                                            icon: const Icon(
+                                              Icons.clear,
+                                              size: 16,
+                                            ),
                                             onPressed: () {
                                               _searchController.clear();
                                               controller.setSearchText('');
@@ -131,16 +230,23 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                             // Sort Dropdown
                             Container(
                               height: 42,
-                              padding: const EdgeInsets.symmetric(horizontal: 10),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                              ),
                               decoration: BoxDecoration(
                                 color: Colors.white,
                                 borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: const Color(0xFFE2E8F0)),
+                                border: Border.all(
+                                  color: const Color(0xFFE2E8F0),
+                                ),
                               ),
                               child: DropdownButtonHideUnderline(
                                 child: DropdownButton<String>(
                                   value: controller.selectedSort,
-                                  icon: const Icon(Icons.keyboard_arrow_down, size: 18),
+                                  icon: const Icon(
+                                    Icons.keyboard_arrow_down,
+                                    size: 18,
+                                  ),
                                   style: const TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
@@ -161,7 +267,8 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                                     ),
                                   ],
                                   onChanged: (val) {
-                                    if (val != null) controller.setSortOption(val);
+                                    if (val != null)
+                                      controller.setSortOption(val);
                                   },
                                 ),
                               ),
@@ -180,7 +287,9 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                                 label: 'Owner ${controller.ownerCount}',
                                 isSelected: controller.selectedRole == 'Owner',
                                 onTap: () => controller.setRoleFilter(
-                                  controller.selectedRole == 'Owner' ? 'All' : 'Owner',
+                                  controller.selectedRole == 'Owner'
+                                      ? 'All'
+                                      : 'Owner',
                                 ),
                               ),
                               const SizedBox(width: 6),
@@ -188,7 +297,9 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                                 label: 'Team ${controller.teamCount}',
                                 isSelected: controller.selectedRole == 'Team',
                                 onTap: () => controller.setRoleFilter(
-                                  controller.selectedRole == 'Team' ? 'All' : 'Team',
+                                  controller.selectedRole == 'Team'
+                                      ? 'All'
+                                      : 'Team',
                                 ),
                               ),
                               const SizedBox(width: 6),
@@ -201,27 +312,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                               _buildStatBadge(
                                 label: 'Active ${controller.activePercentage}',
                               ),
-                              const SizedBox(width: 12),
-                              // Toggle View Mode (Table vs Grid)
-                              InkWell(
-                                onTap: () => controller.toggleViewMode(),
-                                borderRadius: BorderRadius.circular(8),
-                                child: Container(
-                                  padding: const EdgeInsets.all(6),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFF1F5F9),
-                                    borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(color: const Color(0xFFE2E8F0)),
-                                  ),
-                                  child: Icon(
-                                    controller.isGridView
-                                        ? Icons.table_rows_outlined
-                                        : Icons.grid_view_outlined,
-                                    size: 18,
-                                    color: const Color(0xFF64748B),
-                                  ),
-                                ),
-                              ),
+
                             ],
                           ),
                         ),
@@ -236,11 +327,14 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                       margin: const EdgeInsets.symmetric(horizontal: 16),
                       decoration: const BoxDecoration(
                         color: Colors.white,
-                        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+                        borderRadius: BorderRadius.vertical(
+                          top: Radius.circular(20),
+                        ),
                       ),
                       child: ClipRRect(
-                        borderRadius:
-                            const BorderRadius.vertical(top: Radius.circular(20)),
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(20),
+                        ),
                         child: controller.isLoading
                             ? const Center(
                                 child: CircularProgressIndicator(
@@ -248,12 +342,12 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                                 ),
                               )
                             : controller.error != null
-                                ? _buildErrorView(context, controller)
-                                : controller.filteredUsers.isEmpty
-                                    ? _buildEmptyView()
-                                    : controller.isGridView
-                                        ? _buildGridView(context, controller)
-                                        : _buildTableView(context, controller),
+                            ? _buildErrorView(context, controller)
+                            : controller.filteredUsers.isEmpty
+                            ? _buildEmptyView()
+                            : controller.isGridView
+                            ? _buildGridView(context, controller)
+                            : _buildTableView(context, controller),
                       ),
                     ),
                   ),
@@ -296,6 +390,47 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
             ),
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildWebStatCard(String title, String value, Color valueColor) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 0.5,
+              color: Color(0xFF64748B),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+              color: valueColor,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -353,369 +488,473 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
     AdminUsersController controller,
   ) {
     return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
+      scrollDirection: Axis.vertical,
       child: SingleChildScrollView(
-        child: DataTable(
-          headingRowHeight: 44,
-          dataRowMinHeight: 64,
-          dataRowMaxHeight: 70,
-          horizontalMargin: 16,
-          columnSpacing: 24,
-          headingRowColor: WidgetStateProperty.all(const Color(0xFFF8FAFC)),
-          columns: const [
-            DataColumn(
-              label: Text(
-                'USER',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF64748B),
-                ),
-              ),
-            ),
-            DataColumn(
-              label: Text(
-                'CONTACT',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF64748B),
-                ),
-              ),
-            ),
-            DataColumn(
-              label: Text(
-                'ROLE',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF64748B),
-                ),
-              ),
-            ),
-            DataColumn(
-              label: Text(
-                'SUBSCRIPTION',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF64748B),
-                ),
-              ),
-            ),
-            DataColumn(
-              label: Text(
-                'STATUS',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF64748B),
-                ),
-              ),
-            ),
-            DataColumn(
-              label: Text(
-                'JOINED',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF64748B),
-                ),
-              ),
-            ),
-            DataColumn(
-              label: Text(
-                'ACTIONS',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF64748B),
-                ),
-              ),
-            ),
-          ],
-          rows: controller.filteredUsers.map((user) {
-            return DataRow(
-              cells: [
-                // USER
-                DataCell(
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _buildUserAvatar(user),
-                      const SizedBox(width: 10),
-                      Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            user.name,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF0F172A),
-                            ),
-                          ),
-                          if (user.subtitle != null && user.subtitle!.isNotEmpty)
-                            Text(
-                              user.subtitle!,
-                              style: const TextStyle(
-                                fontSize: 10,
-                                color: Color(0xFF94A3B8),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ],
+        scrollDirection: Axis.horizontal,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minWidth: MediaQuery.of(context).size.width - 32,
+          ),
+          child: DataTable(
+            headingRowHeight: 46,
+            dataRowMinHeight: 64,
+            dataRowMaxHeight: 74,
+            horizontalMargin: 20,
+            columnSpacing: 28,
+            headingRowColor: WidgetStateProperty.all(const Color(0xFFF8FAFC)),
+            columns: const [
+              DataColumn(
+                label: Text(
+                  'USER',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF64748B),
                   ),
                 ),
-
-                // CONTACT
-                DataCell(
-                  Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        user.email.isNotEmpty ? user.email : 'N/A',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: Color(0xFF64748B),
-                        ),
-                      ),
-                      if (user.phone.isNotEmpty)
+              ),
+              DataColumn(
+                label: Text(
+                  'CONTACT',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF64748B),
+                  ),
+                ),
+              ),
+              DataColumn(
+                label: Text(
+                  'ROLE',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF64748B),
+                  ),
+                ),
+              ),
+              DataColumn(
+                label: Text(
+                  'SUBSCRIPTION',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF64748B),
+                  ),
+                ),
+              ),
+              DataColumn(
+                label: Text(
+                  'STATUS',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF64748B),
+                  ),
+                ),
+              ),
+              DataColumn(
+                label: Text(
+                  'ACTIONS',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF64748B),
+                  ),
+                ),
+              ),
+            ],
+            rows: controller.filteredUsers.map((user) {
+              return DataRow(
+                cells: [
+                  // USER
+                  DataCell(
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _buildUserAvatar(user),
+                        const SizedBox(width: 10),
                         Text(
-                          user.phone,
+                          user.name,
                           style: const TextStyle(
-                            fontSize: 10,
-                            color: Color(0xFF94A3B8),
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF0F172A),
                           ),
                         ),
-                    ],
-                  ),
-                ),
-
-                // ROLE
-                DataCell(_buildRoleBadge(user.role)),
-
-                // SUBSCRIPTION
-                DataCell(_buildSubscriptionBadge(user.subscription, role: user.role)),
-
-                // STATUS
-                DataCell(
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 6,
-                        height: 6,
-                        decoration: BoxDecoration(
-                          color: user.isActive
-                              ? const Color(0xFF10B981)
-                              : Colors.redAccent,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        user.isActive ? 'Active' : 'Inactive',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: user.isActive
-                              ? const Color(0xFF10B981)
-                              : Colors.redAccent,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                // JOINED
-                DataCell(
-                  Text(
-                    user.createdAt != null
-                        ? DateFormat('dd MMM yyyy').format(user.createdAt!)
-                        : 'N/A',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: Color(0xFF64748B),
+                      ],
                     ),
                   ),
-                ),
 
-                // ACTIONS
-                DataCell(_buildActionMenu(context, user)),
-              ],
-            );
-          }).toList(),
+                  // CONTACT
+                  DataCell(
+                    Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          user.email.isNotEmpty ? user.email : 'N/A',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFF475569),
+                          ),
+                        ),
+                        if (user.phone.isNotEmpty)
+                          Text(
+                            user.phone,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: Color(0xFF94A3B8),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+
+                  // ROLE
+                  DataCell(_buildRoleBadge(user.role)),
+
+                  // SUBSCRIPTION
+                  DataCell(
+                    _buildSubscriptionBadge(user.subscription, role: user.role),
+                  ),
+
+                  // STATUS
+                  DataCell(
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 7,
+                          height: 7,
+                          decoration: BoxDecoration(
+                            color: user.isActive
+                                ? const Color(0xFF10B981)
+                                : Colors.redAccent,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          user.isActive ? 'Active' : 'Inactive',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: user.isActive
+                                ? const Color(0xFF10B981)
+                                : Colors.redAccent,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  // ACTIONS
+                  DataCell(
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (_shouldShowSubscriptionIcons(user.role)) ...[
+                          _buildSmallIconButton(
+                            icon: Icons.assignment_outlined,
+                            color: const Color(0xFF16A34A),
+                            bgColor: const Color(0xFFF0FDF4),
+                            onTap: () => _showUserActionModal(
+                              context,
+                              user,
+                              'Subscription History',
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          _buildSmallIconButton(
+                            icon: Icons.credit_card_outlined,
+                            color: const Color(0xFF0284C7),
+                            bgColor: const Color(0xFFF0F9FF),
+                            onTap: () => _showUserActionModal(
+                              context,
+                              user,
+                              'Payment History',
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                        ],
+                        _buildSmallIconButton(
+                          icon: Icons.settings_outlined,
+                          color: const Color(0xFF9333EA),
+                          bgColor: const Color(0xFFFAF5FF),
+                          onTap: () => _showUserActionModal(
+                            context,
+                            user,
+                            'User Controls',
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        _buildSmallIconButton(
+                          icon: Icons.check_outlined,
+                          color: const Color(0xFF16A34A),
+                          bgColor: const Color(0xFFF0FDF4),
+                          onTap: () => controller.toggleUserStatus(user.id),
+                        ),
+                        const SizedBox(width: 4),
+                        _buildSmallIconButton(
+                          icon: Icons.edit_note_outlined,
+                          color: const Color(0xFF2563EB),
+                          bgColor: const Color(0xFFEFF6FF),
+                          onTap: () =>
+                              _showUserActionModal(context, user, 'Edit User'),
+                        ),
+                        const SizedBox(width: 4),
+                        _buildSmallIconButton(
+                          icon: Icons.delete_outline,
+                          color: const Color(0xFFDC2626),
+                          bgColor: const Color(0xFFFEF2F2),
+                          onTap: () => _showUserActionModal(
+                            context,
+                            user,
+                            'Delete User',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            }).toList(),
+          ),
         ),
       ),
     );
   }
 
-  // Grid Card View Component
-  Widget _buildGridView(
+  // Grid Card View Component (Matching Screenshot 1 exactly)
+  Widget _buildGridView(BuildContext context, AdminUsersController controller) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isWide = constraints.maxWidth > 700;
+        return GridView.builder(
+          padding: const EdgeInsets.all(16),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: isWide ? 2 : 1,
+            crossAxisSpacing: 16,
+            mainAxisSpacing: 16,
+            mainAxisExtent: 200,
+          ),
+          itemCount: controller.filteredUsers.length,
+          itemBuilder: (context, index) {
+            final user = controller.filteredUsers[index];
+            return _buildUserGridCard(context, controller, user);
+          },
+        );
+      },
+    );
+  }
+
+  // Card View Widget matching Screenshot 1 exactly
+  Widget _buildUserGridCard(
     BuildContext context,
     AdminUsersController controller,
+    AdminUserModel user,
   ) {
-    return ListView.builder(
-      padding: const EdgeInsets.all(12),
-      itemCount: controller.filteredUsers.length,
-      itemBuilder: (context, index) {
-        final user = controller.filteredUsers[index];
-        return Container(
-          margin: const EdgeInsets.only(bottom: 12),
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.02),
-                blurRadius: 6,
-                offset: const Offset(0, 2),
-              ),
-            ],
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.03),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
           ),
-          child: Column(
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          // Top Row: Avatar + Name & Role (Left) & Active Status (Right)
+          Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Card Top Row
-              Row(
-                children: [
-                  _buildUserAvatar(user),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          user.name,
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF0F172A),
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        _buildRoleBadge(user.role),
-                      ],
-                    ),
-                  ),
-                  _buildActionMenu(context, user),
-                ],
-              ),
-              const SizedBox(height: 12),
-
-              // Contact Container
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
-                  borderRadius: BorderRadius.circular(10),
-                ),
+              _buildUserAvatar(user),
+              const SizedBox(width: 12),
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.email_outlined,
-                          size: 14,
-                          color: Color(0xFF64748B),
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            user.email.isNotEmpty ? user.email : 'No Email',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: Color(0xFF334155),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (user.phone.isNotEmpty) ...[
-                      const SizedBox(height: 6),
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.phone_outlined,
-                            size: 14,
-                            color: Color(0xFF64748B),
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            user.phone,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: Color(0xFF334155),
-                            ),
-                          ),
-                        ],
+                    Text(
+                      user.name,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF0F172A),
                       ),
-                    ],
+                    ),
+                    const SizedBox(height: 4),
+                    _buildRoleBadge(user.role),
                   ],
                 ),
               ),
-              const SizedBox(height: 12),
-
-              // Bottom status & quick action icons
+              // Status on top right matching Screenshot 1
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Expanded(
-                    child: _buildSubscriptionBadge(user.subscription, role: user.role),
+                  Container(
+                    width: 7,
+                    height: 7,
+                    decoration: BoxDecoration(
+                      color: user.isActive
+                          ? const Color(0xFF10B981)
+                          : Colors.redAccent,
+                      shape: BoxShape.circle,
+                    ),
                   ),
-                  const SizedBox(width: 8),
-                  Row(
-                    children: [
-                      _buildQuickIconButton(
-                        Icons.receipt_long_outlined,
-                        const Color(0xFFDCFCE7),
-                        const Color(0xFF16A34A),
-                        () => _showUserActionModal(context, user, 'Subscription History'),
-                      ),
-                      const SizedBox(width: 6),
-                      _buildQuickIconButton(
-                        Icons.credit_card_outlined,
-                        const Color(0xFFE0F2FE),
-                        const Color(0xFF0284C7),
-                        () => _showUserActionModal(context, user, 'Payment History'),
-                      ),
-                      const SizedBox(width: 6),
-                      _buildQuickIconButton(
-                        Icons.settings_outlined,
-                        const Color(0xFFF3E8FF),
-                        const Color(0xFF9333EA),
-                        () => _showUserActionModal(context, user, 'User Controls'),
-                      ),
-                      const SizedBox(width: 6),
-                      _buildQuickIconButton(
-                        Icons.edit_outlined,
-                        const Color(0xFFCCFBF1),
-                        const Color(0xFF0D9488),
-                        () => _showUserActionModal(context, user, 'Edit User'),
-                      ),
-                      const SizedBox(width: 6),
-                      _buildQuickIconButton(
-                        Icons.delete_outline,
-                        const Color(0xFFFEE2E2),
-                        Colors.redAccent,
-                        () => _showUserActionModal(context, user, 'Delete User'),
-                      ),
-                    ],
+                  const SizedBox(width: 6),
+                  Text(
+                    user.isActive ? 'Active' : 'Inactive',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: user.isActive
+                          ? const Color(0xFF10B981)
+                          : Colors.redAccent,
+                    ),
                   ),
                 ],
               ),
             ],
           ),
-        );
-      },
+
+          // Contact Details: Email & Phone
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (user.email.isNotEmpty)
+                Text(
+                  user.email,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: Color(0xFF64748B),
+                  ),
+                ),
+              if (user.phone.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(
+                  user.phone,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: Color(0xFF64748B),
+                  ),
+                ),
+              ],
+            ],
+          ),
+
+          // Divider + Row of 6 Icon Buttons (Screenshot 1)
+          Column(
+            children: [
+              const Divider(color: Color(0xFFF1F5F9), height: 1, thickness: 1),
+              const SizedBox(height: 10),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  if (_shouldShowSubscriptionIcons(user.role)) ...[
+                    // 1. Subscription History (Green Clipboard)
+                    _buildSmallIconButton(
+                      icon: Icons.assignment_outlined,
+                      color: const Color(0xFF16A34A),
+                      bgColor: const Color(0xFFF0FDF4),
+                      onTap: () => _showUserActionModal(
+                        context,
+                        user,
+                        'Subscription History',
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    // 2. Payment History (Blue Credit Card)
+                    _buildSmallIconButton(
+                      icon: Icons.credit_card_outlined,
+                      color: const Color(0xFF0284C7),
+                      bgColor: const Color(0xFFF0F9FF),
+                      onTap: () =>
+                          _showUserActionModal(context, user, 'Payment History'),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  // 3. User Controls (Purple Gear)
+                  _buildSmallIconButton(
+                    icon: Icons.settings_outlined,
+                    color: const Color(0xFF9333EA),
+                    bgColor: const Color(0xFFFAF5FF),
+                    onTap: () =>
+                        _showUserActionModal(context, user, 'User Controls'),
+                  ),
+                  const SizedBox(width: 6),
+                  // 4. Toggle Status (Green Checkmark)
+                  _buildSmallIconButton(
+                    icon: Icons.check_outlined,
+                    color: const Color(0xFF16A34A),
+                    bgColor: const Color(0xFFF0FDF4),
+                    onTap: () => controller.toggleUserStatus(user.id),
+                  ),
+                  const SizedBox(width: 6),
+                  // 5. Edit User (Blue Pencil)
+                  _buildSmallIconButton(
+                    icon: Icons.edit_note_outlined,
+                    color: const Color(0xFF2563EB),
+                    bgColor: const Color(0xFFEFF6FF),
+                    onTap: () =>
+                        _showUserActionModal(context, user, 'Edit User'),
+                  ),
+                  const SizedBox(width: 6),
+                  // 6. Delete User (Red Trash)
+                  _buildSmallIconButton(
+                    icon: Icons.delete_outline,
+                    color: const Color(0xFFDC2626),
+                    bgColor: const Color(0xFFFEF2F2),
+                    onTap: () =>
+                        _showUserActionModal(context, user, 'Delete User'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  bool _shouldShowSubscriptionIcons(String role) {
+    final r = role.trim().toLowerCase();
+    if (r == 'salesperson' ||
+        r == 'company_agent' ||
+        r == 'support_team' ||
+        r.contains('sales') ||
+        r.contains('agent') ||
+        r.contains('support')) {
+      return false;
+    }
+    return true;
+  }
+
+  // Small Icon Action Button Helper
+  Widget _buildSmallIconButton({
+    required IconData icon,
+    required Color color,
+    required Color bgColor,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.all(7),
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Icon(icon, size: 16, color: color),
+      ),
     );
   }
 
@@ -723,7 +962,8 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
   Widget _buildUserAvatar(AdminUserModel user) {
     if (user.avatar != null &&
         user.avatar!.isNotEmpty &&
-        (user.avatar!.startsWith('http://') || user.avatar!.startsWith('https://'))) {
+        (user.avatar!.startsWith('http://') ||
+            user.avatar!.startsWith('https://'))) {
       return CircleAvatar(
         radius: 18,
         backgroundImage: NetworkImage(user.avatar!),
@@ -737,11 +977,11 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
   Widget _buildInitialsAvatar(String name) {
     final initials = name.trim().isNotEmpty
         ? name
-            .trim()
-            .split(' ')
-            .map((e) => e.isNotEmpty ? e[0].toUpperCase() : '')
-            .take(2)
-            .join()
+              .trim()
+              .split(' ')
+              .map((e) => e.isNotEmpty ? e[0].toUpperCase() : '')
+              .take(2)
+              .join()
         : '?';
 
     return Container(
@@ -795,11 +1035,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
       ),
       child: Text(
         role.isNotEmpty ? role : 'User',
-        style: TextStyle(
-          fontSize: 10,
-          fontWeight: FontWeight.bold,
-          color: fg,
-        ),
+        style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: fg),
       ),
     );
   }
@@ -809,7 +1045,8 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
     final cleanRole = role?.trim().toLowerCase() ?? '';
     final isOwner = cleanRole == 'owner';
 
-    if (!isOwner && (subscription == null || subscription.isEmpty || subscription == '-')) {
+    if (!isOwner &&
+        (subscription == null || subscription.isEmpty || subscription == '-')) {
       return Container(
         width: 28,
         height: 22,
@@ -829,15 +1066,14 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
       );
     }
 
-    final hasSub = subscription != null && subscription.isNotEmpty && subscription != '-';
+    final hasSub =
+        subscription != null && subscription.isNotEmpty && subscription != '-';
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: const Color(0xFFEFF6FF),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: const Color(0xFFBFDBFE),
-        ),
+        border: Border.all(color: const Color(0xFFBFDBFE)),
       ),
       child: Text(
         hasSub ? subscription : 'No Subscription',
@@ -849,103 +1085,6 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
           color: Color(0xFF2563EB),
         ),
       ),
-    );
-  }
-
-  // Quick Action Icon Button
-  Widget _buildQuickIconButton(
-    IconData icon,
-    Color bg,
-    Color color,
-    VoidCallback onTap,
-  ) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        padding: const EdgeInsets.all(6),
-        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
-        child: Icon(icon, size: 16, color: color),
-      ),
-    );
-  }
-
-  // Popup Menu for Actions
-  Widget _buildActionMenu(BuildContext context, AdminUserModel user) {
-    return PopupMenuButton<String>(
-      icon: const Icon(Icons.more_vert, size: 18, color: Color(0xFF64748B)),
-      onSelected: (value) => _showUserActionModal(context, user, value),
-      itemBuilder: (context) => [
-        const PopupMenuItem(
-          value: 'Subscription History',
-          child: Row(
-            children: [
-              Icon(Icons.receipt_long_outlined, size: 16, color: Color(0xFF10B981)),
-              SizedBox(width: 8),
-              Text('Subscription History', style: TextStyle(fontSize: 12)),
-            ],
-          ),
-        ),
-        const PopupMenuItem(
-          value: 'Payment History',
-          child: Row(
-            children: [
-              Icon(Icons.credit_card_outlined, size: 16, color: Color(0xFF0284C7)),
-              SizedBox(width: 8),
-              Text('Payment History', style: TextStyle(fontSize: 12)),
-            ],
-          ),
-        ),
-        const PopupMenuItem(
-          value: 'Controls',
-          child: Row(
-            children: [
-              Icon(Icons.settings_outlined, size: 16, color: Color(0xFF9333EA)),
-              SizedBox(width: 8),
-              Text('Controls', style: TextStyle(fontSize: 12)),
-            ],
-          ),
-        ),
-        const PopupMenuDivider(),
-        PopupMenuItem(
-          value: user.isActive ? 'Deactivate' : 'Activate',
-          child: Row(
-            children: [
-              Icon(
-                user.isActive ? Icons.block_outlined : Icons.check_circle_outline,
-                size: 16,
-                color: user.isActive ? Colors.orange : Colors.green,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                user.isActive ? 'Deactivate' : 'Activate',
-                style: const TextStyle(fontSize: 12),
-              ),
-            ],
-          ),
-        ),
-        const PopupMenuDivider(),
-        const PopupMenuItem(
-          value: 'Edit',
-          child: Row(
-            children: [
-              Icon(Icons.edit_outlined, size: 16, color: Color(0xFF0D9488)),
-              SizedBox(width: 8),
-              Text('Edit', style: TextStyle(fontSize: 12)),
-            ],
-          ),
-        ),
-        const PopupMenuItem(
-          value: 'Delete',
-          child: Row(
-            children: [
-              Icon(Icons.delete_outline, size: 16, color: Colors.redAccent),
-              SizedBox(width: 8),
-              Text('Delete', style: TextStyle(fontSize: 12, color: Colors.redAccent)),
-            ],
-          ),
-        ),
-      ],
     );
   }
 
@@ -963,7 +1102,8 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
       _showPaymentHistoryModal(context, user);
     } else if (cleanAction.contains('control')) {
       _showAdminControlsModal(context, user);
-    } else if (cleanAction.contains('deactivate') || cleanAction.contains('activate')) {
+    } else if (cleanAction.contains('deactivate') ||
+        cleanAction.contains('activate')) {
       _handleToggleUserStatus(context, user);
     } else if (cleanAction.contains('edit')) {
       _showEditUserModal(context, user);
@@ -973,7 +1113,10 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
   }
 
   // 1. Subscription History Modal
-  void _showSubscriptionHistoryModal(BuildContext context, AdminUserModel user) {
+  void _showSubscriptionHistoryModal(
+    BuildContext context,
+    AdminUserModel user,
+  ) {
     final controller = context.read<AdminUsersController>();
     showModalBottomSheet(
       context: context,
@@ -1001,7 +1144,10 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                   child: Text(
                     'Unable to load subscription history.\n${snapshot.error}',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.redAccent, fontSize: 13),
+                    style: const TextStyle(
+                      color: Colors.redAccent,
+                      fontSize: 13,
+                    ),
                   ),
                 ),
               );
@@ -1016,12 +1162,19 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.receipt_long, color: Color(0xFF10B981), size: 24),
+                    const Icon(
+                      Icons.receipt_long,
+                      color: Color(0xFF10B981),
+                      size: 24,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         'Subscription History (${user.name})',
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -1044,9 +1197,18 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceAround,
                       children: [
-                        _buildSummaryStat('Total Revenue', '₹${summary.totalRevenue}'),
-                        _buildSummaryStat('Discount', '₹${summary.totalDiscount}'),
-                        _buildSummaryStat('Total Profit', '₹${summary.totalProfit}'),
+                        _buildSummaryStat(
+                          'Total Revenue',
+                          '₹${summary.totalRevenue}',
+                        ),
+                        _buildSummaryStat(
+                          'Discount',
+                          '₹${summary.totalDiscount}',
+                        ),
+                        _buildSummaryStat(
+                          'Total Profit',
+                          '₹${summary.totalProfit}',
+                        ),
                       ],
                     ),
                   ),
@@ -1068,7 +1230,9 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                               decoration: BoxDecoration(
                                 color: Colors.white,
                                 borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: const Color(0xFFE2E8F0)),
+                                border: Border.all(
+                                  color: const Color(0xFFE2E8F0),
+                                ),
                               ),
                               child: Row(
                                 children: [
@@ -1087,7 +1251,8 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                                   const SizedBox(width: 12),
                                   Expanded(
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
                                         Text(
                                           sub.plan,
@@ -1125,17 +1290,23 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                                           vertical: 2,
                                         ),
                                         decoration: BoxDecoration(
-                                          color: sub.status.toLowerCase() == 'active'
+                                          color:
+                                              sub.status.toLowerCase() ==
+                                                  'active'
                                               ? const Color(0xFFDCFCE7)
                                               : const Color(0xFFF1F5F9),
-                                          borderRadius: BorderRadius.circular(8),
+                                          borderRadius: BorderRadius.circular(
+                                            8,
+                                          ),
                                         ),
                                         child: Text(
                                           sub.status.toUpperCase(),
                                           style: TextStyle(
                                             fontSize: 9,
                                             fontWeight: FontWeight.bold,
-                                            color: sub.status.toLowerCase() == 'active'
+                                            color:
+                                                sub.status.toLowerCase() ==
+                                                    'active'
                                                 ? const Color(0xFF16A34A)
                                                 : const Color(0xFF64748B),
                                           ),
@@ -1186,7 +1357,10 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                   child: Text(
                     'Unable to load payment history.\n${snapshot.error}',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.redAccent, fontSize: 13),
+                    style: const TextStyle(
+                      color: Colors.redAccent,
+                      fontSize: 13,
+                    ),
                   ),
                 ),
               );
@@ -1201,12 +1375,19 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.credit_card, color: Color(0xFF0284C7), size: 24),
+                    const Icon(
+                      Icons.credit_card,
+                      color: Color(0xFF0284C7),
+                      size: 24,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         'Payment History (${user.name})',
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -1229,9 +1410,18 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceAround,
                       children: [
-                        _buildSummaryStat('Total Revenue', '₹${summary.totalRevenue}'),
-                        _buildSummaryStat('Discount', '₹${summary.totalDiscount}'),
-                        _buildSummaryStat('Total Profit', '₹${summary.totalProfit}'),
+                        _buildSummaryStat(
+                          'Total Revenue',
+                          '₹${summary.totalRevenue}',
+                        ),
+                        _buildSummaryStat(
+                          'Discount',
+                          '₹${summary.totalDiscount}',
+                        ),
+                        _buildSummaryStat(
+                          'Total Profit',
+                          '₹${summary.totalProfit}',
+                        ),
                       ],
                     ),
                   ),
@@ -1253,7 +1443,9 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                               decoration: BoxDecoration(
                                 color: Colors.white,
                                 borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: const Color(0xFFE2E8F0)),
+                                border: Border.all(
+                                  color: const Color(0xFFE2E8F0),
+                                ),
                               ),
                               child: Row(
                                 children: [
@@ -1272,7 +1464,8 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                                   const SizedBox(width: 12),
                                   Expanded(
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
                                         Text(
                                           pay.plan,
@@ -1310,17 +1503,23 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                                           vertical: 2,
                                         ),
                                         decoration: BoxDecoration(
-                                          color: pay.status.toLowerCase() == 'completed'
+                                          color:
+                                              pay.status.toLowerCase() ==
+                                                  'completed'
                                               ? const Color(0xFFDCFCE7)
                                               : const Color(0xFFFFFBEB),
-                                          borderRadius: BorderRadius.circular(8),
+                                          borderRadius: BorderRadius.circular(
+                                            8,
+                                          ),
                                         ),
                                         child: Text(
                                           pay.status.toUpperCase(),
                                           style: TextStyle(
                                             fontSize: 9,
                                             fontWeight: FontWeight.bold,
-                                            color: pay.status.toLowerCase() == 'completed'
+                                            color:
+                                                pay.status.toLowerCase() ==
+                                                    'completed'
                                                 ? const Color(0xFF16A34A)
                                                 : const Color(0xFFD97706),
                                           ),
@@ -1376,14 +1575,50 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
   }
 
   // 4. Deactivate / Activate Action
-  void _handleToggleUserStatus(BuildContext context, AdminUserModel user) async {
+  void _handleToggleUserStatus(
+    BuildContext context,
+    AdminUserModel user,
+  ) async {
+    final isDeactivating = user.isActive;
+    final actionLabel = isDeactivating ? 'Deactivate' : 'Activate';
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Confirm $actionLabel'),
+        content: Text(
+          isDeactivating
+              ? "Are you sure you want to deactivate '${user.name}'? They won't be able to log in until reactivated."
+              : "Are you sure you want to activate '${user.name}'?",
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: TextButton.styleFrom(
+              foregroundColor: isDeactivating ? Colors.orange : Colors.green,
+            ),
+            child: Text(actionLabel),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    if (!context.mounted) return;
     final controller = context.read<AdminUsersController>();
     final newStatus = await controller.toggleUserStatus(user.id);
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            newStatus ? 'User activated successfully' : 'User deactivated successfully',
+            newStatus
+                ? 'User activated successfully'
+                : 'User deactivated successfully',
           ),
           backgroundColor: newStatus ? Colors.green : Colors.orange,
         ),
@@ -1437,7 +1672,10 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                           ),
                           const Spacer(),
                           IconButton(
-                            icon: const Icon(Icons.close, color: Color(0xFF64748B)),
+                            icon: const Icon(
+                              Icons.close,
+                              color: Color(0xFF64748B),
+                            ),
                             onPressed: () => Navigator.pop(ctx),
                           ),
                         ],
@@ -1447,7 +1685,11 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                       // 1. Name Field
                       const Row(
                         children: [
-                          Icon(Icons.person, size: 14, color: Color(0xFF4F46E5)),
+                          Icon(
+                            Icons.person,
+                            size: 14,
+                            color: Color(0xFF4F46E5),
+                          ),
                           SizedBox(width: 6),
                           Text(
                             'Name',
@@ -1469,7 +1711,10 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                         padding: const EdgeInsets.symmetric(horizontal: 14),
                         child: TextField(
                           controller: nameCtrl,
-                          style: const TextStyle(fontSize: 13, color: Color(0xFF0F172A)),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: Color(0xFF0F172A),
+                          ),
                           decoration: const InputDecoration(
                             border: InputBorder.none,
                             contentPadding: EdgeInsets.symmetric(vertical: 12),
@@ -1503,7 +1748,10 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                         padding: const EdgeInsets.symmetric(horizontal: 14),
                         child: TextField(
                           controller: emailCtrl,
-                          style: const TextStyle(fontSize: 13, color: Color(0xFF0F172A)),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: Color(0xFF0F172A),
+                          ),
                           decoration: const InputDecoration(
                             border: InputBorder.none,
                             contentPadding: EdgeInsets.symmetric(vertical: 12),
@@ -1538,10 +1786,16 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                         child: TextField(
                           controller: passwordCtrl,
                           obscureText: true,
-                          style: const TextStyle(fontSize: 13, color: Color(0xFF0F172A)),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: Color(0xFF0F172A),
+                          ),
                           decoration: const InputDecoration(
                             hintText: 'Leave empty to keep current password',
-                            hintStyle: TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                            hintStyle: TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF94A3B8),
+                            ),
                             border: InputBorder.none,
                             contentPadding: EdgeInsets.symmetric(vertical: 12),
                           ),
@@ -1574,7 +1828,10 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                         padding: const EdgeInsets.symmetric(horizontal: 14),
                         child: TextField(
                           controller: phoneCtrl,
-                          style: const TextStyle(fontSize: 13, color: Color(0xFF0F172A)),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: Color(0xFF0F172A),
+                          ),
                           decoration: const InputDecoration(
                             border: InputBorder.none,
                             contentPadding: EdgeInsets.symmetric(vertical: 12),
@@ -1589,7 +1846,10 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                           color: const Color(0xFFF5F3FF),
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
                         child: Row(
                           children: [
                             Checkbox(
@@ -1624,7 +1884,9 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                               child: OutlinedButton(
                                 style: OutlinedButton.styleFrom(
                                   backgroundColor: Colors.white,
-                                  side: const BorderSide(color: Color(0xFFE2E8F0)),
+                                  side: const BorderSide(
+                                    color: Color(0xFFE2E8F0),
+                                  ),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(12),
                                   ),
@@ -1649,12 +1911,17 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                               height: 46,
                               decoration: BoxDecoration(
                                 gradient: const LinearGradient(
-                                  colors: [Color(0xFF9333EA), Color(0xFFA855F7)],
+                                  colors: [
+                                    Color(0xFF9333EA),
+                                    Color(0xFFA855F7),
+                                  ],
                                 ),
                                 borderRadius: BorderRadius.circular(12),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: const Color(0xFF9333EA).withOpacity(0.3),
+                                    color: const Color(
+                                      0xFF9333EA,
+                                    ).withOpacity(0.3),
                                     blurRadius: 8,
                                     offset: const Offset(0, 4),
                                   ),
@@ -1675,7 +1942,8 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                                     name: nameCtrl.text.trim(),
                                     email: emailCtrl.text.trim(),
                                     phone: phoneCtrl.text.trim(),
-                                    password: passwordCtrl.text.trim().isNotEmpty
+                                    password:
+                                        passwordCtrl.text.trim().isNotEmpty
                                         ? passwordCtrl.text.trim()
                                         : null,
                                     isActive: isActive,
@@ -1688,8 +1956,9 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                                               ? 'User updated successfully'
                                               : 'Failed to update user',
                                         ),
-                                        backgroundColor:
-                                            success ? Colors.green : Colors.red,
+                                        backgroundColor: success
+                                            ? Colors.green
+                                            : Colors.red,
                                       ),
                                     );
                                   }
@@ -1833,13 +2102,11 @@ class _AdminControlsModalView extends StatefulWidget {
   final AdminUsersController controller;
   final AdminUserModel user;
 
-  const _AdminControlsModalView({
-    required this.controller,
-    required this.user,
-  });
+  const _AdminControlsModalView({required this.controller, required this.user});
 
   @override
-  State<_AdminControlsModalView> createState() => _AdminControlsModalViewState();
+  State<_AdminControlsModalView> createState() =>
+      _AdminControlsModalViewState();
 }
 
 class _AdminControlsModalViewState extends State<_AdminControlsModalView> {
@@ -1857,15 +2124,19 @@ class _AdminControlsModalViewState extends State<_AdminControlsModalView> {
   Future<void> _loadControls() async {
     try {
       final res = await widget.controller.getAdminControls(widget.user.id);
-      setState(() {
-        _controls = res;
-        _isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _controls = res;
+          _isLoading = false;
+        });
+      }
     } catch (e) {
-      setState(() {
-        _error = e.toString();
-        _isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _error = e.toString();
+          _isLoading = false;
+        });
+      }
     }
   }
 
@@ -1889,7 +2160,10 @@ class _AdminControlsModalViewState extends State<_AdminControlsModalView> {
                 Expanded(
                   child: Text(
                     'Admin Controls (${widget.user.name})',
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -1913,7 +2187,10 @@ class _AdminControlsModalViewState extends State<_AdminControlsModalView> {
                 child: Center(
                   child: Text(
                     'Failed to load controls: $_error',
-                    style: const TextStyle(color: Colors.redAccent, fontSize: 12),
+                    style: const TextStyle(
+                      color: Colors.redAccent,
+                      fontSize: 12,
+                    ),
                   ),
                 ),
               )
@@ -1925,8 +2202,9 @@ class _AdminControlsModalViewState extends State<_AdminControlsModalView> {
                 ),
                 value: _controls!.aiMentor,
                 activeColor: const Color(0xFF9333EA),
-                onChanged: (val) =>
-                    setState(() => _controls = _controls!.copyWith(aiMentor: val)),
+                onChanged: (val) => setState(
+                  () => _controls = _controls!.copyWith(aiMentor: val),
+                ),
               ),
               SwitchListTile(
                 title: const Text(
@@ -1935,8 +2213,9 @@ class _AdminControlsModalViewState extends State<_AdminControlsModalView> {
                 ),
                 value: _controls!.calendarAI,
                 activeColor: const Color(0xFF9333EA),
-                onChanged: (val) =>
-                    setState(() => _controls = _controls!.copyWith(calendarAI: val)),
+                onChanged: (val) => setState(
+                  () => _controls = _controls!.copyWith(calendarAI: val),
+                ),
               ),
               SwitchListTile(
                 title: const Text(
@@ -1956,8 +2235,9 @@ class _AdminControlsModalViewState extends State<_AdminControlsModalView> {
                 ),
                 value: _controls!.promotion,
                 activeColor: const Color(0xFF9333EA),
-                onChanged: (val) =>
-                    setState(() => _controls = _controls!.copyWith(promotion: val)),
+                onChanged: (val) => setState(
+                  () => _controls = _controls!.copyWith(promotion: val),
+                ),
               ),
               SwitchListTile(
                 title: const Text(
@@ -1996,10 +2276,8 @@ class _AdminControlsModalViewState extends State<_AdminControlsModalView> {
                       ? null
                       : () async {
                           setState(() => _isSaving = true);
-                          final success = await widget.controller.updateAdminControls(
-                            widget.user.id,
-                            _controls!,
-                          );
+                          final success = await widget.controller
+                              .updateAdminControls(widget.user.id, _controls!);
                           if (mounted) {
                             Navigator.pop(context);
                             ScaffoldMessenger.of(context).showSnackBar(
@@ -2009,7 +2287,9 @@ class _AdminControlsModalViewState extends State<_AdminControlsModalView> {
                                       ? 'Admin controls saved successfully'
                                       : 'Failed to save admin controls',
                                 ),
-                                backgroundColor: success ? Colors.green : Colors.red,
+                                backgroundColor: success
+                                    ? Colors.green
+                                    : Colors.red,
                               ),
                             );
                           }

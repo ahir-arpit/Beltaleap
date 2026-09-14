@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:salon_app/controller/booking_controller.dart';
 import 'package:salon_app/model/booking_model.dart';
+import 'package:salon_app/services/holiday_service.dart';
 import 'package:salon_app/view/ai_menter_screen.dart';
 import 'package:salon_app/view/client_view.dart';
 import 'package:salon_app/view/setting_scrreen.dart';
 import 'package:salon_app/view/shop_screen.dart';
 import 'package:salon_app/controller/shop_controller.dart';
+import 'package:salon_app/view/schedule_booking_view.dart';
 
 import 'package:salon_app/controller/auth_controller.dart';
 import 'package:salon_app/utils/permission_guard.dart';
@@ -27,13 +29,52 @@ class _CalendarViewState extends State<CalendarView> {
   DateTime _focusedMonth = DateTime.now();
   DateTime _selectedDate = DateTime.now();
 
+  List<HolidayModel> _holidays = [];
+  bool _loadingHolidays = false;
+
   @override
   void initState() {
     super.initState();
     _selectedTab = widget.initialSelectedIndex;
+    _loadHolidays(_focusedMonth.year);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<BookingController>().fetchBookings();
     });
+  }
+
+  Future<void> _loadHolidays(int year) async {
+    setState(() => _loadingHolidays = true);
+    final holidays = await HolidayService.fetchHolidays(year);
+    if (mounted) {
+      setState(() {
+        _holidays = holidays;
+        _loadingHolidays = false;
+      });
+    }
+  }
+
+  HolidayModel? _holidayForDay(DateTime date) {
+    try {
+      return _holidays.firstWhere(
+        (h) =>
+            h.date.year == date.year &&
+            h.date.month == date.month &&
+            h.date.day == date.day,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  List<HolidayModel> _holidaysForFocusedMonth() {
+    return _holidays
+        .where(
+          (h) =>
+              h.date.year == _focusedMonth.year &&
+              h.date.month == _focusedMonth.month,
+        )
+        .toList()
+      ..sort((a, b) => a.date.compareTo(b.date));
   }
 
   // ── Helpers ───────────────────────────────────────────────
@@ -197,7 +238,8 @@ class _CalendarViewState extends State<CalendarView> {
                   context: context,
                   user: user,
                   permission: AppPermissions.canAccessShop,
-                  deniedMessage: 'You do not have permission to access the shop',
+                  deniedMessage:
+                      'You do not have permission to access the shop',
                   disabledMessage: 'Shop access has been disabled',
                 );
                 if (!allowed) break;
@@ -231,6 +273,59 @@ class _CalendarViewState extends State<CalendarView> {
             top: true,
             child: Column(
               children: [
+                // ✅ NEW: Header row — Calendar title + Book button
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Row(
+                        children: [
+                          Icon(
+                            Icons.calendar_today,
+                            color: Colors.white,
+                            size: 20,
+                          ),
+                          SizedBox(width: 8),
+                          Text(
+                            'Calendar',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                      ElevatedButton.icon(
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const ScheduleBookingView(),
+                            ),
+                          ).then((_) {
+                            // Booking ban ne ke baad list refresh ho jaaye
+                            context.read<BookingController>().fetchBookings();
+                          });
+                        },
+                        icon: const Icon(Icons.add, size: 18),
+                        label: const Text('Book'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: const Color(
+                            0xFF6D28D9,
+                          ), // purple text
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+
                 // ── Scrollable content ─────────────────────
                 Expanded(
                   child: SingleChildScrollView(
@@ -286,12 +381,17 @@ class _CalendarViewState extends State<CalendarView> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               _navBtn(Icons.chevron_left, () {
+                final oldYear = _focusedMonth.year;
+                final newMonth = DateTime(
+                  _focusedMonth.year,
+                  _focusedMonth.month - 1,
+                );
                 setState(() {
-                  _focusedMonth = DateTime(
-                    _focusedMonth.year,
-                    _focusedMonth.month - 1,
-                  );
+                  _focusedMonth = newMonth;
                 });
+                if (newMonth.year != oldYear) {
+                  _loadHolidays(newMonth.year);
+                }
               }),
               Text(
                 _monthLabel(),
@@ -302,12 +402,17 @@ class _CalendarViewState extends State<CalendarView> {
                 ),
               ),
               _navBtn(Icons.chevron_right, () {
+                final oldYear = _focusedMonth.year;
+                final newMonth = DateTime(
+                  _focusedMonth.year,
+                  _focusedMonth.month + 1,
+                );
                 setState(() {
-                  _focusedMonth = DateTime(
-                    _focusedMonth.year,
-                    _focusedMonth.month + 1,
-                  );
+                  _focusedMonth = newMonth;
                 });
+                if (newMonth.year != oldYear) {
+                  _loadHolidays(newMonth.year);
+                }
               }),
             ],
           ),
@@ -351,6 +456,7 @@ class _CalendarViewState extends State<CalendarView> {
               final isSelected = _isSameDay(date, _selectedDate);
               final dayBookings = _bookingsForDay(bookings, date);
               final hasBookings = dayBookings.isNotEmpty;
+              final holiday = _holidayForDay(date);
 
               return GestureDetector(
                 onTap: () => setState(() => _selectedDate = date),
@@ -399,14 +505,118 @@ class _CalendarViewState extends State<CalendarView> {
                           ),
                         ),
                       ],
+                      if (holiday != null)
+                        Container(
+                          width: 6,
+                          height: 6,
+                          margin: const EdgeInsets.only(top: 2),
+                          decoration: const BoxDecoration(
+                            color: Colors.orange,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
                     ],
                   ),
                 ),
               );
             },
           ),
+          _buildHolidaysThisMonth(),
         ],
       ),
+    );
+  }
+
+  Widget _buildHolidaysThisMonth() {
+    if (_loadingHolidays) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 12),
+        child: SizedBox(
+          height: 20,
+          child: LinearProgressIndicator(color: Colors.white54),
+        ),
+      );
+    }
+
+    final holidays = _holidaysForFocusedMonth();
+    if (holidays.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 14),
+        const Text(
+          'Holidays this month',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 64,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: holidays.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            itemBuilder: (ctx, i) {
+              final h = holidays[i];
+              final dayStr = h.date.day.toString();
+              final isSelected = _isSameDay(h.date, _selectedDate);
+
+              return GestureDetector(
+                onTap: () => setState(() => _selectedDate = h.date),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isSelected
+                        ? Colors.black.withOpacity(0.4)
+                        : Colors.white.withOpacity(0.15),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: isSelected
+                          ? Colors.white.withOpacity(0.7)
+                          : Colors.white.withOpacity(0.1),
+                      width: isSelected ? 1.5 : 1.0,
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        h.name,
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 13,
+                          fontWeight:
+                              isSelected ? FontWeight.w900 : FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        dayStr,
+                        style: TextStyle(
+                          color: isSelected
+                              ? Colors.white
+                              : Colors.white.withOpacity(0.7),
+                          fontSize: 12,
+                          fontWeight:
+                              isSelected ? FontWeight.bold : FontWeight.normal,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 

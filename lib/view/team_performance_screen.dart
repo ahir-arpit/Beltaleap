@@ -172,6 +172,163 @@ class _TeamPerformanceScreenState extends State<TeamPerformanceScreen> {
     );
   }
 
+  // Exact Area History Dialog matching Screenshot
+  void _showAreaHistoryDialog(AgentModel agent) {
+    final joinedStr = agent.joined != null
+        ? DateFormat('dd MMM yyyy').format(agent.joined!)
+        : DateFormat('dd MMM yyyy').format(DateTime.now());
+
+    final areasList = agent.areas.isNotEmpty
+        ? agent.areas
+        : (agent.area != null && agent.area!.trim().isNotEmpty
+            ? [agent.area!.trim()]
+            : <String>[]);
+
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        return Dialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          child: Container(
+            width: double.infinity,
+            constraints: const BoxConstraints(maxWidth: 420),
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Dialog Header
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Area history',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF0F172A),
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            agent.name.isNotEmpty ? agent.name : 'Team Member',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: Color(0xFF64748B),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close, size: 20, color: Color(0xFF64748B)),
+                      onPressed: () => Navigator.pop(ctx),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+
+                if (areasList.isEmpty)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: const Text(
+                      'No area history available',
+                      style: TextStyle(color: Color(0xFF64748B), fontSize: 13),
+                    ),
+                  )
+                else
+                  Flexible(
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: areasList.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 10),
+                      itemBuilder: (context, index) {
+                        final areaName = areasList[index];
+                        final isCurrent = index == 0;
+                        return Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Text(
+                                    areaName,
+                                    style: const TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFF0F172A),
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 10, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: isCurrent
+                                          ? const Color(0xFFDCFCE7)
+                                          : const Color(0xFFF1F5F9),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Text(
+                                      isCurrent ? 'Active' : 'Previous',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                        color: isCurrent
+                                            ? const Color(0xFF16A34A)
+                                            : const Color(0xFF64748B),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                'Assigned: $joinedStr',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: Color(0xFF64748B),
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              const Text(
+                                'By: Admin',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Color(0xFF64748B),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<AdminAgentStaffController>();
@@ -511,22 +668,9 @@ class _TeamPerformanceScreenState extends State<TeamPerformanceScreen> {
     return 'Not assigned';
   }
 
-  // Individual Team Member Card
+  // Individual Team Member Card (matching Web Design)
   Widget _buildMemberPerformanceTile(AgentModel agent) {
-    final isCompanyAgent = agent.role.toLowerCase().contains('company');
-    final isSupport = agent.role.toLowerCase().contains('support');
-
-    final roleBg = isCompanyAgent
-        ? const Color(0xFFFAF5FF)
-        : (isSupport ? const Color(0xFFDCFCE7) : const Color(0xFFE0F2FE));
-    final roleTextColor = isCompanyAgent
-        ? const Color(0xFF8947C5)
-        : (isSupport ? const Color(0xFF16A34A) : const Color(0xFF0284C7));
-
-    final roleLabel = isCompanyAgent
-        ? 'Company Agent'
-        : (isSupport ? 'Support Team' : 'Salesperson');
-
+    final roleStyle = _getRoleStyle(agent.role);
     final isActive = agent.status.toLowerCase() == 'active';
     final joinedStr = agent.joined != null
         ? DateFormat('dd MMM yyyy').format(agent.joined!)
@@ -536,7 +680,7 @@ class _TeamPerformanceScreenState extends State<TeamPerformanceScreen> {
     final isAreaAssigned = areaText != 'Not assigned';
 
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(16),
@@ -545,207 +689,143 @@ class _TeamPerformanceScreenState extends State<TeamPerformanceScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header: Name, Role Badge, Status Badge
+          // Header: Name & Email on left, Role & Status Badges on right
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: Text(
-                  agent.name.isNotEmpty ? agent.name : 'Team Member',
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF0F172A),
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      agent.name.isNotEmpty ? agent.name : 'Team Member',
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF0F172A),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      agent.email,
+                      style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                    ),
+                  ],
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: roleBg,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  roleLabel,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                    color: roleTextColor,
+              const SizedBox(width: 8),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: roleStyle['bg'] as Color,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      roleStyle['label'] as String,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: roleStyle['text'] as Color,
+                      ),
+                    ),
                   ),
-                ),
-              ),
-              const SizedBox(width: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: isActive ? const Color(0xFFDCFCE7) : const Color(0xFFFEE2E2),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  isActive ? 'Active' : 'Inactive',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    color: isActive ? const Color(0xFF16A34A) : Colors.redAccent,
+                  const SizedBox(width: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: isActive ? const Color(0xFFDCFCE7) : const Color(0xFFFEE2E2),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      isActive ? 'Active' : 'Inactive',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: isActive ? const Color(0xFF16A34A) : Colors.redAccent,
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
             ],
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 14),
 
-          // Email & Phone
-          Text(
-            '${agent.email} ${agent.phone.isNotEmpty ? "• ${agent.phone}" : ""}',
-            style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
-          ),
-          const SizedBox(height: 10),
+          // Metrics Grid Box matching Web Screenshot
+          _buildMetricsBox(agent),
+          const SizedBox(height: 12),
 
-          // Metrics Grid Box matching Image 2
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                // 1. Refs Badge
-                Column(
-                  children: [
-                    const Text('Refs', style: TextStyle(fontSize: 10, color: Color(0xFF64748B))),
-                    const SizedBox(height: 4),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF3E8FF),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        '${agent.referralCount}',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF8947C5),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                _verticalDivider(),
-
-                // 2. Collection Badge (totalCollection ₹ amount)
-                Column(
-                  children: [
-                    const Text('Collection', style: TextStyle(fontSize: 10, color: Color(0xFF64748B))),
-                    const SizedBox(height: 4),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFE0F2FE),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        '₹${agent.totalCollection.toStringAsFixed(0)}',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF0284C7),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                _verticalDivider(),
-
-                // 3. Commission & Rate Badges
-                Column(
-                  children: [
-                    const Text('Commission', style: TextStyle(fontSize: 10, color: Color(0xFF64748B))),
-                    const SizedBox(height: 4),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFDCFCE7),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            '₹${agent.commission.toStringAsFixed(0)}',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF16A34A),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFEF3C7),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            '${agent.commissionPercentage.toStringAsFixed(0)}%',
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFFD97706),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-
-          // Area & Joined Date Row + Assign Area Button
+          // Area & Joined Date Row with History link
           Row(
             children: [
-              Icon(
+              const Icon(
                 Icons.location_on_outlined,
-                size: 15,
-                color: isAreaAssigned ? const Color(0xFF8947C5) : const Color(0xFF94A3B8),
+                size: 18,
+                color: Color(0xFF8947C5),
               ),
-              const SizedBox(width: 4),
+              const SizedBox(width: 6),
               Expanded(
-                child: Text(
-                  'Area: $areaText',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: isAreaAssigned ? const Color(0xFF0F172A) : const Color(0xFF94A3B8),
-                  ),
+                child: Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    RichText(
+                      text: TextSpan(
+                        style: const TextStyle(fontSize: 13, color: Color(0xFF0F172A)),
+                        children: [
+                          const TextSpan(
+                            text: 'Area: ',
+                            style: TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                          TextSpan(
+                            text: areaText,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ],
+                      ),
+                    ),
+                    InkWell(
+                      onTap: () => _showAreaHistoryDialog(agent),
+                      borderRadius: BorderRadius.circular(6),
+                      child: const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                        child: Text(
+                          'History',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF8947C5),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
               Text(
                 'Joined: $joinedStr',
-                style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
               ),
             ],
           ),
 
-          const SizedBox(height: 10),
+          const SizedBox(height: 14),
 
-          // Action Buttons: View Performance & Assign Area
+          // Action Buttons: View & Edit Area
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
                   foregroundColor: const Color(0xFF8947C5),
-                  side: const BorderSide(color: Color(0xFF8947C5)),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  side: const BorderSide(color: Color(0xFF8947C5), width: 1.2),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(12),
                   ),
                 ),
                 onPressed: () {
@@ -759,28 +839,28 @@ class _TeamPerformanceScreenState extends State<TeamPerformanceScreen> {
                     ),
                   );
                 },
-                icon: const Icon(Icons.visibility_outlined, size: 16),
+                icon: const Icon(Icons.visibility_outlined, size: 18),
                 label: const Text(
                   'View',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 10),
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF8947C5),
                   foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(12),
                   ),
                   elevation: 0,
                 ),
                 onPressed: () => _showAssignAreaDialog(agent),
-                icon: const Icon(Icons.edit_location_alt_outlined, size: 16),
+                icon: const Icon(Icons.edit_outlined, size: 18),
                 label: Text(
                   isAreaAssigned ? 'Edit Area' : 'Assign Area',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
                 ),
               ),
             ],
@@ -790,10 +870,176 @@ class _TeamPerformanceScreenState extends State<TeamPerformanceScreen> {
     );
   }
 
+  Widget _buildMetricsBox(AgentModel agent) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: IntrinsicHeight(
+        child: Row(
+          children: [
+            // 1. Refs
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Text(
+                    'Refs',
+                    style: TextStyle(fontSize: 12, color: Color(0xFF64748B), fontWeight: FontWeight.w500),
+                  ),
+                  const SizedBox(height: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF3E8FF),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Text(
+                      '${agent.referralCount}',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF8947C5),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            _verticalDivider(),
+
+            // 2. Collection
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Text(
+                    'Collection',
+                    style: TextStyle(fontSize: 12, color: Color(0xFF64748B), fontWeight: FontWeight.w500),
+                  ),
+                  const SizedBox(height: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE0F2FE),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Text(
+                      '₹${agent.totalCollection.toStringAsFixed(0)}',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF0284C7),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            _verticalDivider(),
+
+            // 3. Commission
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Text(
+                    'Commission',
+                    style: TextStyle(fontSize: 12, color: Color(0xFF64748B), fontWeight: FontWeight.w500),
+                  ),
+                  const SizedBox(height: 6),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFDCFCE7),
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Text(
+                            '₹${agent.commission.toStringAsFixed(0)}',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF16A34A),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF3C7),
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Text(
+                            '${agent.commissionPercentage.toStringAsFixed(0)}%',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFFD97706),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Map<String, dynamic> _getRoleStyle(String role) {
+    final raw = role.trim();
+    final normalized = raw.toLowerCase().replaceAll(' ', '_');
+    if (normalized.contains('company')) {
+      return {
+        'label': 'Company Agent',
+        'bg': const Color(0xFFFAF5FF),
+        'text': const Color(0xFF8947C5),
+      };
+    } else if (normalized.contains('support')) {
+      return {
+        'label': 'Support Team',
+        'bg': const Color(0xFFDCFCE7),
+        'text': const Color(0xFF16A34A),
+      };
+    } else if (normalized.contains('sales')) {
+      return {
+        'label': 'Salesperson',
+        'bg': const Color(0xFFE0F2FE),
+        'text': const Color(0xFF0284C7),
+      };
+    }
+
+    String formatted = raw;
+    if (raw.isNotEmpty) {
+      formatted = raw.split('_').map((w) => w.isNotEmpty ? '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}' : '').join(' ');
+    } else {
+      formatted = 'Staff';
+    }
+
+    return {
+      'label': formatted,
+      'bg': const Color(0xFFF1F5F9),
+      'text': const Color(0xFF475569),
+    };
+  }
+
   Widget _verticalDivider() {
     return Container(
-      height: 24,
       width: 1,
+      margin: const EdgeInsets.symmetric(vertical: 4),
       color: const Color(0xFFE2E8F0),
     );
   }

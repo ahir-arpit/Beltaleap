@@ -24,7 +24,6 @@ class ShopScreen extends StatefulWidget {
 
 class _ShopScreenState extends State<ShopScreen> {
   static const Color bgColor = Color(0xFFAA55DD);
-  static const Color itemCardBg = Color(0xFF8B35CC);
   static const Color primaryPurple = Color(0xFF7B2FBE);
 
   @override
@@ -453,6 +452,9 @@ class _ShopScreenState extends State<ShopScreen> {
   // --------------------------------------------------------------------------
   // Unified Item Card (Matching Web UI with Edit & Delete Buttons)
   // --------------------------------------------------------------------------
+  // --------------------------------------------------------------------------
+  // Unified Item Card (Matching Web UI with Role & Ownership Action Buttons)
+  // --------------------------------------------------------------------------
   Widget _buildItemCard(
     BuildContext context,
     ShopItemModel item,
@@ -462,28 +464,33 @@ class _ShopScreenState extends State<ShopScreen> {
     final dateStr = item.date != null
         ? DateFormat('dd MMM').format(item.date!)
         : null;
-    final canManage = isAdmin || item.isMine || controller.mainTabIndex == 1;
+
+    final isPrivate = item.visibility.toLowerCase() == 'private';
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: itemCardBg,
+        color: Colors.white,
         borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.04),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Image / Thumbnail
           Container(
-            width: 72,
-            height: 72,
+            width: 64,
+            height: 64,
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFFA78BFA), Color(0xFF6366F1)],
-              ),
+              color: const Color(0xFFF1F5F9),
               borderRadius: BorderRadius.circular(12),
             ),
             child: item.image != null && item.image!.isNotEmpty
@@ -493,10 +500,17 @@ class _ShopScreenState extends State<ShopScreen> {
                       ApiConstants.imageUrl(item.image!),
                       key: ValueKey(item.image),
                       fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => const Icon(
-                        Icons.image_outlined,
-                        color: Colors.white54,
-                        size: 28,
+                      errorBuilder: (_, __, ___) => Center(
+                        child: Text(
+                          item.title.isNotEmpty
+                              ? item.title[0].toUpperCase()
+                              : 'S',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 22,
+                            color: Color(0xFF334155),
+                          ),
+                        ),
                       ),
                     ),
                   )
@@ -505,13 +519,13 @@ class _ShopScreenState extends State<ShopScreen> {
                       item.title.isNotEmpty ? item.title[0].toUpperCase() : 'S',
                       style: const TextStyle(
                         fontWeight: FontWeight.bold,
-                        fontSize: 24,
-                        color: Colors.white,
+                        fontSize: 22,
+                        color: Color(0xFF334155),
                       ),
                     ),
                   ),
           ),
-          const SizedBox(width: 14),
+          const SizedBox(width: 12),
 
           // Details Column (Tap to view full details)
           Expanded(
@@ -523,7 +537,7 @@ class _ShopScreenState extends State<ShopScreen> {
                 children: [
                   Row(
                     children: [
-                      Expanded(
+                      Flexible(
                         child: Text(
                           item.title,
                           maxLines: 1,
@@ -531,68 +545,90 @@ class _ShopScreenState extends State<ShopScreen> {
                           style: const TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.bold,
-                            color: Colors.white,
+                            color: Color(0xFF0F172A),
                           ),
                         ),
                       ),
                       const SizedBox(width: 6),
-                      // Type Badge
+
+                      // Active / Inactive Badge
                       Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF2979FF),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          item.type.toUpperCase(),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
+                          horizontal: 7,
                           vertical: 2,
                         ),
                         decoration: BoxDecoration(
                           color: item.isActive
-                              ? const Color(0xFF16A34A)
-                              : Colors.red,
-                          borderRadius: BorderRadius.circular(12),
+                              ? const Color(0xFFDCFCE7)
+                              : const Color(0xFFFEE2E2),
+                          borderRadius: BorderRadius.circular(10),
                         ),
                         child: Text(
                           item.isActive ? 'Active' : 'Inactive',
-                          style: const TextStyle(
-                            fontSize: 9,
+                          style: TextStyle(
+                            fontSize: 10,
                             fontWeight: FontWeight.bold,
-                            color: Colors.white,
+                            color: item.isActive
+                                ? const Color(0xFF16A34A)
+                                : const Color(0xFFDC2626),
                           ),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+
+                      // Public / Private Badge
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isPrivate
+                              ? const Color(0xFFFEE2E2)
+                              : const Color(0xFFDCFCE7),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              isPrivate ? Icons.lock_outline : Icons.public,
+                              size: 10,
+                              color: isPrivate
+                                  ? const Color(0xFFDC2626)
+                                  : const Color(0xFF16A34A),
+                            ),
+                            const SizedBox(width: 2),
+                            Text(
+                              isPrivate ? 'Private' : 'Public',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                color: isPrivate
+                                    ? const Color(0xFFDC2626)
+                                    : const Color(0xFF16A34A),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
                   ),
                   if (item.description?.isNotEmpty == true) ...[
-                    const SizedBox(height: 3),
+                    const SizedBox(height: 2),
                     Text(
                       item.description!,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 12,
-                        color: Colors.white.withOpacity(0.8),
+                        color: Color(0xFF64748B),
                       ),
                     ),
                   ],
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 4),
 
-                  // Meta Row (Price, Stock, Owner, Date)
+                  // Meta Row (Price, Stock, Date)
                   Wrap(
                     crossAxisAlignment: WrapCrossAlignment.center,
                     spacing: 8,
@@ -601,26 +637,26 @@ class _ShopScreenState extends State<ShopScreen> {
                       Text(
                         '₹${item.price.toStringAsFixed(0)}',
                         style: const TextStyle(
-                          fontSize: 15,
+                          fontSize: 14,
                           fontWeight: FontWeight.bold,
-                          color: Colors.white,
+                          color: Color(0xFF9333EA),
                         ),
                       ),
                       if (item.stock > 0)
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(
+                            const Icon(
                               Icons.inventory_2_outlined,
-                              size: 12,
-                              color: Colors.white.withOpacity(0.8),
+                              size: 13,
+                              color: Color(0xFF64748B),
                             ),
                             const SizedBox(width: 3),
                             Text(
                               '${item.stock}',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: Colors.white.withOpacity(0.8),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Color(0xFF64748B),
                               ),
                             ),
                           ],
@@ -629,38 +665,36 @@ class _ShopScreenState extends State<ShopScreen> {
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(
+                            const Icon(
                               Icons.calendar_month_outlined,
                               size: 12,
-                              color: Colors.white.withOpacity(0.8),
+                              color: Color(0xFF64748B),
                             ),
                             const SizedBox(width: 3),
                             Text(
                               dateStr,
-                              style: TextStyle(
+                              style: const TextStyle(
                                 fontSize: 11,
-                                color: Colors.white.withOpacity(0.8),
+                                color: Color(0xFF64748B),
                               ),
                             ),
                           ],
                         ),
-                      if (item.ownerName != null)
+                      if (item.ownerName != null && !item.isMine)
                         Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 6,
                             vertical: 2,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.2),
+                            color: const Color(0xFFF1F5F9),
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Text(
-                            item.isMine
-                                ? 'Yours'
-                                : 'by ${item.ownerName ?? 'Admin'}',
+                            'by ${item.ownerName}',
                             style: const TextStyle(
                               fontSize: 10,
-                              color: Colors.white,
+                              color: Color(0xFF475569),
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -669,7 +703,7 @@ class _ShopScreenState extends State<ShopScreen> {
                   ),
 
                   if (item.tags.isNotEmpty) ...[
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 4),
                     Wrap(
                       spacing: 4,
                       runSpacing: 4,
@@ -680,14 +714,14 @@ class _ShopScreenState extends State<ShopScreen> {
                             vertical: 2,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.15),
-                            borderRadius: BorderRadius.circular(10),
+                            color: const Color(0xFFF1F5F9),
+                            borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
                             tag.startsWith('#') ? tag : '#$tag',
                             style: const TextStyle(
                               fontSize: 10,
-                              color: Colors.white,
+                              color: Color(0xFF475569),
                             ),
                           ),
                         );
@@ -701,210 +735,386 @@ class _ShopScreenState extends State<ShopScreen> {
 
           const SizedBox(width: 8),
 
-          // Right Actions Column: ONLY Edit Delete  buttons
-          if (canManage) ...[
-            Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                // ✏️ Blue Edit Button
-                InkWell(
-                  onTap: () => _showAddEditItemBottomSheet(
-                    context,
-                    controller,
-                    existingItem: item,
-                  ),
-                  borderRadius: BorderRadius.circular(8),
-                  child: Container(
-                    width: 32,
-                    height: 32,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFDBEAFE),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(
-                      Icons.edit_outlined,
-                      color: Color(0xFF2563EB),
-                      size: 18,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
+          // Right Actions Column (Role + Ownership + Tab dependent)
+          _buildShopActions(context, controller, item),
+        ],
+      ),
+    );
+  }
 
-                // 🗑️ Red Delete Button
-                InkWell(
-                  onTap: () {
-                    showDialog(
-                      context: context,
-                      builder: (ctx) => AlertDialog(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        title: const Text('Delete Item'),
-                        content: Text(
-                          'Are you sure you want to delete "${item.title}"?',
-                        ),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.pop(ctx),
-                            child: const Text('Cancel'),
-                          ),
-                          ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.red,
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
-                            onPressed: () async {
-                              Navigator.pop(ctx);
-                              try {
-                                final success = await controller.deleteItem(
-                                  item.id,
-                                );
-                                if (success && context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text(
-                                        'Item deleted successfully',
-                                      ),
-                                      backgroundColor: Color(0xFF16A34A),
-                                    ),
-                                  );
-                                }
-                              } catch (e) {
-                                if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(e.toString()),
-                                      backgroundColor: Colors.red,
-                                    ),
-                                  );
-                                }
-                              }
-                            },
-                            child: const Text('Delete'),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                  borderRadius: BorderRadius.circular(8),
-                  child: Container(
-                    width: 32,
-                    height: 32,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFEE2E2),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(
-                      Icons.delete_outline,
-                      color: Color(0xFFDC2626),
-                      size: 18,
-                    ),
+  // --------------------------------------------------------------------------
+  // Action Buttons Decision & Builders (Role + Ownership + Tab)
+  // --------------------------------------------------------------------------
+  String _normalizeRole(String? role) {
+    return (role ?? '')
+        .trim()
+        .toLowerCase()
+        .replaceAll('-', '_')
+        .replaceAll(' ', '_');
+  }
+
+  String _getOwnerId(dynamic owner) {
+    if (owner == null) return '';
+    if (owner is ShopOwnerModel) return owner.id;
+    if (owner is String) return owner;
+    if (owner is Map) {
+      return (owner['_id'] ?? owner['id'] ?? owner['userId'])?.toString() ?? '';
+    }
+    return '';
+  }
+
+  bool _isMyItem(ShopItemModel item, String? currentUserId) {
+    if (item.isMine) return true;
+    final ownerId = _getOwnerId(item.owner);
+    if (currentUserId != null &&
+        currentUserId.isNotEmpty &&
+        ownerId.isNotEmpty) {
+      return ownerId == currentUserId;
+    }
+    return false;
+  }
+
+  Widget _buildShopActions(
+    BuildContext context,
+    ShopController controller,
+    ShopItemModel item,
+  ) {
+    final authController = context.watch<AuthController>();
+    final currentUserRole = authController.user?.role ?? '';
+    final currentUserId = authController.user?.id ?? '';
+    final role = _normalizeRole(currentUserRole);
+    final isMine = _isMyItem(item, currentUserId);
+    final isMyShop = controller.mainTabIndex == 1;
+
+    debugPrint('========== SHOP ACTION DEBUG ==========');
+    debugPrint('ROLE => $role (raw: $currentUserRole)');
+    debugPrint('CURRENT USER ID => $currentUserId');
+    debugPrint('ITEM ID => ${item.id}');
+    debugPrint('ITEM OWNER => ${item.owner}');
+    debugPrint('IS MY ITEM => $isMine');
+    debugPrint('IS MY SHOP => $isMyShop');
+
+    // =========================
+    // 1. MY SHOP TAB
+    // =========================
+    if (isMyShop) {
+      if (role == 'admin' || role == 'owner' || isMine) {
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            _buildActiveButton(context, controller, item),
+            const SizedBox(height: 6),
+            _buildVisibilityButton(context, controller, item),
+            const SizedBox(height: 6),
+            _buildEditButton(context, controller, item),
+            const SizedBox(height: 6),
+            _buildDeleteButton(context, controller, item),
+          ],
+        );
+      }
+      return const SizedBox.shrink();
+    }
+
+    // =========================
+    // 2. EXPLORE TAB - ADMIN
+    // =========================
+    if (role == 'admin') {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          _buildEditButton(context, controller, item),
+          const SizedBox(height: 8),
+          _buildDeleteButton(context, controller, item),
+        ],
+      );
+    }
+
+    // =========================
+    // 3. EXPLORE TAB - OWNER
+    // =========================
+    if (role == 'owner') {
+      if (isMine) {
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            _buildEditButton(context, controller, item),
+            const SizedBox(height: 8),
+            _buildDeleteButton(context, controller, item),
+          ],
+        );
+      }
+      return _buildPurchaseButtons(context, item);
+    }
+
+    // =========================
+    // 4. EXPLORE TAB - OTHER USERS / ROLES
+    // =========================
+    return _buildPurchaseButtons(context, item);
+  }
+
+  Widget _buildActiveButton(
+    BuildContext context,
+    ShopController controller,
+    ShopItemModel item,
+  ) {
+    return InkWell(
+      onTap: () async {
+        try {
+          await controller.toggleStatus(item.id);
+        } catch (e) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('Failed to toggle status: $e'),
+                backgroundColor: Colors.red,
+              ),
+            );
+          }
+        }
+      },
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        width: 32,
+        height: 32,
+        decoration: BoxDecoration(
+          color: item.isActive
+              ? const Color(0xFFDCFCE7)
+              : const Color(0xFFFEE2E2),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Icon(
+          item.isActive ? Icons.pause_outlined : Icons.play_arrow_outlined,
+          color: item.isActive
+              ? const Color(0xFF16A34A)
+              : const Color(0xFFDC2626),
+          size: 18,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildVisibilityButton(
+    BuildContext context,
+    ShopController controller,
+    ShopItemModel item,
+  ) {
+    final isPrivate = item.visibility.toLowerCase() == 'private';
+    return InkWell(
+      onTap: () async {
+        try {
+          await controller.toggleVisibility(item.id);
+        } catch (e) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('Failed to update visibility: $e'),
+                backgroundColor: Colors.red,
+              ),
+            );
+          }
+        }
+      },
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        width: 32,
+        height: 32,
+        decoration: BoxDecoration(
+          color: isPrivate ? const Color(0xFFFEE2E2) : const Color(0xFFDCFCE7),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Icon(
+          isPrivate ? Icons.lock_outline : Icons.lock_open_outlined,
+          color: isPrivate ? const Color(0xFFDC2626) : const Color(0xFF16A34A),
+          size: 18,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEditButton(
+    BuildContext context,
+    ShopController controller,
+    ShopItemModel item,
+  ) {
+    return InkWell(
+      onTap: () =>
+          _showAddEditItemBottomSheet(context, controller, existingItem: item),
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        width: 32,
+        height: 32,
+        decoration: BoxDecoration(
+          color: const Color(0xFFDBEAFE),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: const Icon(
+          Icons.edit_outlined,
+          color: Color(0xFF2563EB),
+          size: 18,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDeleteButton(
+    BuildContext context,
+    ShopController controller,
+    ShopItemModel item,
+  ) {
+    return InkWell(
+      onTap: () {
+        showDialog(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
+            title: const Text('Delete Item'),
+            content: Text('Are you sure you want to delete "${item.title}"?'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel'),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.red,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-              ],
+                onPressed: () async {
+                  Navigator.pop(ctx);
+                  try {
+                    final success = await controller.deleteItem(item.id);
+                    if (success && context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Item deleted successfully'),
+                          backgroundColor: Color(0xFF16A34A),
+                        ),
+                      );
+                    }
+                  } catch (e) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(e.toString()),
+                          backgroundColor: Colors.red,
+                        ),
+                      );
+                    }
+                  }
+                },
+                child: const Text('Delete'),
+              ),
+            ],
+          ),
+        );
+      },
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        width: 32,
+        height: 32,
+        decoration: BoxDecoration(
+          color: const Color(0xFFFEE2E2),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: const Icon(
+          Icons.delete_outline,
+          color: Color(0xFFDC2626),
+          size: 18,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPurchaseButtons(BuildContext context, ShopItemModel item) {
+    return SizedBox(
+      width: 90,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            width: double.infinity,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFFFF5722), Color(0xFFEC4899)],
+              ),
+              borderRadius: BorderRadius.circular(10),
             ),
-          ] else ...[
-            // Non-admin buyers: Buy Now & Add to Cart
-            SizedBox(
-              width: 90,
-              child: Column(
-                children: [
-                  Container(
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFFFF5722), Color(0xFFEC4899)],
-                      ),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.transparent,
-                        shadowColor: Colors.transparent,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 4,
-                          vertical: 6,
-                        ),
-                        minimumSize: const Size(0, 30),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                      onPressed: () => _showBuyNowModal(context, item),
-                      icon: const Icon(
-                        Icons.bolt,
-                        size: 13,
-                        color: Colors.white,
-                      ),
-                      label: const Text(
-                        'Buy Now',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: primaryPurple,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 4,
-                          vertical: 6,
-                        ),
-                        minimumSize: const Size(0, 30),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        elevation: 0,
-                      ),
-                      onPressed: () async {
-                        try {
-                          final cartCtrl = context.read<CartController>();
-                          final success = await cartCtrl.addToCart(item.id);
-                          if (success && context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text('${item.title} added to cart!'),
-                                backgroundColor: const Color(0xFF16A34A),
-                              ),
-                            );
-                          }
-                        } catch (e) {
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(e.toString()),
-                                backgroundColor: Colors.red,
-                              ),
-                            );
-                          }
-                        }
-                      },
-                      icon: const Icon(Icons.shopping_cart, size: 12),
-                      label: const Text(
-                        'Add to Cart',
-                        style: TextStyle(
-                          fontSize: 9,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+            child: ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.transparent,
+                shadowColor: Colors.transparent,
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                minimumSize: const Size(0, 30),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              onPressed: () => _showBuyNowModal(context, item),
+              icon: const Icon(Icons.bolt, size: 13, color: Colors.white),
+              label: const Text(
+                'Buy Now',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
               ),
             ),
-          ],
+          ),
+          const SizedBox(height: 6),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.white,
+                foregroundColor: primaryPurple,
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                minimumSize: const Size(0, 30),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                elevation: 0,
+              ),
+              onPressed: () async {
+                try {
+                  final cartCtrl = context.read<CartController>();
+                  final success = await cartCtrl.addToCart(item.id);
+                  if (success && context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('${item.title} added to cart!'),
+                        backgroundColor: const Color(0xFF16A34A),
+                      ),
+                    );
+                  }
+                } catch (e) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(e.toString()),
+                        backgroundColor: Colors.red,
+                      ),
+                    );
+                  }
+                }
+              },
+              icon: const Icon(Icons.shopping_cart, size: 12),
+              label: const Text(
+                'Add to Cart',
+                style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -1919,7 +2129,11 @@ class _ShopScreenState extends State<ShopScreen> {
                               color: Color(0xFFF3F4F6),
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(Icons.close, size: 18, color: Color(0xFF6B7280)),
+                            child: const Icon(
+                              Icons.close,
+                              size: 18,
+                              color: Color(0xFF6B7280),
+                            ),
                           ),
                         ),
                       ],
@@ -1955,19 +2169,30 @@ class _ShopScreenState extends State<ShopScreen> {
                                   color: Colors.white,
                                   borderRadius: BorderRadius.circular(10),
                                 ),
-                                child: item.image != null && item.image!.isNotEmpty
+                                child:
+                                    item.image != null && item.image!.isNotEmpty
                                     ? ClipRRect(
                                         borderRadius: BorderRadius.circular(10),
                                         child: Image.network(
                                           ApiConstants.imageUrl(item.image!),
                                           fit: BoxFit.cover,
-                                          errorBuilder: (_, __, ___) => const Icon(Icons.shopping_bag_outlined, color: Color(0xFF9333EA)),
+                                          errorBuilder: (_, __, ___) =>
+                                              const Icon(
+                                                Icons.shopping_bag_outlined,
+                                                color: Color(0xFF9333EA),
+                                              ),
                                         ),
                                       )
                                     : Center(
                                         child: Text(
-                                          item.title.isNotEmpty ? item.title[0].toUpperCase() : 'S',
-                                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Color(0xFF9333EA)),
+                                          item.title.isNotEmpty
+                                              ? item.title[0].toUpperCase()
+                                              : 'S',
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 18,
+                                            color: Color(0xFF9333EA),
+                                          ),
                                         ),
                                       ),
                               ),
@@ -1987,7 +2212,13 @@ class _ShopScreenState extends State<ShopScreen> {
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                     const SizedBox(height: 2),
-                                    const Text('x1', style: TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
+                                    const Text(
+                                      'x1',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: Color(0xFF6B7280),
+                                      ),
+                                    ),
                                   ],
                                 ),
                               ),
@@ -2010,11 +2241,19 @@ class _ShopScreenState extends State<ShopScreen> {
                             children: [
                               const Text(
                                 'Total:',
-                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF1F2937)),
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                  color: Color(0xFF1F2937),
+                                ),
                               ),
                               Text(
                                 '₹${item.price.toStringAsFixed(0)}',
-                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF9333EA)),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 16,
+                                  color: Color(0xFF9333EA),
+                                ),
                               ),
                             ],
                           ),
@@ -2024,7 +2263,14 @@ class _ShopScreenState extends State<ShopScreen> {
                     const SizedBox(height: 16),
 
                     // Inputs matching Screenshot 1
-                    const Text('Full Name *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF4B5563))),
+                    const Text(
+                      'Full Name *',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF4B5563),
+                      ),
+                    ),
                     const SizedBox(height: 6),
                     TextField(
                       controller: fullNameCtrl,
@@ -2032,7 +2278,14 @@ class _ShopScreenState extends State<ShopScreen> {
                     ),
                     const SizedBox(height: 12),
 
-                    const Text('Phone *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF4B5563))),
+                    const Text(
+                      'Phone *',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF4B5563),
+                      ),
+                    ),
                     const SizedBox(height: 6),
                     TextField(
                       controller: phoneCtrl,
@@ -2041,7 +2294,14 @@ class _ShopScreenState extends State<ShopScreen> {
                     ),
                     const SizedBox(height: 12),
 
-                    const Text('Address *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF4B5563))),
+                    const Text(
+                      'Address *',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF4B5563),
+                      ),
+                    ),
                     const SizedBox(height: 6),
                     TextField(
                       controller: addressCtrl,
@@ -2049,7 +2309,14 @@ class _ShopScreenState extends State<ShopScreen> {
                     ),
                     const SizedBox(height: 12),
 
-                    const Text('Landmark', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF4B5563))),
+                    const Text(
+                      'Landmark',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF4B5563),
+                      ),
+                    ),
                     const SizedBox(height: 6),
                     TextField(
                       controller: landmarkCtrl,
@@ -2063,7 +2330,14 @@ class _ShopScreenState extends State<ShopScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text('City *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF4B5563))),
+                              const Text(
+                                'City *',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF4B5563),
+                                ),
+                              ),
                               const SizedBox(height: 6),
                               TextField(
                                 controller: cityCtrl,
@@ -2077,7 +2351,14 @@ class _ShopScreenState extends State<ShopScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text('State', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF4B5563))),
+                              const Text(
+                                'State',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF4B5563),
+                                ),
+                              ),
                               const SizedBox(height: 6),
                               TextField(
                                 controller: stateCtrl,
@@ -2090,7 +2371,14 @@ class _ShopScreenState extends State<ShopScreen> {
                     ),
                     const SizedBox(height: 12),
 
-                    const Text('Pincode *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF4B5563))),
+                    const Text(
+                      'Pincode *',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF4B5563),
+                      ),
+                    ),
                     const SizedBox(height: 6),
                     TextField(
                       controller: pincodeCtrl,
@@ -2113,7 +2401,9 @@ class _ShopScreenState extends State<ShopScreen> {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.transparent,
                           shadowColor: Colors.transparent,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
                         ),
                         onPressed: isSubmitting
                             ? null
@@ -2125,7 +2415,9 @@ class _ShopScreenState extends State<ShopScreen> {
                                     pincodeCtrl.text.trim().isEmpty) {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     const SnackBar(
-                                      content: Text('Please fill all required address fields'),
+                                      content: Text(
+                                        'Please fill all required address fields',
+                                      ),
                                       backgroundColor: Colors.orange,
                                     ),
                                   );
@@ -2136,38 +2428,52 @@ class _ShopScreenState extends State<ShopScreen> {
 
                                 try {
                                   // Add item to cart first to obtain item id for ordering
-                                  final cartCtrl = context.read<CartController>();
+                                  final cartCtrl = context
+                                      .read<CartController>();
                                   await cartCtrl.addToCart(item.id);
                                   final cartItems = cartCtrl.items;
                                   final cartItem = cartItems.firstWhere(
                                     (ci) => ci.shopItem.id == item.id,
-                                    orElse: () => cartItems.isNotEmpty ? cartItems.first : throw Exception('Failed to locate item in cart'),
+                                    orElse: () => cartItems.isNotEmpty
+                                        ? cartItems.first
+                                        : throw Exception(
+                                            'Failed to locate item in cart',
+                                          ),
                                   );
 
-                                  final fullAddress = landmarkCtrl.text.trim().isNotEmpty
+                                  final fullAddress =
+                                      landmarkCtrl.text.trim().isNotEmpty
                                       ? '${addressCtrl.text.trim()}, ${landmarkCtrl.text.trim()}'
                                       : addressCtrl.text.trim();
 
-                                  final result = await OrderService().createOrder(
-                                    cartItemIds: [cartItem.id],
-                                    fullName: fullNameCtrl.text.trim(),
-                                    phone: phoneCtrl.text.trim(),
-                                    address: fullAddress,
-                                    city: cityCtrl.text.trim(),
-                                    pincode: pincodeCtrl.text.trim(),
-                                  );
+                                  final result = await OrderService()
+                                      .createOrder(
+                                        cartItemIds: [cartItem.id],
+                                        fullName: fullNameCtrl.text.trim(),
+                                        phone: phoneCtrl.text.trim(),
+                                        address: fullAddress,
+                                        city: cityCtrl.text.trim(),
+                                        pincode: pincodeCtrl.text.trim(),
+                                      );
 
                                   if (context.mounted) {
                                     Navigator.pop(modalCtx);
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       SnackBar(
-                                        content: Text(result['message'] ?? 'Order placed successfully!'),
-                                        backgroundColor: const Color(0xFF16A34A),
+                                        content: Text(
+                                          result['message'] ??
+                                              'Order placed successfully!',
+                                        ),
+                                        backgroundColor: const Color(
+                                          0xFF16A34A,
+                                        ),
                                       ),
                                     );
                                     Navigator.push(
                                       context,
-                                      MaterialPageRoute(builder: (_) => const MyOrdersScreen()),
+                                      MaterialPageRoute(
+                                        builder: (_) => const MyOrdersScreen(),
+                                      ),
                                     );
                                   }
                                 } catch (e) {
@@ -2183,11 +2489,17 @@ class _ShopScreenState extends State<ShopScreen> {
                                 }
                               },
                         child: isSubmitting
-                            ? const CircularProgressIndicator(color: Colors.white)
+                            ? const CircularProgressIndicator(
+                                color: Colors.white,
+                              )
                             : Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  const Icon(Icons.check, size: 18, color: Colors.white),
+                                  const Icon(
+                                    Icons.check,
+                                    size: 18,
+                                    color: Colors.white,
+                                  ),
                                   const SizedBox(width: 8),
                                   Text(
                                     'Confirm Order — ₹${item.price.toStringAsFixed(0)}',
@@ -2246,13 +2558,19 @@ class _ShopScreenState extends State<ShopScreen> {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 10),
           decoration: BoxDecoration(
-            color: isSelected ? const Color(0xFFA855F7) : const Color(0xFFF3F4F6),
+            color: isSelected
+                ? const Color(0xFFA855F7)
+                : const Color(0xFFF3F4F6),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 18, color: isSelected ? Colors.white : const Color(0xFF4B5563)),
+              Icon(
+                icon,
+                size: 18,
+                color: isSelected ? Colors.white : const Color(0xFF4B5563),
+              ),
               const SizedBox(height: 4),
               Text(
                 label,

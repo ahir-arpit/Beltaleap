@@ -4,12 +4,15 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../model/coupon_model.dart';
 import '../utils/api_constants.dart';
+import 'token_storage.dart';
 
 class CouponService {
   Future<Map<String, String>> _headers() async {
-    final prefs = await SharedPreferences.getInstance();
-    final token =
-        prefs.getString('token') ?? prefs.getString('auth_token') ?? '';
+    String? token = await TokenStorage.getToken();
+    if (token == null || token.isEmpty) {
+      final prefs = await SharedPreferences.getInstance();
+      token = prefs.getString('token') ?? prefs.getString('auth_token') ?? '';
+    }
     return {
       'Content-Type': 'application/json',
       'Accept': 'application/json',

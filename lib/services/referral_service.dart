@@ -10,10 +10,14 @@ import '../model/owner_model.dart';
 import '../model/payment_history_model.dart';
 import '../utils/api_constants.dart';
 
+import 'token_storage.dart';
+
 class ReferralService {
   static Future<String?> _getToken() async {
+    final token = await TokenStorage.getToken();
+    if (token != null && token.isNotEmpty) return token;
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getString('token');
+    return prefs.getString('token') ?? prefs.getString('auth_token') ?? prefs.getString('admin_token');
   }
 
   Future<OwnerModel> registerOwner({

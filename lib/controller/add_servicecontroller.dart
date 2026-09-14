@@ -8,8 +8,6 @@ import 'package:salon_app/model/service_model.dart';
 import '../services/api_services.dart';
 
 class AddServicecontroller extends ChangeNotifier {
-  final ApiService _apiService = ApiService();
-
   // ───────────────── STATE ─────────────────
 
   List<ServiceProductItem> _items = [];
@@ -99,7 +97,7 @@ class AddServicecontroller extends ChangeNotifier {
     notifyListeners();
 
     try {
-      _items = await _apiService.getServices();
+      _items = await ApiService.getServices();
     } catch (e) {
       _error = e.toString();
 
@@ -145,7 +143,7 @@ class AddServicecontroller extends ChangeNotifier {
       notifyListeners();
 
       final ServiceProductItem item =
-          await _apiService.createService(
+          await ApiService.createService(
         name: name,
         price: price,
         type: type,
@@ -169,11 +167,56 @@ class AddServicecontroller extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ───────────────── UPDATE ITEM ─────────────────
+
+  Future<ServiceProductItem?> updateItem({
+    required String serviceId,
+    required String name,
+    required double price,
+    required String type,
+    required String category,
+    String? badge,
+    int? durationMinutes,
+    String? description,
+    String? imageUrl,
+  }) async {
+    try {
+      _isLoading = true;
+      notifyListeners();
+
+      final updated = await ApiService.updateService(
+        serviceId: serviceId,
+        name: name,
+        price: price,
+        type: type,
+        category: category,
+        badge: badge,
+        durationMinutes: durationMinutes,
+        description: description,
+        image: imageUrl,
+      );
+
+      final idx = _items.indexWhere((e) => e.id == serviceId);
+      if (idx != -1) {
+        _items[idx] = updated;
+      }
+      return updated;
+    } catch (e) {
+      if (kDebugMode) {
+        print('updateItem error: $e');
+      }
+      rethrow;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
   // ───────────────── DELETE ITEM ─────────────────
 
   Future<void> deleteItem(String id) async {
     try {
-      await _apiService.deleteService(id);
+      await ApiService.deleteService(id);
 
       _items.removeWhere((e) => e.id == id);
 

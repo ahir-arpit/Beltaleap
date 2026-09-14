@@ -37,6 +37,17 @@ class ProfileController extends ChangeNotifier {
       final updatedName = json['name']?.toString() ?? profileModel!.name;
       final updatedPhone = json['phone']?.toString() ?? profileModel!.phone;
       final updatedEmail = json['email']?.toString() ?? profileModel!.email;
+
+      final addressVal = json['address'];
+      final addressMap = addressVal is Map<String, dynamic> ? addressVal : null;
+      final addressStr = addressVal is String && addressVal.trim().isNotEmpty ? addressVal.trim() : null;
+
+      final updatedCity = addressMap?['city']?.toString() ??
+          json['city']?.toString() ??
+          json['location']?.toString() ??
+          addressStr ??
+          profileModel!.city;
+
       profileModel = ProfileModel(
         id: profileModel!.id,
         name: updatedName,
@@ -48,10 +59,10 @@ class ProfileController extends ChangeNotifier {
         businessImage: json['businessImage']?.toString() ?? profileModel!.businessImage,
         dateOfBirth: json['dateOfBirth']?.toString() ?? profileModel!.dateOfBirth,
         businessName: json['businessName']?.toString() ?? profileModel!.businessName,
-        street: json['street']?.toString() ?? profileModel!.street,
-        city: json['city']?.toString() ?? profileModel!.city,
-        state: json['state']?.toString() ?? profileModel!.state,
-        zipCode: json['zipCode']?.toString() ?? profileModel!.zipCode,
+        street: addressMap?['street']?.toString() ?? json['street']?.toString() ?? profileModel!.street,
+        city: updatedCity,
+        state: addressMap?['state']?.toString() ?? json['state']?.toString() ?? profileModel!.state,
+        zipCode: addressMap?['zipCode']?.toString() ?? json['zipCode']?.toString() ?? profileModel!.zipCode,
       );
     } else {
       profileModel = ProfileModel.fromJson(json);

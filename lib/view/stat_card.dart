@@ -6,6 +6,7 @@ class StatCard extends StatelessWidget {
   final String value;
   final String subtitle;
   final VoidCallback? onTap;
+  final Widget? trailing;
 
   const StatCard({
     super.key,
@@ -14,6 +15,7 @@ class StatCard extends StatelessWidget {
     required this.value,
     required this.subtitle,
     this.onTap,
+    this.trailing,
   });
 
   @override
@@ -29,25 +31,27 @@ class StatCard extends StatelessWidget {
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(icon, color: Colors.white, size: 16),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    label,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                    ),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
+                Icon(icon, color: Colors.white, size: 18),
+                if (trailing case final Widget t) t,
               ],
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
             Text(
               value,
               style: const TextStyle(
@@ -57,13 +61,13 @@ class StatCard extends StatelessWidget {
               ),
               overflow: TextOverflow.ellipsis,
             ),
-            const SizedBox(height: 2),
             Text(
               subtitle,
               style: TextStyle(
                 color: Colors.white.withOpacity(0.7),
                 fontSize: 11,
               ),
+              overflow: TextOverflow.ellipsis,
             ),
           ],
         ),

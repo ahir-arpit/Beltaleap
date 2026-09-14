@@ -17,7 +17,7 @@ class ClientInfoController extends ChangeNotifier {
   bool isBillsLoading = false;
   String? error;
 
-  // ── Dynamic Spent Calculation ─────────────────────────────
+  // ── Dynamic Spent / Paid / Due Calculation ─────────────────
   double get totalSpent {
     if (invoices.isNotEmpty) {
       double sum = 0.0;
@@ -32,6 +32,54 @@ class ClientInfoController extends ChangeNotifier {
       return sum;
     }
     return client?.totalSpent ?? 0.0;
+  }
+
+  double get totalPaid {
+    if (invoices.isNotEmpty) {
+      double sum = 0.0;
+      for (final inv in invoices) {
+        final total = double.tryParse((inv['total'] ?? inv['totalAmount'] ?? inv['amount'] ?? 0).toString()) ?? 0.0;
+        final rawPaid = inv['amountPaid'] ?? inv['paidAmount'] ?? inv['paid'] ?? inv['receivedAmount'];
+        if (rawPaid != null) {
+          sum += double.tryParse(rawPaid.toString()) ?? 0.0;
+        } else {
+          final status = (inv['paymentStatus'] ?? inv['status'] ?? '').toString().toLowerCase();
+          if (status == 'paid') {
+            sum += total;
+          }
+        }
+      }
+      return sum;
+    }
+    return client?.totalPaid ?? 0.0;
+  }
+
+  double get totalDue {
+    if (invoices.isNotEmpty) {
+      double sum = 0.0;
+      for (final inv in invoices) {
+        final total = double.tryParse((inv['total'] ?? inv['totalAmount'] ?? inv['amount'] ?? 0).toString()) ?? 0.0;
+        final rawDue = inv['due'] ?? inv['dueAmount'] ?? inv['remainingAmount'] ?? inv['balanceDue'];
+        if (rawDue != null) {
+          sum += double.tryParse(rawDue.toString()) ?? 0.0;
+        } else {
+          final rawPaid = inv['amountPaid'] ?? inv['paidAmount'] ?? inv['paid'] ?? inv['receivedAmount'];
+          double paid = 0.0;
+          if (rawPaid != null) {
+            paid = double.tryParse(rawPaid.toString()) ?? 0.0;
+          } else {
+            final status = (inv['paymentStatus'] ?? inv['status'] ?? '').toString().toLowerCase();
+            if (status == 'paid') {
+              paid = total;
+            }
+          }
+          final due = total - paid;
+          if (due > 0) sum += due;
+        }
+      }
+      return sum;
+    }
+    return client?.totalDue ?? 0.0;
   }
 
   // ── Token helper ──────────────────────────────────────────

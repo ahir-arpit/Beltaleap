@@ -15,7 +15,6 @@ import '../view/payment_collections_screen.dart';
 import '../view/token_logs_screen.dart';
 import '../view/announcements_screen.dart';
 import '../view/coupon_management_screen.dart';
-import '../controller/admin_subscription_controller.dart';
 import '../controller/subscription_audit_controller.dart';
 import '../utils/app_colours.dart';
 
@@ -398,12 +397,6 @@ class AdminBottomNav extends StatelessWidget {
                           onTap: () {
                             Navigator.pop(ctx);
                             try {
-                              final subController =
-                                  Provider.of<AdminSubscriptionController>(
-                                    context,
-                                    listen: false,
-                                  );
-                              subController.toggleAuditLogsView(true);
                               Provider.of<SubscriptionAuditController>(
                                 context,
                                 listen: false,
@@ -413,7 +406,9 @@ class AdminBottomNav extends StatelessWidget {
                               context,
                               MaterialPageRoute(
                                 builder: (_) =>
-                                    const AdminSubscriptionManagementScreen(),
+                                    const AdminSubscriptionManagementScreen(
+                                      initialShowAuditLogs: true,
+                                    ),
                               ),
                             );
                           },

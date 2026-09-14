@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:salon_app/controller/auth_controller.dart';
+import 'package:salon_app/controller/business_controller.dart';
 import 'package:salon_app/controller/review_controller.dart';
 import 'package:salon_app/view/review_list_screen.dart';
 import 'package:share_plus/share_plus.dart';
 
-class ReviewQRScreen extends StatelessWidget {
+class ReviewQRScreen extends StatefulWidget {
   final String businessId;
   final String businessName;
 
@@ -16,8 +18,61 @@ class ReviewQRScreen extends StatelessWidget {
     required this.businessName,
   });
 
-  String get _reviewUrl =>
-      'https://beautyleapai.netlify.app/review/$businessId';
+  @override
+  State<ReviewQRScreen> createState() => _ReviewQRScreenState();
+}
+
+class _ReviewQRScreenState extends State<ReviewQRScreen> {
+  String? _effectiveBusinessId;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _resolveBusinessId();
+    });
+  }
+
+  Future<void> _resolveBusinessId() async {
+    try {
+      final businessCtrl = context.read<BusinessController>();
+      if (businessCtrl.businessModel == null) {
+        await businessCtrl.getBusinessProfile();
+      }
+      final b = businessCtrl.businessModel;
+      final user = context.read<AuthController>().user;
+      final resolvedId = (b?.id != null && b!.id!.isNotEmpty)
+          ? b.id
+          : ((user?.businessId != null && user!.businessId!.isNotEmpty)
+              ? user.businessId
+              : null);
+
+      if (mounted && resolvedId != null && resolvedId.isNotEmpty) {
+        setState(() {
+          _effectiveBusinessId = resolvedId;
+        });
+      }
+
+      debugPrint('USER ID => ${user?.id}');
+      debugPrint('BUSINESS ID => ${_effectiveBusinessId ?? widget.businessId}');
+      debugPrint('SHARE URL => $_reviewUrl');
+    } catch (_) {}
+  }
+
+  String get _businessName {
+    final b = context.read<BusinessController>().businessModel;
+    if (b?.businessName != null && b!.businessName!.isNotEmpty) {
+      return b.businessName!;
+    }
+    return widget.businessName;
+  }
+
+  String get _reviewUrl {
+    final id = (_effectiveBusinessId != null && _effectiveBusinessId!.isNotEmpty)
+        ? _effectiveBusinessId!
+        : widget.businessId;
+    return 'https://beautyleapai.netlify.app/review/$id';
+  }
 
   void _copyToClipboard(BuildContext context) {
     Clipboard.setData(ClipboardData(text: _reviewUrl));
@@ -41,7 +96,7 @@ class ReviewQRScreen extends StatelessWidget {
   void _shareUrl(BuildContext context) {
     final String message =
         '''
-🌟 Leave a Review for $businessName 🌟
+🌟 Leave a Review for $_businessName 🌟
 
 We value your feedback! Please take a moment to share your experience.
 

@@ -60,6 +60,7 @@ class AdminControlsData {
 
 class UserModel {
   final String id;
+  final String? businessId;
   final String name;
   final String salonName;
   final String phone;
@@ -75,6 +76,7 @@ class UserModel {
 
   UserModel({
     required this.id,
+    this.businessId,
     required this.name,
     required this.salonName,
     required this.phone,
@@ -168,8 +170,14 @@ class UserModel {
       } catch (_) {}
     }
 
+    final String? parsedBusinessId = (json['business'] is Map
+            ? (json['business']['_id'] ?? json['business']['id'])?.toString()
+            : json['business']?.toString()) ??
+        json['businessId']?.toString();
+
     return UserModel(
       id: json['_id']?.toString() ?? json['id']?.toString() ?? '',
+      businessId: (parsedBusinessId != null && parsedBusinessId.isNotEmpty) ? parsedBusinessId : null,
       name: (json['name'] ?? '').toString(),
       salonName: (json['salonName'] ?? json['businessName'] ?? '').toString(),
       phone: (json['phone'] ?? '').toString(),

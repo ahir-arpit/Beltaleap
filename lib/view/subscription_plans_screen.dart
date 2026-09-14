@@ -95,7 +95,11 @@ class _SubscriptionPlansScreenState extends State<SubscriptionPlansScreen> {
   }
 
   // ── HEADER BANNER ──────────────────────────────────────────────────────────
-  Widget _buildHeaderBanner(BuildContext context, SubscriptionPlanController controller, {required bool isAdmin}) {
+  Widget _buildHeaderBanner(
+    BuildContext context,
+    SubscriptionPlanController controller, {
+    required bool isAdmin,
+  }) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
@@ -104,26 +108,18 @@ class _SubscriptionPlansScreenState extends State<SubscriptionPlansScreen> {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: Colors.white.withOpacity(0.2)),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          if (!widget.isEmbedded) ...[
-            InkWell(
-              onTap: () => Navigator.pop(context),
-              borderRadius: BorderRadius.circular(20),
-              child: const Padding(
-                padding: EdgeInsets.all(4),
-                child: Icon(Icons.arrow_back, size: 22, color: Colors.white),
-              ),
-            ),
-            const SizedBox(width: 8),
-          ],
-          Expanded(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isNarrow = constraints.maxWidth < 500;
+
+          final titleWidget = Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: const [
                 Text(
                   'Subscription Plans',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.bold,
@@ -133,6 +129,8 @@ class _SubscriptionPlansScreenState extends State<SubscriptionPlansScreen> {
                 SizedBox(height: 2),
                 Text(
                   'Manage subscription plans',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 12,
                     color: Colors.white70,
@@ -140,48 +138,130 @@ class _SubscriptionPlansScreenState extends State<SubscriptionPlansScreen> {
                 ),
               ],
             ),
-          ),
-          IconButton(
+          );
+
+          final refreshBtn = IconButton(
             icon: const Icon(Icons.refresh, color: Colors.white),
             tooltip: 'Refresh Plans',
             onPressed: () => controller.fetchPlans(),
-          ),
-          if (isAdmin) ...[
-            ElevatedButton(
-              onPressed: () async {
-                final ok = await controller.seedPlans();
-                if (context.mounted && ok) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Plans seeded successfully!'), backgroundColor: Color(0xFF16A34A)),
-                  );
-                }
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.white.withOpacity(0.2),
-                foregroundColor: Colors.white,
-                elevation: 0,
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
-                  side: BorderSide(color: Colors.white.withOpacity(0.4)),
+          );
+
+          final actionButtons = <Widget>[
+            if (isAdmin) ...[
+              ElevatedButton(
+                onPressed: () async {
+                  final ok = await controller.seedPlans();
+                  if (context.mounted && ok) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Plans seeded successfully!'),
+                        backgroundColor: Color(0xFF16A34A),
+                      ),
+                    );
+                  }
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.white.withOpacity(0.2),
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                    side: BorderSide(color: Colors.white.withOpacity(0.4)),
+                  ),
+                ),
+                child: const Text(
+                  'Seed Plans',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
                 ),
               ),
-              child: const Text('Seed Plans', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-            ),
-            const SizedBox(width: 8),
-            ElevatedButton(
-              onPressed: () => _showAddEditPlanDialog(context, controller),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: const Color(0xFF9333EA),
-                elevation: 0,
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                onPressed: () => _showAddEditPlanDialog(context, controller),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: const Color(0xFF9333EA),
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                ),
+                child: const Text(
+                  'Add Plan',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                ),
               ),
-              child: const Text('Add Plan', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-            ),
-          ],
-        ],
+            ],
+          ];
+
+          if (isNarrow) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    if (!widget.isEmbedded) ...[
+                      InkWell(
+                        onTap: () => Navigator.pop(context),
+                        borderRadius: BorderRadius.circular(20),
+                        child: const Padding(
+                          padding: EdgeInsets.all(4),
+                          child: Icon(
+                            Icons.arrow_back,
+                            size: 22,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    titleWidget,
+                    refreshBtn,
+                  ],
+                ),
+                if (isAdmin) ...[
+                  const SizedBox(height: 10),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: actionButtons,
+                  ),
+                ],
+              ],
+            );
+          }
+
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              if (!widget.isEmbedded) ...[
+                InkWell(
+                  onTap: () => Navigator.pop(context),
+                  borderRadius: BorderRadius.circular(20),
+                  child: const Padding(
+                    padding: EdgeInsets.all(4),
+                    child: Icon(
+                      Icons.arrow_back,
+                      size: 22,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+              ],
+              titleWidget,
+              refreshBtn,
+              ...actionButtons,
+            ],
+          );
+        },
       ),
     );
   }
@@ -193,7 +273,7 @@ class _SubscriptionPlansScreenState extends State<SubscriptionPlansScreen> {
     SubscriptionPlan plan, {
     required bool isAdmin,
   }) {
-    final durationText = '${plan.duration} Year${plan.duration > 1 ? 's' : ''} Subscription';
+    final durationText = '${plan.duration} Year${plan.duration > 1 ? 's' : ''} Subscription Plan';
 
     return Container(
       width: double.infinity,
@@ -201,9 +281,10 @@ class _SubscriptionPlansScreenState extends State<SubscriptionPlansScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: Colors.black.withOpacity(0.03),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -212,149 +293,213 @@ class _SubscriptionPlansScreenState extends State<SubscriptionPlansScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Top Row: Name + Duration (Left) & MRP + DiscountPrice (Right)
+          // Header Row: Sparkle Icon Box (Left) & Live Badge (Right)
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      plan.name,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF0F172A),
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      durationText,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: Color(0xFF64748B),
-                      ),
-                    ),
-                  ],
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF3E8FF),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(
+                  Icons.auto_awesome_outlined,
+                  color: Color(0xFF9333EA),
+                  size: 20,
                 ),
               ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
+              Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (plan.mrp > 0 && plan.mrp > plan.discountPrice)
-                    Text(
-                      _formatCurrency(plan.mrp),
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: Color(0xFF94A3B8),
-                        decoration: TextDecoration.lineThrough,
-                      ),
+                  Container(
+                    width: 6,
+                    height: 6,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFF16A34A),
+                      shape: BoxShape.circle,
                     ),
-                  Text(
-                    _formatCurrency(plan.discountPrice),
-                    style: const TextStyle(
-                      fontSize: 20,
+                  ),
+                  const SizedBox(width: 4),
+                  const Text(
+                    'Live',
+                    style: TextStyle(
+                      fontSize: 12,
                       fontWeight: FontWeight.bold,
-                      color: Color(0xFF9333EA),
+                      color: Color(0xFF16A34A),
                     ),
                   ),
                 ],
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
 
-          // Features
-          if (plan.features.isNotEmpty) ...[
-            Text(
-              plan.features,
-              style: const TextStyle(
-                fontSize: 12,
-                color: Color(0xFF334155),
-                height: 1.3,
-              ),
-            ),
-            const SizedBox(height: 4),
-          ],
-
-          // Description
-          if (plan.description.isNotEmpty) ...[
-            Text(
-              plan.description,
-              style: const TextStyle(
-                fontSize: 12,
-                color: Color(0xFF64748B),
-                height: 1.3,
-              ),
-            ),
-            const SizedBox(height: 10),
-          ],
-
-          // Bonus Badges (e.g. +7 days free, +1 months free)
-          if (plan.bonusDays > 0 || plan.bonusMonths > 0) ...[
-            Row(
-              children: [
-                if (plan.bonusDays > 0) ...[
-                  _buildBonusBadge('+${plan.bonusDays} days free'),
-                  const SizedBox(width: 8),
-                ],
-                if (plan.bonusMonths > 0)
-                  _buildBonusBadge('+${plan.bonusMonths} months free'),
-              ],
-            ),
-            const SizedBox(height: 14),
-          ] else
-            const SizedBox(height: 10),
-
-          // Action Buttons: Edit/Delete for Admin | Buy Plan for Owner
-          if (isAdmin)
-            Row(
-              children: [
-                Expanded(
-                  child: InkWell(
-                    onTap: () => _showAddEditPlanDialog(context, controller, plan: plan),
-                    borderRadius: BorderRadius.circular(10),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF3E8FF).withOpacity(0.7),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      alignment: Alignment.center,
-                      child: const Text(
-                        'Edit',
-                        style: TextStyle(
-                          color: Color(0xFF9333EA),
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ),
+          // Plan Title & Duration Badge
+          Row(
+            children: [
+              Flexible(
+                child: Text(
+                  plan.name,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF0F172A),
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: InkWell(
-                    onTap: () => _confirmDeletePlan(context, controller, plan),
-                    borderRadius: BorderRadius.circular(10),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFEE2E2).withOpacity(0.7),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      alignment: Alignment.center,
-                      child: const Text(
-                        'Delete',
-                        style: TextStyle(
-                          color: Color(0xFFDC2626),
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13,
-                        ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF1F5F9),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  '${plan.duration} Yr',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF64748B),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          Text(
+            plan.description.isNotEmpty ? plan.description : durationText,
+            style: const TextStyle(
+              fontSize: 12,
+              color: Color(0xFF94A3B8),
+            ),
+          ),
+
+          const SizedBox(height: 12),
+          const _DashedDivider(),
+          const SizedBox(height: 14),
+
+          // Hero Center Section: Large Price, MRP, Uppercase Title, Features & Bonus Chips
+          Center(
+            child: Column(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Text(
+                      _formatCurrency(plan.discountPrice),
+                      style: const TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFF9333EA),
                       ),
                     ),
+                    if (plan.mrp > 0 && plan.mrp > plan.discountPrice) ...[
+                      const SizedBox(width: 6),
+                      Text(
+                        _formatCurrency(plan.mrp),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: Color(0xFF94A3B8),
+                          decoration: TextDecoration.lineThrough,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${plan.name.toUpperCase()} PLAN',
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF94A3B8),
+                    letterSpacing: 0.5,
                   ),
+                ),
+                if (plan.features.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    plan.features,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Color(0xFF334155),
+                    ),
+                  ),
+                ],
+                if (plan.bonusDays > 0 || plan.bonusMonths > 0) ...[
+                  const SizedBox(height: 10),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (plan.bonusDays > 0) ...[
+                        _buildBonusBadge('+${plan.bonusDays}d free'),
+                        if (plan.bonusMonths > 0) const SizedBox(width: 8),
+                      ],
+                      if (plan.bonusMonths > 0)
+                        _buildBonusBadge('+${plan.bonusMonths}mo free'),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 14),
+
+          // Footer Metadata Row: MRP Left, Created plan Right
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'MRP ${_formatCurrency(plan.mrp)}',
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: Color(0xFF94A3B8),
+                ),
+              ),
+              const Text(
+                'Created plan',
+                style: TextStyle(
+                  fontSize: 11,
+                  color: Color(0xFF94A3B8),
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 10),
+          const _DashedDivider(),
+          const SizedBox(height: 6),
+
+          // Action Row: Edit/Delete Icon Buttons for Admin | Buy Button for Owner
+          if (isAdmin)
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                IconButton(
+                  icon: const Icon(
+                    Icons.edit_outlined,
+                    color: Color(0xFF64748B),
+                    size: 20,
+                  ),
+                  onPressed: () => _showAddEditPlanDialog(context, controller, plan: plan),
+                  tooltip: 'Edit Plan',
+                ),
+                const SizedBox(width: 16),
+                IconButton(
+                  icon: const Icon(
+                    Icons.delete_outline_rounded,
+                    color: Color(0xFF64748B),
+                    size: 20,
+                  ),
+                  onPressed: () => _confirmDeletePlan(context, controller, plan),
+                  tooltip: 'Delete Plan',
                 ),
               ],
             )
@@ -747,6 +892,43 @@ class _SubscriptionPlansScreenState extends State<SubscriptionPlansScreen> {
         borderRadius: BorderRadius.circular(10),
         borderSide: const BorderSide(color: Color(0xFF9333EA), width: 1.5),
       ),
+    );
+  }
+}
+
+class _DashedDivider extends StatelessWidget {
+  const _DashedDivider();
+
+  @override
+  Widget build(BuildContext context) {
+    const color = Color(0xFFE2E8F0);
+    const height = 1.0;
+    const dashWidth = 4.0;
+    const dashSpace = 3.0;
+
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final boxWidth = constraints.maxWidth;
+        if (boxWidth <= 0 || boxWidth.isInfinite) {
+          return const Divider(color: color, height: height, thickness: height);
+        }
+        final count = (boxWidth / (dashWidth + dashSpace)).floor();
+        if (count <= 0) {
+          return const Divider(color: color, height: height, thickness: height);
+        }
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: List.generate(count, (_) {
+            return const SizedBox(
+              width: dashWidth,
+              height: height,
+              child: DecoratedBox(
+                decoration: BoxDecoration(color: color),
+              ),
+            );
+          }),
+        );
+      },
     );
   }
 }

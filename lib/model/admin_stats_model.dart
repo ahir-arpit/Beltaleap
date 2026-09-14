@@ -43,16 +43,19 @@ class SubscriptionStatsModel {
 class MonthlyRevenueModel {
   final String month;
   final double revenue;
+  final int count;
 
   MonthlyRevenueModel({
     required this.month,
     required this.revenue,
+    this.count = 0,
   });
 
   factory MonthlyRevenueModel.fromJson(Map<String, dynamic> json) {
     return MonthlyRevenueModel(
       month: json['month']?.toString() ?? '',
       revenue: (json['revenue'] as num?)?.toDouble() ?? 0.0,
+      count: (json['count'] as num?)?.toInt() ?? 0,
     );
   }
 }

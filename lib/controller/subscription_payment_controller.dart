@@ -13,32 +13,28 @@ class SubscriptionPaymentController extends ChangeNotifier {
 
   List<SubscriptionPayment> _payments = [];
   List<SubscriptionPayment> _filteredPayments = [];
-
-  double _totalRevenue = 131598;
-  double _totalDiscount = 14399;
-  double _totalProfit = 117199;
+  PaymentSummary? _summary;
 
   String _selectedStatus = 'all';
+  int? _selectedMonth;
+  int? _selectedYear;
   String _searchText = '';
-  int _currentPage = 1;
-  int _totalPages = 1;
-  int _totalCount = 0;
 
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
 
   List<SubscriptionPayment> get payments => _filteredPayments;
   List<SubscriptionPayment> get rawPayments => _payments;
+  PaymentSummary? get summary => _summary;
 
-  double get totalRevenue => _totalRevenue;
-  double get totalDiscount => _totalDiscount;
-  double get totalProfit => _totalProfit;
+  double get totalRevenue => _summary?.totalRevenue ?? 0;
+  double get totalDiscount => _summary?.totalDiscount ?? 0;
+  double get totalProfit => _summary?.totalProfit ?? 0;
 
   String get selectedStatus => _selectedStatus;
+  int? get selectedMonth => _selectedMonth;
+  int? get selectedYear => _selectedYear;
   String get searchText => _searchText;
-  int get currentPage => _currentPage;
-  int get totalPages => _totalPages;
-  int get totalCount => _totalCount;
 
   Future<void> fetchPayments({String? token}) async {
     _isLoading = true;
@@ -46,21 +42,15 @@ class SubscriptionPaymentController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final response = await _service.getPayments(
-        token: token,
+      final result = await _service.getSubscriptionPayments(
         status: _selectedStatus,
-        page: _currentPage,
-        limit: 20,
-        search: _searchText,
+        month: _selectedMonth,
+        year: _selectedYear,
+        token: token,
       );
 
-      _payments = response.payments;
-      _totalRevenue = response.summary.totalRevenue;
-      _totalDiscount = response.summary.totalDiscount;
-      _totalProfit = response.summary.totalProfit;
-      _currentPage = response.pagination.page;
-      _totalPages = response.pagination.pages;
-      _totalCount = response.pagination.total;
+      _payments = result.payments;
+      _summary = result.summary;
 
       applyLocalFilter();
     } catch (e) {
@@ -74,7 +64,16 @@ class SubscriptionPaymentController extends ChangeNotifier {
 
   Future<void> changeStatus({required String status, String? token}) async {
     _selectedStatus = status;
-    _currentPage = 1;
+    await fetchPayments(token: token);
+  }
+
+  Future<void> changeMonth(int? month, {String? token}) async {
+    _selectedMonth = month;
+    await fetchPayments(token: token);
+  }
+
+  Future<void> changeYear(int? year, {String? token}) async {
+    _selectedYear = year;
     await fetchPayments(token: token);
   }
 
@@ -97,10 +96,11 @@ class SubscriptionPaymentController extends ChangeNotifier {
     final q = _searchText.trim().toLowerCase();
     if (q.isNotEmpty) {
       result = result.where((p) {
-        final name = p.owner?.name.toLowerCase() ?? '';
-        final email = p.owner?.email.toLowerCase() ?? '';
+        final name = p.owner.name.toLowerCase();
+        final email = p.owner.email.toLowerCase();
         final coupon = p.coupon?.toLowerCase() ?? '';
-        return name.contains(q) || email.contains(q) || coupon.contains(q);
+        final plan = p.plan.toLowerCase();
+        return name.contains(q) || email.contains(q) || coupon.contains(q) || plan.contains(q);
       }).toList();
     }
 

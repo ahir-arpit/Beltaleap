@@ -1,15 +1,27 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:salon_app/controller/auth_controller.dart';
+import 'package:salon_app/controller/shop_controller.dart';
 import 'package:salon_app/services/api_services.dart';
+import 'package:salon_app/utils/permission_guard.dart';
+import 'package:salon_app/widgets/bottom_navigation.dart';
+import 'package:salon_app/widgets/permission_dialogs.dart';
 import 'package:salon_app/widgets/voice_commands_sheet.dart';
+import 'package:salon_app/view/home_view.dart';
+import 'package:salon_app/view/calender_view.dart';
+import 'package:salon_app/view/client_view.dart';
+import 'package:salon_app/view/shop_screen.dart';
+import 'package:salon_app/view/setting_scrreen.dart';
 
 class AiMentorScreen extends StatefulWidget {
   final String salonName;
+  final int initialSelectedIndex;
 
   const AiMentorScreen({
     super.key,
     this.salonName = 'First Impression',
-    required int initialSelectedIndex,
+    this.initialSelectedIndex = 3,
   });
 
   @override
@@ -21,6 +33,7 @@ class _AiMentorScreenState extends State<AiMentorScreen> {
   static const _purple = Color(0xFF752FED);
   static const _deepPurple = Color(0xFF9125BF);
 
+  late int _selectedTab;
 
   // ── State ─────────────────────────────────────────────────
   final TextEditingController _inputCtrl = TextEditingController();
@@ -32,31 +45,126 @@ class _AiMentorScreenState extends State<AiMentorScreen> {
 
   // ── Quick questions ───────────────────────────────────────
   final List<Map<String, String>> _quickQuestions = [
-    {'icon': '💡', 'label': 'Low booking tips'},
-    {'icon': '📱', 'label': 'Reel ideas'},
-    {'icon': '🎁', 'label': 'Festival offers'},
-    {'icon': '📈', 'label': 'Pricing advice'},
+    {'icon': '💰', 'label': "Show today's sales"},
+    {'icon': '📊', 'label': 'This month performance'},
+    {'icon': '⭐', 'label': 'Top selling services'},
+    {'icon': '📅', 'label': "Today's bookings"},
+    {'icon': '🎂', 'label': 'Birthday clients today'},
+    {'icon': '💍', 'label': 'Anniversary clients today'},
+    {'icon': '🚀', 'label': 'Business growth tips'},
+    {'icon': '📈', 'label': 'How can I increase revenue?'},
   ];
 
   @override
   void initState() {
     super.initState();
-    // ── Initial greeting message ──────────────────────────
-    _messages.add(
-      _ChatMessage(
-        text:
-            'Namaste! ✨ I\'m your AI Business Mentor. I\'m here to help grow ${widget.salonName}!\n\n'
-            'I can help you with:\n'
-            '• Marketing strategies & content ideas\n'
-            '• Pricing optimization\n'
-            '• Client retention tips\n'
-            '• Staff training guidance\n'
-            '• Festival campaign ideas\n\n'
-            'How can I help you today?',
-        isUser: false,
-        time: _formatTime(DateTime.now()),
-      ),
-    );
+    _selectedTab = widget.initialSelectedIndex;
+    _loadChatHistory();
+  }
+
+  Future<void> _loadChatHistory() async {
+    setState(() => _isLoading = true);
+    try {
+      final history = await ApiService.fetchAiChatHistory();
+
+      if (history.isNotEmpty) {
+        final List<dynamic> allMessages = [];
+        for (final doc in history) {
+          if (doc is Map) {
+            if (doc['messages'] is List) {
+              allMessages.addAll(doc['messages'] as List);
+            } else {
+              allMessages.add(doc);
+            }
+          }
+        }
+
+        if (allMessages.isNotEmpty) {
+          final List<_ChatMessage> loadedBubbles = [];
+          final List<Map<String, String>> loadedHistory = [];
+
+          for (final m in allMessages) {
+            if (m is Map) {
+              final role = m['role']?.toString() ??
+                  (m['sender'] == 'user' || m['isUser'] == true
+                      ? 'user'
+                      : 'assistant');
+              final content = m['content']?.toString() ??
+                  m['message']?.toString() ??
+                  m['text']?.toString() ??
+                  m['response']?.toString() ??
+                  '';
+
+              if (content.isNotEmpty) {
+                final isUser = role == 'user' || m['isUser'] == true;
+                final tsStr = m['timestamp']?.toString() ??
+                    m['createdAt']?.toString() ??
+                    m['time']?.toString() ??
+                    '';
+                final timestamp =
+                    DateTime.tryParse(tsStr) ?? DateTime.now();
+
+                loadedBubbles.add(_ChatMessage(
+                  text: content,
+                  isUser: isUser,
+                  time: _formatTime(timestamp),
+                ));
+                loadedHistory.add({
+                  'role': isUser ? 'user' : 'assistant',
+                  'content': content,
+                });
+              }
+            }
+          }
+
+          if (loadedBubbles.isNotEmpty) {
+            if (mounted) {
+              setState(() {
+                _messages.clear();
+                _history.clear();
+                _messages.addAll(loadedBubbles);
+                _history.addAll(loadedHistory);
+              });
+            }
+          } else {
+            _showWelcomeMessage();
+          }
+        } else {
+          _showWelcomeMessage();
+        }
+      } else {
+        _showWelcomeMessage();
+      }
+    } catch (e) {
+      debugPrint('LOAD CHAT HISTORY ERROR => $e');
+      _showWelcomeMessage();
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+        _scrollToBottom();
+      }
+    }
+  }
+
+  void _showWelcomeMessage() {
+    setState(() {
+      _messages.clear();
+      _messages.add(
+        _ChatMessage(
+          text:
+              'Namaste! ✨ I\'m your AI Business Mentor. I\'m here to help grow ${widget.salonName}!\n\n'
+              'I can help you with:\n'
+              '• Marketing strategies & content ideas\n'
+              '• Pricing optimization\n'
+              '• Client retention tips\n'
+              '• Staff training guidance\n'
+              '• Festival campaign ideas\n\n'
+              'How can I help you today?',
+          isUser: false,
+          time: _formatTime(DateTime.now()),
+        ),
+      );
+    });
   }
 
   @override
@@ -116,6 +224,7 @@ class _AiMentorScreenState extends State<AiMentorScreen> {
 
     try {
       final reply = await _callClaudeApi(msg);
+      if (!mounted) return;
 
       // Add to history
       _history.add({'role': 'assistant', 'content': reply});
@@ -132,6 +241,7 @@ class _AiMentorScreenState extends State<AiMentorScreen> {
       });
       _scrollToBottom();
     } catch (e) {
+      if (!mounted) return;
       debugPrint("AI CHAT ERROR => $e");
       final String rawErr = e.toString().replaceAll('Exception: ', '');
       final String displayErr = rawErr.isNotEmpty
@@ -159,6 +269,7 @@ class _AiMentorScreenState extends State<AiMentorScreen> {
       await prefs.remove(_chatHistoryKey);
     } catch (_) {}
 
+    if (!mounted) return;
     setState(() {
       _messages.clear();
       _history.clear();
@@ -210,6 +321,74 @@ class _AiMentorScreenState extends State<AiMentorScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF0EBF8),
+      bottomNavigationBar: BottomNav(
+        selectedIndex: _selectedTab,
+        onTap: (i) {
+          switch (i) {
+            case 0:
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(builder: (_) => const HomeView()),
+              );
+              break;
+            case 1:
+              final user = context.read<AuthController>().user;
+              if (user != null) {
+                final allowed = checkPermission(
+                  context: context,
+                  user: user,
+                  permission: AppPermissions.canUseCalendarAI,
+                  adminControl: AdminControls.calendarAI,
+                  deniedMessage: 'You do not have permission to access Calendar AI',
+                  disabledMessage: 'Calendar AI features have been disabled',
+                );
+                if (!allowed) break;
+              }
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(builder: (_) => const CalendarView()),
+              );
+              break;
+            case 2:
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(builder: (_) => const ClientsView()),
+              );
+              break;
+            case 3:
+              break;
+            case 4:
+              final user = context.read<AuthController>().user;
+              if (user != null) {
+                final allowed = checkPermission(
+                  context: context,
+                  user: user,
+                  permission: AppPermissions.canAccessShop,
+                  deniedMessage:
+                      'You do not have permission to access the shop',
+                  disabledMessage: 'Shop access has been disabled',
+                );
+                if (!allowed) break;
+              }
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => ChangeNotifierProvider(
+                    create: (_) => ShopController(),
+                    child: const ShopScreen(),
+                  ),
+                ),
+              );
+              break;
+            case 5:
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(builder: (_) => const SettingsScreen()),
+              );
+              break;
+          }
+        },
+      ),
       body: Column(
         children: [
           // ── Gradient Header ──────────────────────────────
@@ -560,12 +739,7 @@ class _AiMentorScreenState extends State<AiMentorScreen> {
 
   // ── Input Bar ─────────────────────────────────────────────
   Widget _buildInputBar() => Container(
-    padding: EdgeInsets.fromLTRB(
-      16,
-      10,
-      16,
-      MediaQuery.of(context).padding.bottom + 12,
-    ),
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
     decoration: BoxDecoration(
       color: Colors.white,
       boxShadow: [

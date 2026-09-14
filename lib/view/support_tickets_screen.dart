@@ -37,97 +37,100 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
             return Dialog(
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               child: Container(
-                width: 450,
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Create Support Ticket',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
-                    ),
-                    const SizedBox(height: 16),
-                    TextField(
-                      controller: subjectCtrl,
-                      decoration: InputDecoration(
-                        labelText: 'Subject',
-                        hintText: 'e.g. Login access problem',
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                width: 420,
+                padding: const EdgeInsets.all(20),
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Create Support Ticket',
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: descCtrl,
-                      maxLines: 3,
-                      decoration: InputDecoration(
-                        labelText: 'Description',
-                        hintText: 'Describe your issue in detail...',
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                        contentPadding: const EdgeInsets.all(14),
+                      const SizedBox(height: 16),
+                      TextField(
+                        controller: subjectCtrl,
+                        decoration: InputDecoration(
+                          labelText: 'Subject',
+                          hintText: 'e.g. Login access problem',
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: DropdownButtonFormField<String>(
-                            value: category,
-                            decoration: InputDecoration(
-                              labelText: 'Category',
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                            ),
-                            items: const [
-                              DropdownMenuItem(value: 'account', child: Text('Account')),
-                              DropdownMenuItem(value: 'technical', child: Text('Technical')),
-                              DropdownMenuItem(value: 'payment', child: Text('Payment')),
-                              DropdownMenuItem(value: 'booking', child: Text('Booking')),
-                              DropdownMenuItem(value: 'subscription', child: Text('Subscription')),
-                              DropdownMenuItem(value: 'other', child: Text('Other')),
-                            ],
-                            onChanged: (val) {
-                              if (val != null) setModalState(() => category = val);
-                            },
-                          ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: descCtrl,
+                        maxLines: 3,
+                        decoration: InputDecoration(
+                          labelText: 'Description',
+                          hintText: 'Describe your issue in detail...',
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                          contentPadding: const EdgeInsets.all(14),
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: DropdownButtonFormField<String>(
-                            value: priority,
-                            decoration: InputDecoration(
-                              labelText: 'Priority',
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: DropdownButtonFormField<String>(
+                              value: category,
+                              isExpanded: true,
+                              decoration: InputDecoration(
+                                labelText: 'Category',
+                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                              ),
+                              items: const [
+                                DropdownMenuItem(value: 'account', child: Text('Account', overflow: TextOverflow.ellipsis)),
+                                DropdownMenuItem(value: 'technical', child: Text('Technical', overflow: TextOverflow.ellipsis)),
+                                DropdownMenuItem(value: 'payment', child: Text('Payment', overflow: TextOverflow.ellipsis)),
+                                DropdownMenuItem(value: 'booking', child: Text('Booking', overflow: TextOverflow.ellipsis)),
+                                DropdownMenuItem(value: 'subscription', child: Text('Subscription', overflow: TextOverflow.ellipsis)),
+                                DropdownMenuItem(value: 'other', child: Text('Other', overflow: TextOverflow.ellipsis)),
+                              ],
+                              onChanged: (val) {
+                                if (val != null) setModalState(() => category = val);
+                              },
                             ),
-                            items: const [
-                              DropdownMenuItem(value: 'low', child: Text('Low')),
-                              DropdownMenuItem(value: 'medium', child: Text('Medium')),
-                              DropdownMenuItem(value: 'high', child: Text('High')),
-                              DropdownMenuItem(value: 'urgent', child: Text('Urgent')),
-                            ],
-                            onChanged: (val) {
-                              if (val != null) setModalState(() => priority = val);
-                            },
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: () => Navigator.pop(dialogCtx),
-                            style: OutlinedButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: DropdownButtonFormField<String>(
+                              value: priority,
+                              isExpanded: true,
+                              decoration: InputDecoration(
+                                labelText: 'Priority',
+                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                              ),
+                              items: const [
+                                DropdownMenuItem(value: 'low', child: Text('Low', overflow: TextOverflow.ellipsis)),
+                                DropdownMenuItem(value: 'medium', child: Text('Medium', overflow: TextOverflow.ellipsis)),
+                                DropdownMenuItem(value: 'high', child: Text('High', overflow: TextOverflow.ellipsis)),
+                                DropdownMenuItem(value: 'urgent', child: Text('Urgent', overflow: TextOverflow.ellipsis)),
+                              ],
+                              onChanged: (val) {
+                                if (val != null) setModalState(() => priority = val);
+                              },
                             ),
-                            child: const Text('Cancel'),
                           ),
-                        ),
-                        const SizedBox(width: 12),
+                        ],
+                      ),
+                      const SizedBox(height: 20),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: () => Navigator.pop(dialogCtx),
+                              style: OutlinedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(vertical: 12),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                              ),
+                              child: const Text('Cancel'),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
                         Expanded(
                           child: ElevatedButton(
                             onPressed: controller.isCreating
@@ -151,7 +154,7 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
                                     if (mounted) {
                                       ScaffoldMessenger.of(this.context).showSnackBar(
                                         SnackBar(
-                                          content: Text(ok ? 'Ticket created successfully 🎉' : 'Failed to create ticket'),
+                                          content: Text(ok ? 'Ticket created successfully 🎉' : (controller.errorMessage ?? 'Failed to create ticket')),
                                           backgroundColor: ok ? const Color(0xFF10B981) : Colors.redAccent,
                                         ),
                                       );
@@ -177,12 +180,13 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
                   ],
                 ),
               ),
-            );
-          },
-        );
-      },
-    );
-  }
+            ),
+          );
+        },
+      );
+    },
+  );
+}
 
   @override
   Widget build(BuildContext context) {
@@ -375,11 +379,10 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
           style: const TextStyle(fontSize: 13, color: Color(0xFF0F172A)),
           items: const [
             DropdownMenuItem(value: 'All Categories', child: Text('All Categories')),
-            DropdownMenuItem(value: 'account', child: Text('account')),
             DropdownMenuItem(value: 'technical', child: Text('technical')),
-            DropdownMenuItem(value: 'payment', child: Text('payment')),
-            DropdownMenuItem(value: 'booking', child: Text('booking')),
-            DropdownMenuItem(value: 'subscription', child: Text('subscription')),
+            DropdownMenuItem(value: 'billing', child: Text('billing')),
+            DropdownMenuItem(value: 'feature_request', child: Text('feature_request')),
+            DropdownMenuItem(value: 'bug_report', child: Text('bug_report')),
             DropdownMenuItem(value: 'other', child: Text('other')),
           ],
           onChanged: (val) {
@@ -444,9 +447,16 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 30),
               child: Center(
-                child: Text(
-                  controller.errorMessage!,
-                  style: const TextStyle(color: Colors.redAccent, fontSize: 14),
+                child: Column(
+                  children: [
+                    Text(controller.errorMessage!, style: const TextStyle(color: Colors.redAccent)),
+                    const SizedBox(height: 10),
+                    ElevatedButton(
+                      onPressed: () => controller.fetchTickets(),
+                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF9333EA)),
+                      child: const Text('Retry'),
+                    ),
+                  ],
                 ),
               ),
             )
@@ -465,9 +475,9 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: controller.tickets.length,
-              separatorBuilder: (_, __) => const Divider(height: 24, color: Color(0xFFF1F5F9)),
-              itemBuilder: (context, i) {
-                final ticket = controller.tickets[i];
+              separatorBuilder: (_, __) => const Divider(height: 24, color: Color(0xFFE2E8F0)),
+              itemBuilder: (context, index) {
+                final ticket = controller.tickets[index];
                 return _buildTicketRowItem(context, ticket, controller);
               },
             ),
@@ -559,7 +569,9 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
       'priority=${ticket.priority}',
     );
 
-    final dateFormatted = DateFormat('M/d/yyyy, h:mm:ss a').format(ticket.createdAt.toLocal());
+    final dateFormatted = ticket.createdAt != null
+        ? DateFormat('M/d/yyyy, h:mm:ss a').format(ticket.createdAt!.toLocal())
+        : '';
 
     return InkWell(
       onTap: () {
@@ -596,31 +608,48 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
                     overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 8),
-                  Row(
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 6,
+                    runSpacing: 4,
                     children: [
                       Text(
-                        ticket.user.name,
+                        ticket.user.name.isNotEmpty ? ticket.user.name : 'User',
                         style: const TextStyle(fontSize: 12, color: Color(0xFF64748B), fontWeight: FontWeight.w500),
                       ),
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF3E8FF),
-                          borderRadius: BorderRadius.circular(4),
+                      if (ticket.user.role.isNotEmpty)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF3E8FF),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            ticket.user.role,
+                            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF9333EA)),
+                          ),
                         ),
-                        child: Text(
-                          ticket.user.role,
-                          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF9333EA)),
+                      if (ticket.business?.businessName.isNotEmpty == true)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFE0F2FE),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            ticket.business!.businessName,
+                            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF0284C7)),
+                          ),
                         ),
-                      ),
                     ],
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    dateFormatted,
-                    style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
-                  ),
+                  if (dateFormatted.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      dateFormatted,
+                      style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
+                    ),
+                  ],
                 ],
               ),
             ),

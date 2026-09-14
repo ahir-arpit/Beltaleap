@@ -4,8 +4,6 @@ import '../model/business_model.dart';
 
 
 class BusinessController extends ChangeNotifier {
-  final ApiService _apiService = ApiService();
-  
   BusinessModel? _businessModel;
   bool _isLoading = false;
   bool _isSaving = false;
@@ -20,8 +18,10 @@ class BusinessController extends ChangeNotifier {
   String? get successMessage => _successMessage;
   
   String get businessName => _businessModel?.businessName ?? '';
-  String get businessPhone => _businessModel?.businessContact?.phone ?? '';
-  String get businessEmail => _businessModel?.businessContact?.email ?? '';
+  String get businessPhone =>
+      _businessModel?.businessContact?.phone ?? _businessModel?.owner?.phone ?? '';
+  String get businessEmail =>
+      _businessModel?.businessContact?.email ?? _businessModel?.owner?.email ?? '';
   
   String get fullAddress {
     final address = _businessModel?.address;
@@ -42,7 +42,7 @@ class BusinessController extends ChangeNotifier {
     _clearMessages();
     
     try {
-      final business = await _apiService.getBusinessProfile();
+      final business = await ApiService.getBusinessProfile();
       if (business != null) {
         _businessModel = business;
       } else {
@@ -62,7 +62,7 @@ class BusinessController extends ChangeNotifier {
   try {
     print("UPDATE STARTED");
 
-    final success = await _apiService.updateBusinessProfile(business);
+    final success = await ApiService.updateBusinessProfile(business);
 
     print("API RESULT : $success");
 

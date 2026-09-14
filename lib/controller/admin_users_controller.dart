@@ -18,7 +18,7 @@ class AdminUsersController extends ChangeNotifier {
   String _searchText = '';
   String _selectedRole = 'All'; // Options: 'All', 'Owner', 'Team'
   String _selectedSort = 'Newest'; // Options: 'Newest', 'Oldest', 'Subscription'
-  bool _isGridView = false;
+  bool _isGridView = true;
 
   List<AdminUserModel> get users => _users;
   List<AdminUserModel> get filteredUsers => _filteredUsers;
@@ -33,12 +33,38 @@ class AdminUsersController extends ChangeNotifier {
   // Counts for filter bar
   int get totalCount => _users.length;
 
+  static bool _isOwnerRole(String role) {
+    final r = role.trim().toLowerCase();
+    return r == 'owner' || r == 'salon_owner';
+  }
+
+  static bool _isTeamRole(String role) {
+    final r = role.trim().toLowerCase();
+    if (_isOwnerRole(r)) return false;
+    if (r == 'user' ||
+        r == 'client' ||
+        r == 'customer' ||
+        r == 'guest' ||
+        r.contains('agent') ||
+        r.contains('salesperson')) return false;
+    return r == 'team' ||
+        r == 'staff' ||
+        r == 'manager' ||
+        r == 'employee' ||
+        r == 'worker' ||
+        r == 'barber' ||
+        r == 'stylist' ||
+        r.contains('staff') ||
+        r.contains('team') ||
+        r.contains('employee');
+  }
+
   int get ownerCount => _users
-      .where((u) => u.role.trim().toLowerCase() == 'owner')
+      .where((u) => _isOwnerRole(u.role))
       .length;
 
   int get teamCount => _users
-      .where((u) => u.role.trim().toLowerCase() != 'owner')
+      .where((u) => _isTeamRole(u.role))
       .length;
 
   int get activeCount => _users.where((u) => u.isActive).length;
@@ -104,11 +130,11 @@ class AdminUsersController extends ChangeNotifier {
     // Role filter
     if (_selectedRole == 'Owner') {
       result = result
-          .where((user) => user.role.trim().toLowerCase() == 'owner')
+          .where((user) => _isOwnerRole(user.role))
           .toList();
     } else if (_selectedRole == 'Team') {
       result = result
-          .where((user) => user.role.trim().toLowerCase() != 'owner')
+          .where((user) => _isTeamRole(user.role))
           .toList();
     }
 

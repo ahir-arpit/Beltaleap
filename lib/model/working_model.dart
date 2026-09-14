@@ -25,25 +25,75 @@ class BusinessResponse {
     required this.v,
   });
 
-  factory BusinessResponse.fromJson(Map<String, dynamic> json) {
-    Map<String, BusinessHourDay> parsedHours = {};
-    if (json['businessHours'] != null) {
-      json['businessHours'].forEach((key, value) {
-        parsedHours[key] = BusinessHourDay.fromJson(value);
-      });
+  static Map<String, dynamic>? _findHoursMap(dynamic obj) {
+    if (obj is! Map) return null;
+    final map = Map<String, dynamic>.from(obj);
+    for (final key in ['businessHours', 'business_hours', 'workingHours', 'working_hours', 'hours']) {
+      if (map[key] is Map && (map[key] as Map).isNotEmpty) {
+        return Map<String, dynamic>.from(map[key] as Map);
+      }
     }
+    for (final value in map.values) {
+      if (value is Map) {
+        final found = _findHoursMap(value);
+        if (found != null && found.isNotEmpty) return found;
+      }
+    }
+    return null;
+  }
+
+  static bool hasHours(Map<String, dynamic> json) {
+    final map = _findHoursMap(json);
+    return map != null && map.isNotEmpty;
+  }
+
+  factory BusinessResponse.fromJson(Map<String, dynamic> json) {
+    Map<String, dynamic> source = json;
+    if (json['data'] is Map<String, dynamic>) {
+      source = json['data'];
+    } else if (json['data'] is Map) {
+      source = Map<String, dynamic>.from(json['data']);
+    }
+
+    Map<String, dynamic> businessMap = source;
+    if (source['business'] is Map<String, dynamic>) {
+      businessMap = source['business'];
+    } else if (source['business'] is Map) {
+      businessMap = Map<String, dynamic>.from(source['business']);
+    }
+
+    final rawHoursMap = _findHoursMap(json) ?? {};
+    Map<String, dynamic> normalizedRawHours = {};
+    rawHoursMap.forEach((k, v) {
+      normalizedRawHours[k.toString().toLowerCase().trim()] = v;
+    });
+
+    Map<String, BusinessHourDay> parsedHours = {};
+    final days = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+
+    for (final day in days) {
+      final val = normalizedRawHours[day] ??
+          normalizedRawHours[day.substring(0, 3)] ??
+          normalizedRawHours['${day}_hours'];
+      if (val != null) {
+        parsedHours[day] = BusinessHourDay.fromJson(val);
+      } else {
+        parsedHours[day] = BusinessHourDay(closed: false, open: '', close: '');
+      }
+    }
+
     return BusinessResponse(
-      id: json['_id'] ?? '',
-      businessName: json['businessName'] ?? '',
-      businessContact: BusinessContact.fromJson(json['businessContact'] ?? {}),
-      address: Address.fromJson(json['address'] ?? {}),
+      id: businessMap['_id'] ?? source['_id'] ?? json['_id'] ?? '',
+      businessName: businessMap['businessName'] ?? businessMap['name'] ?? source['businessName'] ?? json['businessName'] ?? '',
+      businessContact: BusinessContact.fromJson(businessMap['businessContact'] ?? source['businessContact'] ?? json['businessContact'] ?? {}),
+      address: Address.fromJson(businessMap['address'] ?? source['address'] ?? json['address'] ?? {}),
       businessHours: parsedHours,
-      socialMedia: SocialMedia.fromJson(json['socialMedia'] ?? {}),
-      owner: Owner.fromJson(json['owner'] ?? {}),
-      isActive: json['isActive'] ?? false,
-      createdAt: json['createdAt'] ?? '',
-      updatedAt: json['updatedAt'] ?? '',
-      v: json['__v'] ?? 0,
+      socialMedia: SocialMedia.fromJson(businessMap['socialMedia'] ?? source['socialMedia'] ?? json['socialMedia'] ?? {}),
+      owner: Owner.fromJson(businessMap['owner'] ?? source['owner'] ?? json['owner'] ?? {}),
+      isActive: businessMap['isActive'] ?? source['isActive'] ?? json['isActive'] ?? false,
+      createdAt: businessMap['createdAt'] ?? source['createdAt'] ?? json['createdAt'] ?? '',
+      updatedAt: businessMap['updatedAt'] ?? source['updatedAt'] ?? json['updatedAt'] ?? '',
+      v: businessMap['__v'] ?? source['__v'] ?? json['__v'] ?? 0,
     );
   }
 
@@ -104,23 +154,34 @@ class BusinessHourDay {
   String close;
   BusinessHourDay({required this.closed, required this.open, required this.close});
   factory BusinessHourDay.fromJson(dynamic json) {
+    if (json == null) return BusinessHourDay(closed: false, open: '', close: '');
     if (json is String) {
-      if (json.toLowerCase() == 'closed') {
-        return BusinessHourDay(closed: true, open: '09:00', close: '18:00');
+      final str = json.trim().toLowerCase();
+      if (str == 'closed' || str == 'true') {
+        return BusinessHourDay(closed: true, open: '', close: '');
       }
-      final parts = json.split('-');
+      final parts = str.split('-');
       if (parts.length == 2) {
-        return BusinessHourDay(closed: false, open: parts[0], close: parts[1]);
+        return BusinessHourDay(closed: false, open: parts[0].trim(), close: parts[1].trim());
       }
-      return BusinessHourDay(closed: false, open: '09:00', close: '18:00');
-    } else if (json is Map<String, dynamic>) {
+      return BusinessHourDay(closed: false, open: '', close: '');
+    } else if (json is Map) {
+      final map = Map<String, dynamic>.from(json);
+      final closedRaw = map['closed'] ?? map['isClosed'] ?? map['closedStatus'];
+      final bool closedState = (closedRaw == true) ||
+          (closedRaw?.toString().toLowerCase() == 'true') ||
+          (closedRaw?.toString().toLowerCase() == 'closed');
+
+      final openVal = (map['open'] ?? map['openTime'] ?? map['startTime'] ?? map['start'] ?? '').toString().trim();
+      final closeVal = (map['close'] ?? map['closeTime'] ?? map['endTime'] ?? map['end'] ?? '').toString().trim();
+
       return BusinessHourDay(
-        closed: json['closed'] ?? false,
-        open: json['open'] ?? '09:00',
-        close: json['close'] ?? '18:00',
+        closed: closedState,
+        open: openVal,
+        close: closeVal,
       );
     }
-    return BusinessHourDay(closed: false, open: '09:00', close: '18:00');
+    return BusinessHourDay(closed: false, open: '', close: '');
   }
   Map<String, dynamic> toJson() => {'closed': closed, 'open': open, 'close': close};
 }

@@ -32,6 +32,23 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     final controller = context.watch<SubscriptionController>();
     final currentSub = controller.currentSubscription;
 
+    if (controller.successMessage != null || controller.errorMessage != null) {
+      final isSuccess = controller.successMessage != null;
+      final msg = controller.successMessage ?? controller.errorMessage!;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(msg),
+              backgroundColor: isSuccess ? const Color(0xFF16A34A) : Colors.red.shade600,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+          context.read<SubscriptionController>().clearMessages();
+        }
+      });
+    }
+
     return Scaffold(
       backgroundColor: const Color(0xFFA467DC),
       body: SafeArea(
@@ -71,7 +88,15 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                   ),
                 )
               else if (controller.plans.isEmpty)
-                _buildDefaultSamplePlans(controller)
+                const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(30.0),
+                    child: Text(
+                      "No subscription plans available",
+                      style: TextStyle(color: Colors.white, fontSize: 14),
+                    ),
+                  ),
+                )
               else
                 _buildPlansList(controller, controller.plans),
 
@@ -127,14 +152,16 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
 
   // ── CURRENT ACTIVE BANNER ───────────────────────────────────
   Widget _buildActiveBanner(CurrentSubscription sub) {
+    final isPending = sub.status.toLowerCase() == 'pending';
     final renewDateStr =
         '${_monthName(sub.endDate.month)} ${sub.endDate.day}, ${sub.endDate.year}';
+    final bannerBg = isPending ? const Color(0xFFD97706) : const Color(0xFF16A34A);
 
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFF16A34A),
+        color: bannerBg,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
@@ -153,8 +180,8 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
               color: Colors.white.withValues(alpha: 0.2),
               shape: BoxShape.circle,
             ),
-            child: const Icon(
-              Icons.check_circle_outline,
+            child: Icon(
+              isPending ? Icons.hourglass_top : Icons.check_circle_outline,
               color: Colors.white,
               size: 22,
             ),
@@ -165,9 +192,9 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  sub.plan.name.isNotEmpty
-                      ? "${sub.plan.name} Plan"
-                      : "Plan 1 (1-Year) Plan",
+                  (sub.plan?.name.isNotEmpty == true)
+                      ? "${sub.plan!.name} Plan"
+                      : "Subscription Plan",
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 15,
@@ -176,9 +203,9 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  sub.plan.duration >= 365
-                      ? "${(sub.plan.duration / 365).round()} year"
-                      : "${sub.plan.duration} days",
+                  (sub.plan?.duration ?? 365) >= 365
+                      ? "${((sub.plan?.duration ?? 365) / 365).round()} year"
+                      : "${sub.plan?.duration ?? 365} days",
                   style: const TextStyle(
                     color: Colors.white70,
                     fontSize: 12,
@@ -186,7 +213,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  "Renews on $renewDateStr",
+                  isPending ? "Payment Pending Verification" : "Renews on $renewDateStr",
                   style: const TextStyle(
                     color: Colors.white70,
                     fontSize: 11,
@@ -214,14 +241,15 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                 ),
               ),
               const SizedBox(height: 12),
-              Text(
-                "${sub.daysLeft} days left",
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
+              if (!isPending)
+                Text(
+                  "${sub.daysLeft} days left",
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-              ),
             ],
           ),
         ],
@@ -404,60 +432,31 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     );
   }
 
-  // ── SAMPLE PLANS (Matching Screenshot 100%) ──────────────────
-  Widget _buildDefaultSamplePlans(SubscriptionController controller) {
-    final samplePlans = [
-      SubscriptionPlan(
-        id: 'plan_1',
-        name: 'Plan 1 (1-Year)',
-        price: 9500,
-        originalPrice: 14000,
-        duration: 365,
-        features: ['Single Salon, Multiple User Access', '1 Year Subscription Plan'],
-        isActive: true,
-      ),
-      SubscriptionPlan(
-        id: 'plan_growth',
-        name: 'Growth plan',
-        price: 33000,
-        originalPrice: 45000,
-        duration: 365,
-        features: [
-          '1 year vip access, 30 primium leads, 3 month social media in peak season, 2 Ai reel, 15 posters for promotion.',
-          'No guarantee',
-          '+7 days free',
-          '+1 months free',
-        ],
-        isActive: true,
-      ),
-      SubscriptionPlan(
-        id: 'plan_2',
-        name: 'Plan 2 (2-Year)',
-        price: 14999,
-        originalPrice: 22000,
-        duration: 730,
-        features: ['Single Salon, Multiple User Access', '2 Year Subscription Plan'],
-        isActive: true,
-      ),
-      SubscriptionPlan(
-        id: 'plan_3',
-        name: 'Plan 3 (Mega Fest 3-Year Offer)',
-        price: 17999,
-        originalPrice: 44000,
-        duration: 1095,
-        features: ['Single Salon, Multiple User Access', '3 Year Mega Fest Offer'],
-        isActive: true,
-      ),
-    ];
-
-    return _buildPlansList(controller, samplePlans);
-  }
-
   // ── SINGLE PLAN CARD ITEM ───────────────────────────────────
   Widget _buildPlanCard(
       BuildContext context, SubscriptionController controller, SubscriptionPlan plan) {
-    final isSelected = controller.currentSubscription?.plan.id == plan.id;
-    final isMegaOffer = plan.name.contains('Mega Fest');
+    final currentSub = controller.currentSubscription;
+    final matchesPlan = currentSub != null &&
+        (currentSub.planId == plan.id ||
+            (currentSub.plan != null && currentSub.plan!.id == plan.id));
+
+    final isCurrentActive =
+        matchesPlan && currentSub.status.toLowerCase() == 'active';
+    final isCurrentPending =
+        matchesPlan && currentSub.status.toLowerCase() == 'pending';
+
+    String buttonText;
+    if (isCurrentActive) {
+      buttonText = 'Current Plan';
+    } else if (isCurrentPending) {
+      buttonText = 'Payment Pending';
+    } else {
+      buttonText = 'Subscribe Now';
+    }
+
+    final hasBadge = (plan.badge != null && plan.badge!.isNotEmpty) ||
+        plan.name.contains('Mega Fest');
+    final badgeText = plan.badge ?? 'Mega Fest Offer';
 
     return Stack(
       clipBehavior: Clip.none,
@@ -469,10 +468,12 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
             color: Colors.white,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: isSelected
-                  ? const Color(0xFFEC4899)
-                  : Colors.purple.shade100,
-              width: isSelected ? 2 : 1,
+              color: isCurrentActive
+                  ? const Color(0xFF16A34A)
+                  : isCurrentPending
+                      ? const Color(0xFFD97706)
+                      : const Color(0xFFC084FC),
+              width: (isCurrentActive || isCurrentPending) ? 2 : 1.5,
             ),
             boxShadow: [
               BoxShadow(
@@ -484,7 +485,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
           ),
           child: Column(
             children: [
-              if (isMegaOffer) const SizedBox(height: 6),
+              if (hasBadge) const SizedBox(height: 6),
 
               // Title
               Text(
@@ -498,12 +499,13 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
               ),
               const SizedBox(height: 2),
 
+              // Duration Subtitle
               Text(
-                plan.duration >= 1095
-                    ? "3 Years Subscription"
-                    : plan.duration >= 730
-                        ? "2 Years Subscription"
-                        : "1 Year Subscription",
+                plan.durationUnit.toLowerCase() == 'year' || plan.duration <= 3
+                    ? "${plan.duration} ${plan.duration == 1 ? 'Year' : 'Years'} Subscription"
+                    : plan.duration >= 365
+                        ? "${(plan.duration / 365).round()} ${plan.duration >= 730 ? 'Years' : 'Year'} Subscription"
+                        : "${plan.duration} Days Subscription",
                 style: TextStyle(
                   fontSize: 12,
                   color: Colors.grey.shade500,
@@ -512,9 +514,9 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
               const SizedBox(height: 12),
 
               // Original Strikethrough Price
-              if (plan.originalPrice != null)
+              if (plan.originalPrice > 0 && plan.originalPrice > plan.price)
                 Text(
-                  "₹${plan.originalPrice!.toStringAsFixed(0)}",
+                  "₹${plan.originalPrice.toStringAsFixed(0)}",
                   style: TextStyle(
                     fontSize: 13,
                     color: Colors.grey.shade400,
@@ -538,11 +540,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                   ),
                   const SizedBox(width: 4),
                   Text(
-                    plan.duration >= 1095
-                        ? "/3 years"
-                        : plan.duration >= 730
-                            ? "/2 years"
-                            : "/1 year",
+                    "/${plan.duration} ${plan.durationUnit.toLowerCase() == 'year' ? (plan.duration == 1 ? 'year' : 'years') : 'days'}",
                     style: TextStyle(
                       fontSize: 12,
                       color: Colors.grey.shade600,
@@ -550,83 +548,132 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
+              Divider(color: Colors.grey.shade200, height: 1),
+              const SizedBox(height: 12),
 
               // Features
-              Column(
-                children: plan.features.map((feat) {
-                  final isBadge = feat.startsWith('+');
-                  if (isBadge) {
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 4),
-                      padding:
-                          const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFDCFCE7),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
+              if (plan.features.isNotEmpty)
+                Column(
+                  children: plan.features.map((feat) {
+                    if (feat.contains(',')) {
+                      final subFeats = feat.split(',');
+                      return Column(
+                        children: subFeats
+                            .map((sf) => Padding(
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 2),
+                                  child: Text(
+                                    sf.trim(),
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: Colors.grey.shade700,
+                                    ),
+                                  ),
+                                ))
+                            .toList(),
+                      );
+                    }
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2),
                       child: Text(
                         feat,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF16A34A),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey.shade700,
                         ),
                       ),
                     );
-                  }
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 2),
-                    child: Text(
-                      feat,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.grey.shade700,
+                  }).toList(),
+                ),
+
+              // Bonus Pills (freeDays, freeMonths)
+              if (plan.freeDays > 0 || plan.freeMonths > 0) ...[
+                const SizedBox(height: 6),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (plan.freeDays > 0) ...[
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFDCFCE7),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          '+${plan.freeDays} days free',
+                          style: const TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF16A34A),
+                          ),
+                        ),
                       ),
-                    ),
-                  );
-                }).toList(),
-              ),
+                      const SizedBox(width: 6),
+                    ],
+                    if (plan.freeMonths > 0)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFDCFCE7),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          '+${plan.freeMonths} ${plan.freeMonths == 1 ? 'month' : 'months'} free',
+                          style: const TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF16A34A),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
 
               const SizedBox(height: 16),
 
-              // Change Plan Button
+              // Subscribe / Change Plan Button
               SizedBox(
                 width: double.infinity,
                 height: 44,
                 child: ElevatedButton(
-                  onPressed: controller.isProcessing
+                  onPressed: (controller.isProcessing || isCurrentActive)
                       ? null
                       : () async {
-                          final messenger = ScaffoldMessenger.of(context);
-                          final ok = await controller.purchasePlan(plan.id);
-                          if (ok) {
-                            messenger.showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                    "Subscribed to ${plan.name} successfully 🎉"),
-                                backgroundColor: Colors.green,
-                              ),
-                            );
-                          }
+                          final cCode = _couponController.text.trim();
+                          await controller.purchasePlan(
+                            plan.id,
+                            price: plan.price,
+                            planName: plan.name,
+                            couponCode: cCode.isEmpty ? null : cCode,
+                          );
                         },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: isSelected
-                        ? const Color(0xFFEC4899)
-                        : const Color(0xFFF3F4F6),
-                    foregroundColor: isSelected ? Colors.white : Colors.black87,
-                    elevation: isSelected ? 2 : 0,
+                    backgroundColor: isCurrentActive
+                        ? const Color(0xFFDCFCE7)
+                        : isCurrentPending
+                            ? const Color(0xFFFEF3C7)
+                            : const Color(0xFFC084FC),
+                    foregroundColor: isCurrentActive
+                        ? const Color(0xFF16A34A)
+                        : isCurrentPending
+                            ? const Color(0xFFD97706)
+                            : Colors.white,
+                    elevation: (isCurrentActive || isCurrentPending) ? 0 : 2,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
                   child: Text(
-                    isSelected ? "Current Plan" : "Change Plan",
-                    style: TextStyle(
+                    buttonText,
+                    style: const TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.bold,
-                      color: isSelected ? Colors.white : const Color(0xFF4B5563),
                     ),
                   ),
                 ),
@@ -635,8 +682,8 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
           ),
         ),
 
-        // Mega Fest Offer Badge
-        if (isMegaOffer)
+        // Top Offer Badge
+        if (hasBadge)
           Positioned(
             top: -10,
             left: 0,
@@ -649,9 +696,9 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                   color: const Color(0xFF9333EA),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Text(
-                  "Mega Fest Offer",
-                  style: TextStyle(
+                child: Text(
+                  badgeText,
+                  style: const TextStyle(
                     color: Colors.white,
                     fontSize: 11,
                     fontWeight: FontWeight.bold,

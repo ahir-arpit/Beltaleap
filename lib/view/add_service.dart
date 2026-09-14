@@ -3,39 +3,74 @@ import 'package:provider/provider.dart';
 import 'package:salon_app/controller/add_servicecontroller.dart';
 
 
+import 'package:salon_app/controller/auth_controller.dart';
+import 'package:salon_app/controller/service_controller.dart';
+import 'package:salon_app/model/service_model.dart';
+import 'package:salon_app/services/api_services.dart';
+import 'package:salon_app/utils/permission_guard.dart';
+import 'package:salon_app/widgets/permission_dialogs.dart';
+
 class AddServicesProductsScreen extends StatelessWidget {
-  const AddServicesProductsScreen({super.key});
+  final ServiceProductItem? itemToEdit;
+
+  const AddServicesProductsScreen({super.key, this.itemToEdit});
 
   @override
   Widget build(BuildContext context) {
     context.watch<AddServicecontroller>();
     return Scaffold(
       backgroundColor: const Color(0xFFA467DC),
-      body: const _AddItemSheet(),
+      body: _AddItemSheet(itemToEdit: itemToEdit),
     );
   }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// ADD ITEM BOTTOM SHEET
+// ADD / EDIT ITEM BOTTOM SHEET
 // ─────────────────────────────────────────────────────────────────────────────
 
 class _AddItemSheet extends StatefulWidget {
-  const _AddItemSheet();
+  final ServiceProductItem? itemToEdit;
+
+  const _AddItemSheet({this.itemToEdit});
 
   @override
   State<_AddItemSheet> createState() => _AddItemSheetState();
 }
 
 class _AddItemSheetState extends State<_AddItemSheet> {
-  final _nameController = TextEditingController();
-  final _priceController = TextEditingController();
-  final _durationController = TextEditingController();
-  final _descriptionController = TextEditingController();
+  late final TextEditingController _nameController;
+  late final TextEditingController _priceController;
+  late final TextEditingController _durationController;
+  late final TextEditingController _descriptionController;
 
-  String _type = 'service';
-  String _category = 'bridal-makeup';
-  String _badge = '';
+  late String _type;
+  late String _category;
+  late String _badge;
+
+  bool _isSubmitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final item = widget.itemToEdit;
+    _nameController = TextEditingController(text: item?.name ?? '');
+    _priceController = TextEditingController(
+      text: item != null ? item.price.toStringAsFixed(0) : '',
+    );
+    _durationController = TextEditingController(
+      text: item != null
+          ? (item.durationMinutes ?? item.duration ?? '').toString()
+          : '',
+    );
+    _descriptionController = TextEditingController(
+      text: item?.description ?? '',
+    );
+
+    _type = (item?.type ?? 'service').toLowerCase();
+    _category = (item?.category ?? 'bridal-makeup').toLowerCase();
+    _badge = item?.badge ?? '';
+  }
 
   @override
   void dispose() {
@@ -46,26 +81,145 @@ class _AddItemSheetState extends State<_AddItemSheet> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     if (_nameController.text.trim().isEmpty ||
         _priceController.text.trim().isEmpty) return;
 
-    context.read<AddServicecontroller>().addItem(
-      name: _nameController.text.trim(),
-      price: double.tryParse(_priceController.text) ?? 0,
-      type: _type,
-      category: _category,
-      badge: _badge.isEmpty ? null : _badge,
-      durationMinutes: int.tryParse(_durationController.text),
-      description: _descriptionController.text.trim().isEmpty
-          ? null
-          : _descriptionController.text.trim(),
+    final user = context.read<AuthController>().user;
+    if (user == null) return;
+
+    final allowed = checkPermission(
+      context: context,
+      user: user,
+      permission: AppPermissions.canAddService,
+      deniedMessage: 'You do not have permission to add services',
+      disabledMessage: 'Service management has been disabled',
     );
-    Navigator.pop(context);
+    if (!allowed) return;
+
+    setState(() => _isSubmitting = true);
+
+    try {
+      if (widget.itemToEdit != null) {
+        final updated = await ApiService.updateService(
+          serviceId: widget.itemToEdit!.id,
+          name: _nameController.text.trim(),
+          price: double.tryParse(_priceController.text.trim()) ?? 0,
+          type: _type,
+          category: _category,
+          badge: _badge.isEmpty ? null : _badge,
+          durationMinutes: int.tryParse(_durationController.text.trim()),
+          description: _descriptionController.text.trim().isEmpty
+              ? null
+              : _descriptionController.text.trim(),
+          image: widget.itemToEdit?.image,
+        );
+
+        if (mounted) {
+          try {
+            context.read<ServicesProductsController>().updateItem(updated);
+          } catch (_) {}
+          Navigator.pop(context, updated);
+        }
+      } else {
+        await context.read<AddServicecontroller>().addItem(
+          name: _nameController.text.trim(),
+          price: double.tryParse(_priceController.text) ?? 0,
+          type: _type,
+          category: _category,
+          badge: _badge.isEmpty ? null : _badge,
+          durationMinutes: int.tryParse(_durationController.text),
+          description: _descriptionController.text.trim().isEmpty
+              ? null
+              : _descriptionController.text.trim(),
+        );
+        if (mounted) {
+          try {
+            context.read<ServicesProductsController>().fetchItems();
+          } catch (_) {}
+          Navigator.pop(context, true);
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Operation failed: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
+  }
+
+  Future<void> _onDelete() async {
+    final item = widget.itemToEdit;
+    if (item == null) return;
+
+    final user = context.read<AuthController>().user;
+    if (user == null) return;
+
+    final allowed = checkPermission(
+      context: context,
+      user: user,
+      permission: AppPermissions.canDeleteService,
+      deniedMessage: 'You do not have permission to delete services',
+      disabledMessage: 'Service management has been disabled',
+    );
+    if (!allowed) return;
+
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Delete Service?'),
+          content: const Text('Are you sure you want to delete this service?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              style: TextButton.styleFrom(foregroundColor: Colors.red),
+              child: const Text('Delete'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirm != true || !mounted) return;
+    if (_isSubmitting) return;
+    setState(() => _isSubmitting = true);
+
+    try {
+      try {
+        await context.read<AddServicecontroller>().deleteItem(item.id);
+      } catch (_) {
+        await ApiService.deleteService(item.id);
+      }
+
+      if (mounted) {
+        try {
+          context.read<ServicesProductsController>().removeItem(item.id);
+        } catch (_) {}
+        Navigator.pop(context, true);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Delete failed: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final isEditing = widget.itemToEdit != null;
+
     return DraggableScrollableSheet(
       initialChildSize: 0.92,
       minChildSize: 0.5,
@@ -88,9 +242,9 @@ class _AddItemSheetState extends State<_AddItemSheet> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
-                    'Add Item',
-                    style: TextStyle(
+                  Text(
+                    isEditing ? 'Edit Item' : 'Add Item',
+                    style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
                       color: Color(0xFF1F2937),
@@ -141,13 +295,15 @@ class _AddItemSheetState extends State<_AddItemSheet> {
                             style: BorderStyle.solid,
                           ),
                         ),
-                        child: const Column(
+                        child: Column(
                           children: [
-                            Icon(Icons.add, color: Color(0xFF9CA3AF)),
-                            SizedBox(height: 4),
+                            const Icon(Icons.add, color: Color(0xFF9CA3AF)),
+                            const SizedBox(height: 4),
                             Text(
-                              'Click to upload image',
-                              style: TextStyle(
+                              widget.itemToEdit?.image != null && widget.itemToEdit!.image!.isNotEmpty
+                                  ? 'Change image'
+                                  : 'Click to upload image',
+                              style: const TextStyle(
                                 color: Color(0xFF6B7280),
                                 fontSize: 13,
                               ),
@@ -161,11 +317,16 @@ class _AddItemSheetState extends State<_AddItemSheet> {
                     // Type
                     const _FormLabel('Type'),
                     _FormDropdown(
-                      value: _type,
+                      value: ['service', 'product', 'package', 'class', 'session', 'post'].contains(_type)
+                          ? _type
+                          : 'service',
                       items: const {
                         'service': 'Service',
                         'product': 'Product',
                         'package': 'Package',
+                        'class': 'Class',
+                        'session': 'Session',
+                        'post': 'Post',
                       },
                       onChanged: (v) => setState(() => _type = v!),
                     ),
@@ -174,7 +335,9 @@ class _AddItemSheetState extends State<_AddItemSheet> {
                     // Category
                     const _FormLabel('Category'),
                     _FormDropdown(
-                      value: _category,
+                      value: ['bridal-makeup', 'engagement', 'party', 'other'].contains(_category)
+                          ? _category
+                          : 'engagement',
                       items: const {
                         'bridal-makeup': 'Bridal Makeup',
                         'engagement': 'Engagement',
@@ -188,11 +351,13 @@ class _AddItemSheetState extends State<_AddItemSheet> {
                     // Badge
                     const _FormLabel('Badge (Optional)'),
                     _FormDropdown(
-                      value: _badge,
+                      value: ['most-booked', 'popular', 'trending', 'best-seller', 'new', ''].contains(_badge.toLowerCase())
+                          ? _badge.toLowerCase()
+                          : '',
                       items: const {
                         '': 'None',
-                        'popular': 'Popular',
                         'most-booked': 'Most Booked',
+                        'popular': 'Popular',
                         'trending': 'Trending',
                         'best-seller': 'Best Seller',
                         'new': 'New',
@@ -264,34 +429,101 @@ class _AddItemSheetState extends State<_AddItemSheet> {
                         contentPadding: const EdgeInsets.all(12),
                       ),
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 24),
 
-                    // Submit button
-                    SizedBox(
-                      width: double.infinity,
-                      child: GestureDetector(
-                        onTap: _submit,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          decoration: BoxDecoration(
-                            gradient: const LinearGradient(
-                              colors: [Color(0xFFA855F7), Color(0xFF6366F1)],
-                            ),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const Center(
-                            child: Text(
-                              'Add',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
+                    // Submit / Delete Buttons
+                    if (isEditing)
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: _isSubmitting ? null : _onDelete,
+                              style: OutlinedButton.styleFrom(
+                                backgroundColor: const Color(0xFFFFF1F2),
+                                foregroundColor: const Color(0xFFEF4444),
+                                side: const BorderSide(color: Color(0xFFFECDD3)),
+                                padding: const EdgeInsets.symmetric(vertical: 14),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
                               ),
+                              child: const Text(
+                                'Delete',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: ElevatedButton(
+                              onPressed: _isSubmitting ? null : _submit,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF8B5CF6),
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(vertical: 14),
+                                elevation: 0,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              child: _isSubmitting
+                                  ? const SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: CircularProgressIndicator(
+                                        color: Colors.white,
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Text(
+                                      'Update',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                            ),
+                          ),
+                        ],
+                      )
+                    else
+                      SizedBox(
+                        width: double.infinity,
+                        child: GestureDetector(
+                          onTap: _isSubmitting ? null : _submit,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [Color(0xFFA855F7), Color(0xFF6366F1)],
+                              ),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Center(
+                              child: _isSubmitting
+                                  ? const SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: CircularProgressIndicator(
+                                        color: Colors.white,
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Text(
+                                      'Add',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
                             ),
                           ),
                         ),
                       ),
-                    ),
                   ],
                 ),
               ),

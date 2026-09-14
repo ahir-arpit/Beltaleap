@@ -13,21 +13,19 @@ import 'package:salon_app/model/user_model.dart';
 import 'package:salon_app/model/working_model.dart';
 import 'package:salon_app/model/support_ticket_model.dart';
 import 'package:salon_app/model/subscription_model.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:salon_app/utils/api_constants.dart';
+import 'package:salon_app/services/api_client.dart';
+import 'package:salon_app/services/token_storage.dart';
 
 class ApiService {
   // ── Shared token getter ───────────────────────────────────
   static Future<String?> _getToken() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString('token');
+    return TokenStorage.getToken();
   }
 
   // ── Common headers ────────────────────────────────────────
   static Future<Map<String, String>> _headers() async {
     final token = await _getToken();
-
-    print("TOKEN FROM STORAGE: $token");
 
     return {
       'Content-Type': 'application/json',
@@ -40,12 +38,11 @@ class ApiService {
   //  SERVICES
   // ────────────────────────────────────────────────────────────
 
-  Future<List<ServiceProductItem>> getServices() async {
+  static Future<List<ServiceProductItem>> getServices() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final token = prefs.getString('token');
+      final token = await _getToken();
 
-      final response = await http.get(
+      final response = await ApiClient.get(
         Uri.parse(ApiConstants.services.trim()),
         headers: {
           'Authorization': 'Bearer $token',
@@ -65,7 +62,7 @@ class ApiService {
     }
   }
 
-  Future<ServiceProductItem> createService({
+  static Future<ServiceProductItem> createService({
     required String name,
     required double price,
     required String type,
@@ -76,8 +73,7 @@ class ApiService {
     File? image,
   }) async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final token = prefs.getString('token');
+      final token = await _getToken();
 
       var request = http.MultipartRequest(
         'POST',
@@ -106,7 +102,9 @@ class ApiService {
         );
       }
 
-      final response = await request.send();
+      final response = await request.send().timeout(
+        const Duration(seconds: 25),
+      );
       final responseBody = await response.stream.bytesToString();
 
       if (response.statusCode == 200 || response.statusCode == 201) {
@@ -120,18 +118,94 @@ class ApiService {
     }
   }
 
-  Future<void> deleteService(String id) async {
-    final prefs = await SharedPreferences.getInstance();
-    final token = prefs.getString('token');
+  static Future<ServiceProductItem> updateService({
+    required String serviceId,
+    required String name,
+    required double price,
+    required String type,
+    required String category,
+    String? badge,
+    int? durationMinutes,
+    String? description,
+    String? image,
+    bool isActive = true,
+  }) async {
+    try {
+      final token = await _getToken();
 
-    final response = await http.delete(
-      Uri.parse('${ApiConstants.services}/$id'),
+      final Map<String, dynamic> body = {
+        'name': name,
+        'category': category,
+        'price': price,
+        'duration': durationMinutes ?? 0,
+        'type': type,
+        'badge': badge ?? '',
+        if (image != null && image.isNotEmpty) 'image': image,
+        if (description != null && description.isNotEmpty)
+          'description': description,
+        'isActive': isActive,
+      };
+
+      final response = await ApiClient.put(
+        Uri.parse(ApiConstants.updateService(serviceId)),
+        headers: {
+          'Authorization': 'Bearer $token',
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: jsonEncode(body),
+      );
+
+      debugPrint('UPDATE SERVICE STATUS => ${response.statusCode}');
+      debugPrint('UPDATE SERVICE RESPONSE => ${response.body}');
+
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        final decoded = jsonDecode(response.body);
+        final Map<String, dynamic> jsonMap = decoded is Map<String, dynamic>
+            ? (decoded['service'] ?? decoded['data'] ?? decoded)
+            : {};
+        return ServiceProductItem.fromJson(jsonMap);
+      }
+
+      throw Exception(
+        decodedMessage(response) ??
+            'Failed to update service (${response.statusCode})',
+      );
+    } catch (e) {
+      throw Exception('Update Service error: $e');
+    }
+  }
+
+  static String? decodedMessage(http.Response response) {
+    try {
+      final decoded = jsonDecode(response.body);
+      if (decoded is Map && decoded['message'] != null) {
+        return decoded['message'].toString();
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  static Future<void> deleteService(String id) async {
+    final token = await _getToken();
+
+    final response = await ApiClient.delete(
+      Uri.parse(ApiConstants.deleteService(id)),
       headers: {'Authorization': 'Bearer $token', 'Accept': 'application/json'},
     );
 
-    if (response.statusCode != 200 && response.statusCode != 204) {
-      throw Exception('Delete failed');
+    debugPrint('DELETE SERVICE STATUS => ${response.statusCode}');
+    debugPrint('DELETE SERVICE RESPONSE => ${response.body}');
+
+    if ((response.statusCode >= 200 && response.statusCode < 300) ||
+        response.statusCode == 404) {
+      return;
     }
+
+    throw Exception(
+      decodedMessage(response) ??
+          'Failed to delete service (${response.statusCode})',
+    );
   }
 
   // ── LOGIN ─────────────────────────────────────────────────
@@ -139,7 +213,7 @@ class ApiService {
     required String email,
     required String password,
   }) async {
-    final res = await http.post(
+    final res = await ApiClient.post(
       Uri.parse(ApiConstants.login),
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({'email': email, 'password': password}),
@@ -149,10 +223,9 @@ class ApiService {
 
     print("FULL LOGIN RESPONSE: $data");
 
-    final prefs = await SharedPreferences.getInstance();
     final token = data['token'];
     if (token != null) {
-      await prefs.setString('token', token);
+      await TokenStorage.saveToken(token.toString());
     }
     print("LOGIN TOKEN SAVED: $token");
 
@@ -169,7 +242,7 @@ class ApiService {
     required String phone,
     required String salonName,
   }) async {
-    final res = await http.post(
+    final res = await ApiClient.post(
       Uri.parse(ApiConstants.register),
 
       headers: {'Content-Type': 'application/json'},
@@ -187,12 +260,10 @@ class ApiService {
 
     print("FULL SIGNUP RESPONSE: $data");
 
-    final prefs = await SharedPreferences.getInstance();
-
     final token = data['token'];
 
     if (token != null) {
-      await prefs.setString('token', token);
+      await TokenStorage.saveToken(token.toString());
     }
 
     print("SIGNUP TOKEN SAVED: $token");
@@ -202,13 +273,12 @@ class ApiService {
 
   /// POST → ApiConstants.logout
   static Future<void> logout() async {
-    final res = await http.post(
+    final res = await ApiClient.post(
       Uri.parse(ApiConstants.logout),
       headers: await _headers(),
     );
     _handleResponse(res);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('token');
+    await TokenStorage.clearToken();
   }
 
   // ────────────────────────────────────────────────────────────
@@ -216,7 +286,7 @@ class ApiService {
   // ────────────────────────────────────────────────────────────
 
   static Future<DashboardModel> fetchDashboardStats() async {
-    final res = await http.get(
+    final res = await ApiClient.get(
       Uri.parse(ApiConstants.dashboardStats),
       headers: await _headers(),
     );
@@ -227,7 +297,7 @@ class ApiService {
   static Future<Map<String, dynamic>> fetchRevenueData({
     String filter = 'today',
   }) async {
-    final res = await http.get(
+    final res = await ApiClient.get(
       Uri.parse(ApiConstants.dashboardRevenue(filter)),
       headers: await _headers(),
     );
@@ -240,7 +310,7 @@ class ApiService {
     print("URL: ${ApiConstants.updatePassword}");
     print("BODY: ${jsonEncode(model.toJson())}");
 
-    final res = await http.post(
+    final res = await ApiClient.post(
       Uri.parse(ApiConstants.updatePassword),
       headers: await _headers(),
       body: jsonEncode(model.toJson()),
@@ -256,29 +326,31 @@ class ApiService {
 
   static Future<dynamic> getProfile() async {
     try {
-      print("URL: ${ApiConstants.profile}");
-
-      final res = await http.get(
+      final res = await ApiClient.get(
         Uri.parse(ApiConstants.profile),
         headers: await _headers(),
       );
-
-      print("STATUS CODE: ${res.statusCode}");
-      print("RESPONSE BODY: ${res.body}");
 
       if (res.statusCode == 200) {
         return _handleResponse(res);
       }
     } catch (e) {
-      print("GET PROFILE ERROR: $e");
+      if (kDebugMode) debugPrint("GET PROFILE PRIMARY ENDPOINT ERROR => $e");
     }
 
-    // Fallback to myBusiness
-    final fallbackRes = await http.get(
-      Uri.parse(ApiConstants.myBusiness),
-      headers: await _headers(),
-    );
-    return _handleResponse(fallbackRes);
+    // Fallback to myBusiness in a graceful try-catch block
+    try {
+      final fallbackRes = await ApiClient.get(
+        Uri.parse(ApiConstants.myBusiness),
+        headers: await _headers(),
+      );
+      return _handleResponse(fallbackRes);
+    } catch (e) {
+      if (kDebugMode) debugPrint("GET PROFILE FALLBACK ENDPOINT ERROR => $e");
+      throw Exception(
+        "Failed to load profile details. Please check your connection.",
+      );
+    }
   }
 
   // ────────────────────────────────────────────────────────────
@@ -286,7 +358,7 @@ class ApiService {
   // ────────────────────────────────────────────────────────────
 
   static Future<List<BookingModel>> fetchTodayBookings() async {
-    final res = await http.get(
+    final res = await ApiClient.get(
       Uri.parse(ApiConstants.todayBookings),
       headers: await _headers(),
     );
@@ -303,11 +375,11 @@ class ApiService {
 
   // bussiness info (get business)
 
-  Future<BusinessModel?> getBusinessProfile() async {
+  static Future<BusinessModel?> getBusinessProfile() async {
     try {
       print("URL: ${ApiConstants.myBusiness}");
 
-      final res = await http.get(
+      final res = await ApiClient.get(
         Uri.parse(ApiConstants.myBusiness),
         headers: await _headers(),
       );
@@ -319,24 +391,31 @@ class ApiService {
         final data = jsonDecode(res.body);
         return BusinessModel.fromJson(data);
       } else {
-        throw Exception("Failed to load business profile");
+        throw Exception("Failed to load business profile (${res.statusCode})");
       }
     } catch (e) {
-      print("Business Profile Error: $e");
-      return null;
+      if (kDebugMode) debugPrint("Business Profile Error: $e");
+      rethrow;
     }
   }
 
   // get business (update business )
 
-  Future<bool> updateBusinessProfile(BusinessModel business) async {
+  static Future<bool> updateBusinessProfile(BusinessModel business) async {
     try {
       final payload = {
         'businessName': business.businessName ?? '',
         'businessContact': {
           'phone': business.businessContact?.phone ?? '',
           'email': business.businessContact?.email ?? '',
+          'website': business.businessContact?.website ?? '',
         },
+        'street': business.address?.street ?? '',
+        'city': business.address?.city ?? '',
+        'state': business.address?.state ?? '',
+        'zipCode': business.address?.zipCode ?? '',
+        'location': business.address?.city ?? business.address?.street ?? '',
+        'area': business.address?.street ?? business.address?.city ?? '',
         'businessAddress': {
           'street': business.address?.street ?? '',
           'city': business.address?.city ?? '',
@@ -349,21 +428,23 @@ class ApiService {
           'state': business.address?.state ?? '',
           'zipCode': business.address?.zipCode ?? '',
         },
-        'businessHours': {
-          'monday': '',
-          'tuesday': '',
-          'wednesday': '',
-          'thursday': '',
-          'friday': '',
-          'saturday': '',
-          'sunday': '',
-        },
+        'businessHours': business.businessHours != null
+            ? business.businessHours!.toJson()
+            : {
+                'monday': '09:00-18:00',
+                'tuesday': '09:00-18:00',
+                'wednesday': '09:00-18:00',
+                'thursday': '09:00-18:00',
+                'friday': '09:00-18:00',
+                'saturday': '10:00-16:00',
+                'sunday': 'closed',
+              },
       };
 
       print("UPDATE BUSINESS SETTINGS URL: ${ApiConstants.businessSettings}");
       print("PAYLOAD: ${jsonEncode(payload)}");
 
-      final res = await http.put(
+      final res = await ApiClient.put(
         Uri.parse(ApiConstants.businessSettings),
         headers: await _headers(),
         body: jsonEncode(payload),
@@ -375,67 +456,85 @@ class ApiService {
       if (res.statusCode == 200) return true;
 
       // Fallback to /api/auth/business if 404
-      final fallbackRes = await http.put(
+      final fallbackRes = await ApiClient.put(
         Uri.parse(ApiConstants.business),
         headers: await _headers(),
         body: jsonEncode(payload),
       );
 
-      return fallbackRes.statusCode == 200;
+      if (fallbackRes.statusCode == 200) return true;
+
+      throw Exception(
+        'Failed to update business profile (${fallbackRes.statusCode})',
+      );
     } catch (e) {
-      print("UPDATE BUSINESS ERROR : $e");
-      return false;
+      if (kDebugMode) debugPrint("UPDATE BUSINESS ERROR : $e");
+      rethrow;
     }
   }
 
   // working hour get
 
-  Future<BusinessResponse> getBusinessDetails() async {
+  static Future<BusinessResponse> getBusinessDetails() async {
     try {
-      final response = await http.get(
+      final headers = await _headers();
+      http.Response response = await ApiClient.get(
         Uri.parse(ApiConstants.myBusiness),
-        headers: {'Content-Type': 'application/json'},
+        headers: headers,
       );
+      print("GET BUSINESS DETAILS URL: ${ApiConstants.myBusiness}");
+      print("GET BUSINESS DETAILS STATUS CODE: ${response.statusCode}");
+      print("GET BUSINESS DETAILS RESPONSE BODY: ${response.body}");
+
+      Map<String, dynamic>? decoded;
       if (response.statusCode == 200) {
-        return BusinessResponse.fromJson(json.decode(response.body));
+        try {
+          decoded = json.decode(response.body) as Map<String, dynamic>;
+        } catch (_) {}
+      }
+
+      if (decoded == null || !BusinessResponse.hasHours(decoded)) {
+        print(
+          "Fallback to GET ${ApiConstants.profile} for business details...",
+        );
+        final profileRes = await ApiClient.get(
+          Uri.parse(ApiConstants.profile),
+          headers: headers,
+        );
+        print("GET PROFILE STATUS CODE: ${profileRes.statusCode}");
+        print("GET PROFILE RESPONSE BODY: ${profileRes.body}");
+        if (profileRes.statusCode == 200) {
+          try {
+            decoded = json.decode(profileRes.body) as Map<String, dynamic>;
+          } catch (_) {}
+        }
+      }
+
+      if (decoded != null) {
+        return BusinessResponse.fromJson(decoded);
       } else {
         throw Exception('Server Error: ${response.statusCode}');
       }
     } catch (e) {
-      throw Exception('GET Request failed: $e');
+      if (kDebugMode) debugPrint("GET BUSINESS DETAILS ERROR: $e");
+      rethrow;
     }
   }
 
-  Future<bool> updateBusinessDetails(
-    BusinessResponse businessData,
-    String token,
-  ) async {
+  static Future<bool> updateBusinessDetails(BusinessResponse businessData) async {
     try {
-      String formatHourDay(BusinessHourDay? dh) {
-        if (dh == null || dh.closed) return 'closed';
-        final open = dh.open.isNotEmpty ? dh.open : '09:00';
-        final close = dh.close.isNotEmpty ? dh.close : '18:00';
-        return '$open-$close';
+      Map<String, dynamic> formatHourDay(BusinessHourDay? dh) {
+        if (dh == null || dh.closed) {
+          return {'open': '', 'close': '', 'closed': true};
+        }
+        final openTime = dh.open.trim().isNotEmpty ? dh.open.trim() : '09:00';
+        final closeTime = dh.close.trim().isNotEmpty
+            ? dh.close.trim()
+            : '18:00';
+        return {'open': openTime, 'close': closeTime, 'closed': false};
       }
 
       final payload = {
-        'businessName': businessData.businessName,
-        'businessContact': {
-          'phone': businessData.businessContact.phone,
-          'email': businessData.businessContact.email,
-        },
-        'businessAddress': {
-          'street': businessData.address.street,
-          'city': businessData.address.city,
-          'state': businessData.address.state,
-          'zipCode': businessData.address.zipCode,
-        },
-        'address': {
-          'street': businessData.address.street,
-          'city': businessData.address.city,
-          'state': businessData.address.state,
-          'zipCode': businessData.address.zipCode,
-        },
         'businessHours': {
           'monday': formatHourDay(businessData.businessHours['monday']),
           'tuesday': formatHourDay(businessData.businessHours['tuesday']),
@@ -447,11 +546,11 @@ class ApiService {
         },
       };
 
-      print("PUT WORKING HOURS URL: ${ApiConstants.businessSettings}");
+      print("PUT WORKING HOURS URL: ${ApiConstants.business}");
       print("PAYLOAD: ${jsonEncode(payload)}");
 
-      final response = await http.put(
-        Uri.parse(ApiConstants.businessSettings),
+      final response = await ApiClient.put(
+        Uri.parse(ApiConstants.business),
         headers: await _headers(),
         body: jsonEncode(payload),
       );
@@ -462,26 +561,21 @@ class ApiService {
       if (response.statusCode == 200 || response.statusCode == 204) {
         return true;
       }
-
-      final fallbackRes = await http.put(
-        Uri.parse(ApiConstants.business),
-        headers: await _headers(),
-        body: jsonEncode(payload),
+      throw Exception(
+        'Failed to update business hours (${response.statusCode}): ${response.body}',
       );
-
-      return fallbackRes.statusCode == 200 || fallbackRes.statusCode == 204;
     } catch (e) {
-      print("UPDATE BUSINESS DETAILS ERROR: $e");
-      return false;
+      if (kDebugMode) debugPrint("UPDATE BUSINESS DETAILS ERROR: $e");
+      rethrow;
     }
   }
   //  profile update(save changes)
 
-  Future<bool> saveupdateProfile(UserProfileModel profile) async {
+  static Future<bool> saveupdateProfile(UserProfileModel profile) async {
     try {
       print("PROFILE UPDATE URL: ${ApiConstants.userprofile}");
 
-      final res = await http.put(
+      final res = await ApiClient.put(
         Uri.parse(ApiConstants.userprofile),
         headers: await _headers(),
         body: jsonEncode(profile.toJson()),
@@ -490,37 +584,20 @@ class ApiService {
       print("STATUS CODE: ${res.statusCode}");
       print("BODY: ${res.body}");
 
-      return res.statusCode == 200;
+      if (res.statusCode == 200) return true;
+      throw Exception("Failed to update profile (${res.statusCode})");
     } catch (e) {
-      print("PROFILE UPDATE ERROR: $e");
-      return false;
+      if (kDebugMode) debugPrint("PROFILE UPDATE ERROR: $e");
+      rethrow;
     }
   }
-
-  //  portfoieo
-  // Future<bool> updatePortfolio(PortfolioModel portfolio) async {
-  //   try {
-  //     print("PORTFOLIO UPDATE URL: ${ApiConstants.portfolio}");
-  //     final res = await http.put(
-  //       Uri.parse(ApiConstants.portfolio),
-  //       headers: await _headers(),
-  //       body: jsonEncode(portfolio.toJson()),
-  //     );
-  //     print("STATUS CODE: ${res.statusCode}");
-  //     print("BODY: ${res.body}");
-  //     return res.statusCode == 200;
-  //   } catch (e) {
-  //     print("PORTFOLIO UPDATE ERROR: $e");
-  //     return false;
-  //   }
-  // }
 
   // add client
   static Future<Map<String, dynamic>> addClient(
     Map<String, dynamic> body,
   ) async {
     try {
-      final res = await http.post(
+      final res = await ApiClient.post(
         Uri.parse(ApiConstants.addClient),
         headers: await _headers(),
         body: jsonEncode(body),
@@ -540,7 +617,7 @@ class ApiService {
     Map<String, dynamic> body,
   ) async {
     try {
-      final res = await http.put(
+      final res = await ApiClient.put(
         Uri.parse(ApiConstants.updateClient(id)),
         headers: await _headers(),
         body: jsonEncode(body),
@@ -556,7 +633,7 @@ class ApiService {
 
   static Future<Map<String, dynamic>> deleteClient(String id) async {
     try {
-      final res = await http.delete(
+      final res = await ApiClient.delete(
         Uri.parse(ApiConstants.updateClient(id)),
         headers: await _headers(),
       );
@@ -570,7 +647,7 @@ class ApiService {
   static Future<Map<String, dynamic>> createBooking(
     Map<String, dynamic> body,
   ) async {
-    final res = await http.post(
+    final res = await ApiClient.post(
       Uri.parse(ApiConstants.createBooking),
       headers: await _headers(),
       body: jsonEncode(body),
@@ -579,7 +656,7 @@ class ApiService {
   }
 
   static Future<void> cancelBooking(String id) async {
-    final res = await http.delete(
+    final res = await ApiClient.delete(
       Uri.parse(ApiConstants.cancelBooking(id)),
       headers: await _headers(),
     );
@@ -594,7 +671,7 @@ class ApiService {
     final uri = Uri.parse(
       ApiConstants.clients,
     ).replace(queryParameters: search.isNotEmpty ? {'search': search} : {});
-    final res = await http.get(uri, headers: await _headers());
+    final res = await ApiClient.get(uri, headers: await _headers());
 
     print("CLIENT STATUS: ${res.statusCode}");
     print("CLIENT RESPONSE: ${res.body}");
@@ -612,7 +689,7 @@ class ApiService {
   // ────────────────────────────────────────────────────────────
 
   static Future<List<dynamic>> fetchEmployees() async {
-    final res = await http.get(
+    final res = await ApiClient.get(
       Uri.parse(ApiConstants.employees),
       headers: await _headers(),
     );
@@ -626,7 +703,7 @@ class ApiService {
     Map<String, dynamic> body,
   ) async {
     print("ADD EMPLOYEE BODY => ${jsonEncode(body)}");
-    final res = await http.post(
+    final res = await ApiClient.post(
       Uri.parse(ApiConstants.employees),
       headers: await _headers(),
       body: jsonEncode(body),
@@ -642,7 +719,7 @@ class ApiService {
   ) async {
     print("UPDATE EMPLOYEE ID => $id");
     print("UPDATE EMPLOYEE BODY => ${jsonEncode(body)}");
-    final res = await http.put(
+    final res = await ApiClient.put(
       Uri.parse('${ApiConstants.employees}/$id'),
       headers: await _headers(),
       body: jsonEncode(body),
@@ -653,7 +730,7 @@ class ApiService {
   }
 
   static Future<Map<String, dynamic>> deleteEmployee(String id) async {
-    final res = await http.delete(
+    final res = await ApiClient.delete(
       Uri.parse('${ApiConstants.employees}/$id'),
       headers: await _headers(),
     );
@@ -671,12 +748,12 @@ class ApiService {
     final uri = Uri.parse(
       ApiConstants.monthlyRevenue,
     ).replace(queryParameters: {'month': '$month', 'year': '$year'});
-    final res = await http.get(uri, headers: await _headers());
+    final res = await ApiClient.get(uri, headers: await _headers());
     return _handleResponse(res);
   }
 
   static Future<Map<String, dynamic>> fetchAllRevenue() async {
-    final res = await http.get(
+    final res = await ApiClient.get(
       Uri.parse(ApiConstants.revenue),
       headers: await _headers(),
     );
@@ -696,7 +773,7 @@ class ApiService {
 
   static Future<List<dynamic>> fetchInvoices() async {
     try {
-      final res = await http.get(
+      final res = await ApiClient.get(
         Uri.parse(ApiConstants.invoices),
 
         headers: await _headers(),
@@ -743,7 +820,7 @@ class ApiService {
     Map<String, dynamic> body,
   ) async {
     try {
-      final res = await http.post(
+      final res = await ApiClient.post(
         Uri.parse(ApiConstants.createInvoice),
 
         headers: await _headers(),
@@ -767,7 +844,7 @@ class ApiService {
 
   static Future<void> deleteInvoice(String invoiceId) async {
     try {
-      final res = await http.delete(
+      final res = await ApiClient.delete(
         Uri.parse("${ApiConstants.invoices}/$invoiceId"),
 
         headers: await _headers(),
@@ -793,7 +870,7 @@ class ApiService {
     required Map<String, dynamic> body,
   }) async {
     try {
-      final res = await http.patch(
+      final res = await ApiClient.patch(
         Uri.parse("${ApiConstants.invoices}/$invoiceId/payment"),
 
         headers: await _headers(),
@@ -817,7 +894,7 @@ class ApiService {
   /// GET : /invoices/client/:clientId
   static Future<List<dynamic>> fetchInvoicesByClient(String clientId) async {
     try {
-      final res = await http.get(
+      final res = await ApiClient.get(
         Uri.parse(ApiConstants.clientInvoices(clientId)),
         headers: await _headers(),
       );
@@ -857,7 +934,7 @@ class ApiService {
         if (notes != null && notes.isNotEmpty) 'notes': notes,
       };
 
-      final res = await http.post(
+      final res = await ApiClient.post(
         Uri.parse(ApiConstants.recordPartialPayment(invoiceId)),
         headers: await _headers(),
         body: jsonEncode(body),
@@ -879,10 +956,10 @@ class ApiService {
 
   //  revenue card
 
-  Future<List<PaymentModel>> getPayments() async {
+  static Future<List<PaymentModel>> getPayments() async {
     final uri = Uri.parse(ApiConstants.baseUrl + ApiConstants.revenue);
 
-    final response = await http.get(uri, headers: await _headers());
+    final response = await ApiClient.get(uri, headers: await _headers());
 
     if (response.statusCode == 200) {
       final List<dynamic> data = jsonDecode(response.body);
@@ -901,7 +978,7 @@ class ApiService {
     String invoiceId,
   ) async {
     try {
-      final res = await http.get(
+      final res = await ApiClient.get(
         Uri.parse("${ApiConstants.invoices}/$invoiceId"),
 
         headers: await _headers(),
@@ -923,7 +1000,7 @@ class ApiService {
   // ────────────────────────────────────────────────────────────
 
   static Future<UserModel> fetchProfile() async {
-    final res = await http.get(
+    final res = await ApiClient.get(
       Uri.parse(ApiConstants.profile),
       headers: await _headers(),
     );
@@ -941,7 +1018,7 @@ class ApiService {
   static Future<Map<String, dynamic>> updateProfile(
     Map<String, dynamic> body,
   ) async {
-    final res = await http.put(
+    final res = await ApiClient.put(
       Uri.parse(ApiConstants.userprofile),
       headers: await _headers(),
       body: jsonEncode(body),
@@ -954,7 +1031,7 @@ class ApiService {
   // ────────────────────────────────────────────────────────────
 
   static Future<List<dynamic>> fetchNotifications() async {
-    final res = await http.get(
+    final res = await ApiClient.get(
       Uri.parse(ApiConstants.notifications),
       headers: await _headers(),
     );
@@ -966,7 +1043,7 @@ class ApiService {
   // ────────────────────────────────────────────────────────────
 
   static Future<Map<String, dynamic>> sendAiChatMessage(String message) async {
-    final res = await http.post(
+    final res = await ApiClient.post(
       Uri.parse(ApiConstants.aiChat),
       headers: await _headers(),
       body: jsonEncode({'message': message}),
@@ -976,8 +1053,8 @@ class ApiService {
 
   static Future<List<dynamic>> fetchAiChatHistory() async {
     try {
-      final res = await http.get(
-        Uri.parse(ApiConstants.aiChat),
+      final res = await ApiClient.get(
+        Uri.parse(ApiConstants.aiChatHistory),
         headers: await _headers(),
       );
       final data = _handleResponse(res);
@@ -1002,7 +1079,7 @@ class ApiService {
     final url = category != null && category.isNotEmpty && category != 'All'
         ? '${ApiConstants.portfolio}?category=$category'
         : ApiConstants.portfolio;
-    final res = await http.get(Uri.parse(url), headers: await _headers());
+    final res = await ApiClient.get(Uri.parse(url), headers: await _headers());
     final data = _handleResponse(res);
     if (data is List) return data;
     if (data is Map && data['items'] is List) return data['items'] as List;
@@ -1014,7 +1091,7 @@ class ApiService {
   // ────────────────────────────────────────────────────────────
 
   static Future<List<dynamic>> fetchReviews() async {
-    final res = await http.get(
+    final res = await ApiClient.get(
       Uri.parse(ApiConstants.reviews),
       headers: await _headers(),
     );
@@ -1036,7 +1113,7 @@ class ApiService {
     if (rating != null) body['rating'] = rating;
     if (comment != null) body['comment'] = comment;
 
-    final res = await http.put(
+    final res = await ApiClient.put(
       Uri.parse(ApiConstants.reviewDetail(reviewId)),
       headers: await _headers(),
       body: jsonEncode(body),
@@ -1045,7 +1122,7 @@ class ApiService {
   }
 
   static Future<void> deleteReview(String reviewId) async {
-    final res = await http.delete(
+    final res = await ApiClient.delete(
       Uri.parse(ApiConstants.reviewDetail(reviewId)),
       headers: await _headers(),
     );
@@ -1053,7 +1130,7 @@ class ApiService {
   }
 
   // ── Support Tickets ──────────────────────────────────────
-  Future<List<SupportTicket>> getSupportTickets({String? status}) async {
+  static Future<List<SupportTicket>> getSupportTickets({String? status}) async {
     try {
       String url = ApiConstants.supportTickets;
       if (status != null &&
@@ -1061,7 +1138,10 @@ class ApiService {
           status.toLowerCase() != 'all') {
         url = '$url?status=${status.toLowerCase()}';
       }
-      final res = await http.get(Uri.parse(url), headers: await _headers());
+      final res = await ApiClient.get(
+        Uri.parse(url),
+        headers: await _headers(),
+      );
       if (res.statusCode == 200) {
         final List data = jsonDecode(res.body);
         return data.map((e) => SupportTicket.fromJson(e)).toList();
@@ -1073,8 +1153,8 @@ class ApiService {
     }
   }
 
-  Future<SupportTicket> createSupportTicket(CreateTicketRequest req) async {
-    final res = await http.post(
+  static Future<SupportTicket> createSupportTicket(CreateTicketRequest req) async {
+    final res = await ApiClient.post(
       Uri.parse(ApiConstants.supportTickets),
       headers: await _headers(),
       body: jsonEncode(req.toJson()),
@@ -1083,8 +1163,8 @@ class ApiService {
     return SupportTicket.fromJson(data);
   }
 
-  Future<SupportTicket> getSupportTicketById(String id) async {
-    final res = await http.get(
+  static Future<SupportTicket> getSupportTicketById(String id) async {
+    final res = await ApiClient.get(
       Uri.parse(ApiConstants.supportTicketById(id)),
       headers: await _headers(),
     );
@@ -1092,11 +1172,11 @@ class ApiService {
     return SupportTicket.fromJson(data);
   }
 
-  Future<SupportTicket> addSupportTicketResponse(
+  static Future<SupportTicket> addSupportTicketResponse(
     String id,
     String message,
   ) async {
-    final res = await http.post(
+    final res = await ApiClient.post(
       Uri.parse(ApiConstants.supportTicketResponse(id)),
       headers: await _headers(),
       body: jsonEncode({'message': message}),
@@ -1106,15 +1186,39 @@ class ApiService {
   }
 
   // ── Subscriptions & Coupons ──────────────────────────────
-  Future<List<SubscriptionPlan>> getSubscriptionPlans() async {
+  static Future<List<SubscriptionPlan>> getSubscriptionPlans() async {
     try {
-      final res = await http.get(
+      final res = await ApiClient.get(
         Uri.parse(ApiConstants.subscriptionPlans),
         headers: await _headers(),
       );
+
+      print('========== PLANS API ==========');
+      print('URL => ${ApiConstants.subscriptionPlans}');
+      print('STATUS => ${res.statusCode}');
+      print('BODY => ${res.body}');
+      print('======================================');
+
       if (res.statusCode == 200) {
-        final List data = jsonDecode(res.body);
-        return data.map((e) => SubscriptionPlan.fromJson(e)).toList();
+        final decoded = jsonDecode(res.body);
+        List<dynamic> rawList = [];
+        if (decoded is List) {
+          rawList = decoded;
+        } else if (decoded is Map<String, dynamic>) {
+          rawList = decoded['plans'] ?? decoded['data'] ?? [];
+        }
+
+        final plans = rawList
+            .whereType<Map<String, dynamic>>()
+            .map((e) => SubscriptionPlan.fromJson(e))
+            .toList();
+
+        for (final plan in plans) {
+          print(
+            'PLAN => ${plan.name} | ID => ${plan.id} | PRICE => ${plan.price}',
+          );
+        }
+        return plans;
       }
       return [];
     } catch (e) {
@@ -1123,15 +1227,31 @@ class ApiService {
     }
   }
 
-  Future<CurrentSubscription?> getCurrentSubscription() async {
+  static Future<CurrentSubscription?> getCurrentSubscription() async {
     try {
-      final res = await http.get(
+      final res = await ApiClient.get(
         Uri.parse(ApiConstants.subscription),
         headers: await _headers(),
       );
+
+      print('========== CURRENT SUBSCRIPTION ==========');
+      print('URL => ${ApiConstants.subscription}');
+      print('STATUS => ${res.statusCode}');
+      print('BODY => ${res.body}');
+      print('======================================');
+
       if (res.statusCode == 200) {
-        final data = jsonDecode(res.body);
-        return CurrentSubscription.fromJson(data);
+        final decoded = jsonDecode(res.body);
+        if (decoded is Map<String, dynamic>) {
+          if (decoded['hasSubscription'] == false) return null;
+          final subData = decoded['subscription'] ?? decoded['data'] ?? decoded;
+          if (subData is Map<String, dynamic> && subData.isNotEmpty) {
+            return CurrentSubscription.fromJson(subData);
+          }
+        }
+      } else if (res.statusCode == 404) {
+        print('NO ACTIVE SUBSCRIPTION (404)');
+        return null;
       }
       return null;
     } catch (e) {
@@ -1140,55 +1260,245 @@ class ApiService {
     }
   }
 
-  Future<CurrentSubscription> createSubscription({
+  static Future<Map<String, dynamic>> createSubscriptionOrder({
     required String planId,
+    String? couponCode,
   }) async {
-    final res = await http.post(
-      Uri.parse(ApiConstants.subscription),
-      headers: await _headers(),
-      body: jsonEncode({'plan': planId, 'paymentMethod': 'razorpay'}),
+    final endpoints = [
+      '${ApiConstants.baseUrl}/subscriptions/create', // POST /api/subscriptions/create
+      ApiConstants.subscription, // POST /api/subscription
+      '${ApiConstants.baseUrl}/subscriptions/create-order',
+      '${ApiConstants.baseUrl}/subscription/create-order',
+    ];
+
+    final Map<String, dynamic> body = {
+      'planId': planId,
+      'plan': planId,
+      'paymentMethod': 'razorpay',
+      if (couponCode != null && couponCode.trim().isNotEmpty)
+        'couponCode': couponCode.trim(),
+    };
+
+    http.Response? lastResponse;
+
+    for (final url in endpoints) {
+      try {
+        final res = await ApiClient.post(
+          Uri.parse(url),
+          headers: await _headers(),
+          body: jsonEncode(body),
+        );
+
+        print('========== CREATE SUBSCRIPTION ORDER API ==========');
+        print('URL => $url');
+        print('STATUS => ${res.statusCode}');
+        print('BODY => ${res.body}');
+        print('==================================================');
+
+        lastResponse = res;
+
+        if (res.statusCode >= 200 && res.statusCode < 300) {
+          final decoded = jsonDecode(res.body);
+          if (decoded is Map<String, dynamic>) {
+            return decoded['data'] is Map<String, dynamic>
+                ? decoded['data']
+                : decoded;
+          }
+        }
+      } catch (_) {}
+    }
+
+    throw Exception(
+      lastResponse != null
+          ? (decodedMessage(lastResponse) ??
+                'Backend route not found on server (${lastResponse.statusCode})')
+          : 'Failed to create subscription order',
     );
-    final data = _handleResponse(res);
-    return CurrentSubscription.fromJson(data);
   }
 
-  Future<CouponValidationResponse> validateCoupon({
+  static Future<CurrentSubscription> verifySubscriptionPayment({
+    required String paymentId,
+    required String orderId,
+    required String signature,
+    String? subscriptionId,
+  }) async {
+    final endpoints = [
+      '${ApiConstants.baseUrl}/subscription/verify', // POST /api/subscription/verify
+      '${ApiConstants.baseUrl}/subscriptions/verify',
+      '${ApiConstants.baseUrl}/subscription/verify-payment',
+    ];
+
+    final payloadVariations = [
+      // Exact documented structure with subscriptionId
+      {
+        'razorpayOrderId': orderId,
+        'razorpayPaymentId': paymentId,
+        'razorpaySignature': signature,
+        if (subscriptionId != null && subscriptionId.isNotEmpty)
+          'subscriptionId': subscriptionId,
+      },
+      // Standard Razorpay format with subscriptionId
+      {
+        'razorpay_order_id': orderId,
+        'razorpay_payment_id': paymentId,
+        'razorpay_signature': signature,
+        if (subscriptionId != null && subscriptionId.isNotEmpty)
+          'subscriptionId': subscriptionId,
+      },
+      // Full merged format
+      {
+        'razorpayOrderId': orderId,
+        'razorpayPaymentId': paymentId,
+        'razorpaySignature': signature,
+        'razorpay_order_id': orderId,
+        'razorpay_payment_id': paymentId,
+        'razorpay_signature': signature,
+        if (subscriptionId != null && subscriptionId.isNotEmpty)
+          'subscriptionId': subscriptionId,
+      },
+    ];
+
+    http.Response? lastResponse;
+
+    for (final url in endpoints) {
+      for (final body in payloadVariations) {
+        try {
+          final res = await ApiClient.post(
+            Uri.parse(url),
+            headers: await _headers(),
+            body: jsonEncode(body),
+          );
+
+          print('========== VERIFY SUBSCRIPTION PAYMENT API ==========');
+          print('URL => $url');
+          print('BODY PAYLOAD => ${jsonEncode(body)}');
+          print('STATUS => ${res.statusCode}');
+          print('BODY => ${res.body}');
+          print('======================================================');
+
+          lastResponse = res;
+
+          if (res.statusCode >= 200 && res.statusCode < 300) {
+            final decoded = jsonDecode(res.body);
+            final subData = (decoded is Map<String, dynamic>)
+                ? (decoded['subscription'] ?? decoded['data'] ?? decoded)
+                : decoded;
+            if (subData is Map<String, dynamic>) {
+              return CurrentSubscription.fromJson(subData);
+            }
+          }
+        } catch (_) {}
+      }
+    }
+
+    throw Exception(
+      lastResponse != null
+          ? (decodedMessage(lastResponse) ??
+                'Payment verification failed (${lastResponse.statusCode})')
+          : 'Payment verification failed',
+    );
+  }
+
+  static Future<CouponValidationResponse> validateCoupon({
     required String code,
     String? planId,
   }) async {
-    final res = await http.post(
-      Uri.parse(ApiConstants.validateCoupon),
-      headers: await _headers(),
-      body: jsonEncode({'code': code, if (planId != null) 'planId': planId}),
-    );
-    final data = jsonDecode(res.body);
-    return CouponValidationResponse.fromJson(data);
+    final endpoints = [
+      '${ApiConstants.baseUrl}/subscriptions/coupon/validate',
+      ApiConstants.validateCoupon,
+    ];
+
+    for (final url in endpoints) {
+      try {
+        final res = await ApiClient.post(
+          Uri.parse(url),
+          headers: await _headers(),
+          body: jsonEncode({
+            'couponCode': code,
+            'code': code,
+            if (planId != null) 'planId': planId,
+          }),
+        );
+        print(
+          'COUPON VALIDATE API ($url) STATUS: ${res.statusCode} BODY: ${res.body}',
+        );
+        if (res.statusCode >= 200 && res.statusCode < 300) {
+          final data = jsonDecode(res.body);
+          if (data is Map<String, dynamic>) {
+            return CouponValidationResponse.fromJson(data);
+          }
+        }
+      } catch (_) {}
+    }
+    return CouponValidationResponse(valid: false, message: 'Invalid coupon');
   }
 
-  Future<CurrentSubscription> activateFreeTrial({
+  static Future<CurrentSubscription> activateFreeTrial({
     required String couponCode,
   }) async {
-    final res = await http.post(
-      Uri.parse(ApiConstants.activateFreeTrial),
-      headers: await _headers(),
-      body: jsonEncode({'couponCode': couponCode}),
-    );
-    final data = _handleResponse(res);
-    final subData = data['subscription'] ?? data;
-    return CurrentSubscription.fromJson(subData);
+    final endpoints = [
+      '${ApiConstants.baseUrl}/subscriptions/free-trial',
+      ApiConstants.activateFreeTrial,
+    ];
+
+    for (final url in endpoints) {
+      try {
+        final res = await ApiClient.post(
+          Uri.parse(url),
+          headers: await _headers(),
+          body: jsonEncode({'couponCode': couponCode, 'code': couponCode}),
+        );
+        print(
+          'FREE TRIAL API ($url) STATUS: ${res.statusCode} BODY: ${res.body}',
+        );
+        if (res.statusCode >= 200 && res.statusCode < 300) {
+          final data = jsonDecode(res.body);
+          final subData = (data is Map<String, dynamic>)
+              ? (data['subscription'] ?? data['data'] ?? data)
+              : data;
+          if (subData is Map<String, dynamic>) {
+            return CurrentSubscription.fromJson(subData);
+          }
+        }
+      } catch (_) {}
+    }
+    throw Exception('Failed to activate free trial');
   }
 
-  Future<CurrentSubscription> redeemExtraDays({
+  static Future<CurrentSubscription> redeemExtraDays({
     required String couponCode,
   }) async {
-    final res = await http.post(
-      Uri.parse(ApiConstants.redeemExtraDays),
-      headers: await _headers(),
-      body: jsonEncode({'couponCode': couponCode}),
-    );
-    final data = _handleResponse(res);
-    final subData = data['subscription'] ?? data;
-    return CurrentSubscription.fromJson(subData);
+    final endpoints = [
+      '${ApiConstants.baseUrl}/subscriptions/extra-days',
+      ApiConstants.redeemExtraDays,
+    ];
+
+    for (final url in endpoints) {
+      try {
+        final res = await ApiClient.post(
+          Uri.parse(url),
+          headers: await _headers(),
+          body: jsonEncode({
+            'couponCode': couponCode,
+            'code': couponCode,
+            'days': 10,
+          }),
+        );
+        print(
+          'REDEEM EXTRA DAYS API ($url) STATUS: ${res.statusCode} BODY: ${res.body}',
+        );
+        if (res.statusCode >= 200 && res.statusCode < 300) {
+          final data = jsonDecode(res.body);
+          final subData = (data is Map<String, dynamic>)
+              ? (data['subscription'] ?? data['data'] ?? data)
+              : data;
+          if (subData is Map<String, dynamic>) {
+            return CurrentSubscription.fromJson(subData);
+          }
+        }
+      } catch (_) {}
+    }
+    throw Exception('Failed to redeem extra days');
   }
 
   // ── Response handler ──────────────────────────────────────
