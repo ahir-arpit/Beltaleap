@@ -302,7 +302,11 @@ class _PaymentCollectionsScreenState extends State<PaymentCollectionsScreen> {
                 children: [
                   // Stat Cards Grid
                   _buildStatCards(controller),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 16),
+
+                  // Role Filter Tabs (All, Salesperson, Company Agent, Support Team)
+                  _buildRoleFilterTabs(controller),
+                  const SizedBox(height: 16),
 
                   // Data Table / List Container
                   _buildMainContainer(controller),
@@ -311,6 +315,49 @@ class _PaymentCollectionsScreenState extends State<PaymentCollectionsScreen> {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildRoleFilterTabs(PaymentCollectionController controller) {
+    final tabs = [
+      {'key': 'all', 'label': 'All'},
+      {'key': 'salesperson', 'label': 'Salesperson'},
+      {'key': 'company_agent', 'label': 'Company Agent'},
+      {'key': 'support_team', 'label': 'Support Team'},
+    ];
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: tabs.map((tab) {
+          final isSelected = controller.roleFilter == tab['key'];
+          return Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: ChoiceChip(
+              label: Text(
+                tab['label']!,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                  color: isSelected ? Colors.white : const Color(0xFF334155),
+                ),
+              ),
+              selected: isSelected,
+              selectedColor: const Color(0xFF9333EA),
+              backgroundColor: Colors.white,
+              elevation: 0,
+              side: BorderSide(
+                color: isSelected ? const Color(0xFF9333EA) : const Color(0xFFCBD5E1),
+              ),
+              onSelected: (selected) {
+                if (selected) {
+                  controller.setRoleFilter(tab['key']!);
+                }
+              },
+            ),
+          );
+        }).toList(),
       ),
     );
   }

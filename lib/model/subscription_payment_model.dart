@@ -7,6 +7,8 @@ class SubscriptionPayment {
   final String status;
   final DateTime paymentDate;
   final PaymentOwner owner;
+  final bool fromCollection;
+  final String? collectionId;
 
   SubscriptionPayment({
     required this.id,
@@ -17,6 +19,8 @@ class SubscriptionPayment {
     required this.status,
     required this.paymentDate,
     required this.owner,
+    this.fromCollection = false,
+    this.collectionId,
   });
 
   DateTime get createdAt => paymentDate;
@@ -24,6 +28,11 @@ class SubscriptionPayment {
 
   factory SubscriptionPayment.fromJson(Map<String, dynamic> json) {
     final rawOwner = json['owner'] ?? json['user'] ?? json['client'] ?? {};
+
+    final isFromCollection = json['fromCollection'] is bool
+        ? json['fromCollection'] as bool
+        : (json['fromCollection']?.toString().toLowerCase() == 'true' ||
+            json['collectionId'] != null);
 
     return SubscriptionPayment(
       id: json['_id']?.toString() ?? json['id']?.toString() ?? '',
@@ -41,6 +50,8 @@ class SubscriptionPayment {
           rawOwner is Map ? rawOwner : {},
         ),
       ),
+      fromCollection: isFromCollection,
+      collectionId: json['collectionId']?.toString(),
     );
   }
 

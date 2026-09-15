@@ -38,7 +38,7 @@ class _SubscriptionPaymentsScreenState extends State<SubscriptionPaymentsScreen>
   }
 
   void _exportPayments() {
-    final payments = _controller.payments;
+    final payments = _controller.allFilteredPayments;
     if (payments.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('No payments available to export')),
@@ -515,14 +515,14 @@ class _SubscriptionPaymentsScreenState extends State<SubscriptionPaymentsScreen>
                 ),
               ),
             )
-          else if (_controller.payments.isEmpty)
+          else if (_controller.allFilteredPayments.isEmpty)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 30),
               child: Center(
                 child: Text('No subscription payments found', style: TextStyle(color: Color(0xFF94A3B8))),
               ),
             )
-          else
+          else ...[
             ListView.separated(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
@@ -539,9 +539,95 @@ class _SubscriptionPaymentsScreenState extends State<SubscriptionPaymentsScreen>
                   coupon: payment.coupon,
                   plan: payment.plan,
                   paymentDate: payment.paymentDate,
+                  fromCollection: payment.fromCollection,
                 );
               },
             ),
+            const SizedBox(height: 16),
+            _buildPaginationFooter(),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPaginationFooter() {
+    final total = _controller.totalItems;
+    if (total == 0) return const SizedBox.shrink();
+
+    final start = (_controller.currentPage - 1) * _controller.itemsPerPage + 1;
+    final end = (_controller.currentPage * _controller.itemsPerPage).clamp(0, total);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      decoration: const BoxDecoration(
+        border: Border(top: BorderSide(color: Color(0xFFE2E8F0))),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            'Showing $start-$end of $total',
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: Color(0xFF64748B),
+            ),
+          ),
+          Row(
+            children: [
+              OutlinedButton(
+                onPressed: _controller.currentPage > 1
+                    ? () => _controller.prevPage()
+                    : null,
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  side: BorderSide(
+                    color: _controller.currentPage > 1 ? const Color(0xFF8947C5) : Colors.grey.shade300,
+                  ),
+                ),
+                child: Text(
+                  'Previous',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: _controller.currentPage > 1 ? const Color(0xFF8947C5) : Colors.grey,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                'Page ${_controller.currentPage} of ${_controller.totalPages}',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF0F172A),
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton(
+                onPressed: _controller.currentPage < _controller.totalPages
+                    ? () => _controller.nextPage()
+                    : null,
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  side: BorderSide(
+                    color: _controller.currentPage < _controller.totalPages ? const Color(0xFF8947C5) : Colors.grey.shade300,
+                  ),
+                ),
+                child: Text(
+                  'Next',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: _controller.currentPage < _controller.totalPages ? const Color(0xFF8947C5) : Colors.grey,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );
@@ -557,6 +643,7 @@ class PaymentCard extends StatelessWidget {
   final String? coupon;
   final String plan;
   final DateTime paymentDate;
+  final bool fromCollection;
 
   const PaymentCard({
     super.key,
@@ -568,6 +655,7 @@ class PaymentCard extends StatelessWidget {
     this.coupon,
     required this.plan,
     required this.paymentDate,
+    this.fromCollection = false,
   });
 
   @override
@@ -576,6 +664,7 @@ class PaymentCard extends StatelessWidget {
     final isCompleted = status.toLowerCase() == 'completed';
     final statusColor = isCompleted ? const Color(0xFF16A34A) : const Color(0xFFD97706);
     final statusBg = isCompleted ? const Color(0xFFDCFCE7) : const Color(0xFFFEF3C7);
+    final formattedDateTime = DateFormat('dd MMM yyyy, hh:mm a').format(paymentDate);
 
     return Card(
       elevation: 0,
@@ -673,8 +762,47 @@ class PaymentCard extends StatelessWidget {
                 ),
                 Expanded(
                   child: _InfoItem(
-                    title: 'COUPON',
-                    value: coupon != null && coupon!.isNotEmpty ? coupon! : '-',
+                    title: 'DATE & TIME',
+                    value: formattedDateTime,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                _InfoItem(
+                  title: 'COUPON',
+                  value: coupon != null && coupon!.isNotEmpty ? coupon! : '-',
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: fromCollection ? const Color(0xFFEFF6FF) : const Color(0xFFF1F5F9),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: fromCollection ? const Color(0xFFBFDBFE) : const Color(0xFFE2E8F0),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        fromCollection ? Icons.receipt_long_outlined : Icons.account_balance_wallet_outlined,
+                        size: 12,
+                        color: fromCollection ? const Color(0xFF1D4ED8) : const Color(0xFF64748B),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        fromCollection ? 'From Collection' : 'Razorpay',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          color: fromCollection ? const Color(0xFF1D4ED8) : const Color(0xFF64748B),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],

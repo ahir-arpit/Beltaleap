@@ -20,10 +20,26 @@ class SubscriptionPaymentController extends ChangeNotifier {
   int? _selectedYear;
   String _searchText = '';
 
+  int _currentPage = 1;
+  final int _itemsPerPage = 20;
+
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
 
-  List<SubscriptionPayment> get payments => _filteredPayments;
+  int get currentPage => _currentPage;
+  int get itemsPerPage => _itemsPerPage;
+  int get totalPages {
+    if (_filteredPayments.isEmpty) return 1;
+    return (_filteredPayments.length / _itemsPerPage).ceil();
+  }
+  int get totalItems => _filteredPayments.length;
+
+  List<SubscriptionPayment> get payments {
+    final startIndex = (_currentPage - 1) * _itemsPerPage;
+    if (startIndex >= _filteredPayments.length) return [];
+    return _filteredPayments.skip(startIndex).take(_itemsPerPage).toList();
+  }
+  List<SubscriptionPayment> get allFilteredPayments => _filteredPayments;
   List<SubscriptionPayment> get rawPayments => _payments;
   PaymentSummary? get summary => _summary;
 
@@ -35,6 +51,27 @@ class SubscriptionPaymentController extends ChangeNotifier {
   int? get selectedMonth => _selectedMonth;
   int? get selectedYear => _selectedYear;
   String get searchText => _searchText;
+
+  void nextPage() {
+    if (_currentPage < totalPages) {
+      _currentPage++;
+      notifyListeners();
+    }
+  }
+
+  void prevPage() {
+    if (_currentPage > 1) {
+      _currentPage--;
+      notifyListeners();
+    }
+  }
+
+  void setPage(int page) {
+    if (page >= 1 && page <= totalPages) {
+      _currentPage = page;
+      notifyListeners();
+    }
+  }
 
   Future<void> fetchPayments({String? token}) async {
     _isLoading = true;
@@ -83,6 +120,7 @@ class SubscriptionPaymentController extends ChangeNotifier {
   }
 
   void applyLocalFilter() {
+    _currentPage = 1;
     List<SubscriptionPayment> result = List.from(_payments);
 
     // Status filter

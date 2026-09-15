@@ -16,12 +16,33 @@ class PaymentCollectionController extends ChangeNotifier {
   List<PaymentCollection> _payments = [];
   Pagination? _pagination;
   List<SubscriptionPlan> _subscriptionPlans = [];
+  String _roleFilter = 'all'; // all, salesperson, company_agent, support_team
 
   bool get isLoading => _isLoading;
   bool get isSubmitting => _isSubmitting;
   String? get errorMessage => _errorMessage;
+  String get roleFilter => _roleFilter;
 
-  List<PaymentCollection> get payments => _payments;
+  List<PaymentCollection> get rawPayments => _payments;
+  List<PaymentCollection> get payments {
+    if (_roleFilter == 'all') return _payments;
+    return _payments.where((p) {
+      final role = p.salesperson?.role.toLowerCase().trim() ?? '';
+      if (_roleFilter == 'salesperson') return role == 'salesperson';
+      if (_roleFilter == 'company_agent') {
+        return role == 'company_agent' || role == 'company agent' || role == 'agent';
+      }
+      if (_roleFilter == 'support_team') {
+        return role == 'support_team' || role == 'support team' || role == 'support';
+      }
+      return true;
+    }).toList();
+  }
+
+  void setRoleFilter(String filter) {
+    _roleFilter = filter;
+    notifyListeners();
+  }
   Pagination? get pagination => _pagination;
   List<SubscriptionPlan> get subscriptionPlans => _subscriptionPlans;
 

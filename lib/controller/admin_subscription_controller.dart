@@ -20,7 +20,26 @@ class AdminSubscriptionController extends ChangeNotifier {
   bool _showAuditLogs = false;
   final List<SubscriptionAuditLog> _auditLogs = [];
 
-  List<UserSubscription> get users => _filteredUsers();
+  int _currentPage = 1;
+  final int _itemsPerPage = 20;
+
+  int get currentPage => _currentPage;
+  int get itemsPerPage => _itemsPerPage;
+  int get totalPages {
+    final count = _filteredUsers().length;
+    if (count == 0) return 1;
+    return (count / _itemsPerPage).ceil();
+  }
+
+  List<UserSubscription> get users => paginatedUsers;
+  List<UserSubscription> get allFilteredUsers => _filteredUsers();
+  List<UserSubscription> get paginatedUsers {
+    final filtered = _filteredUsers();
+    final startIndex = (_currentPage - 1) * _itemsPerPage;
+    if (startIndex >= filtered.length) return [];
+    return filtered.skip(startIndex).take(_itemsPerPage).toList();
+  }
+
   List<UserSubscription> get rawUsers => _users;
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
@@ -78,13 +97,36 @@ class AdminSubscriptionController extends ChangeNotifier {
     }).toList();
   }
 
+  void nextPage() {
+    if (_currentPage < totalPages) {
+      _currentPage++;
+      notifyListeners();
+    }
+  }
+
+  void prevPage() {
+    if (_currentPage > 1) {
+      _currentPage--;
+      notifyListeners();
+    }
+  }
+
+  void setPage(int page) {
+    if (page >= 1 && page <= totalPages) {
+      _currentPage = page;
+      notifyListeners();
+    }
+  }
+
   void setStatusFilter(String filter) {
     _selectedStatusFilter = filter;
+    _currentPage = 1;
     notifyListeners();
   }
 
   void setSearchQuery(String query) {
     _searchQuery = query;
+    _currentPage = 1;
     notifyListeners();
   }
 
