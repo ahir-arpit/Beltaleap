@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import '../model/admin_salon_model.dart';
 import '../services/admin_salon_service.dart';
 import '../utils/api_constants.dart';
@@ -273,6 +274,7 @@ class _AdminSalonDetailScreenState extends State<AdminSalonDetailScreen> {
                   _buildCard(
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -292,26 +294,42 @@ class _AdminSalonDetailScreenState extends State<AdminSalonDetailScreen> {
                             ),
                           ],
                         ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: salon.subscription != null &&
-                                    salon.subscription!.status.toLowerCase() == 'active'
-                                ? const Color(0xFFDCFCE7)
-                                : const Color(0xFFF1F5F9),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            (salon.subscription?.status ?? 'INACTIVE').toUpperCase(),
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: salon.subscription != null &&
-                                      salon.subscription!.status.toLowerCase() == 'active'
-                                  ? const Color(0xFF16A34A)
-                                  : const Color(0xFF64748B),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: salon.subscription != null &&
+                                        salon.subscription!.status.toLowerCase() == 'active'
+                                    ? const Color(0xFFDCFCE7)
+                                    : const Color(0xFFF1F5F9),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text(
+                                (salon.subscription?.status ?? 'INACTIVE').toLowerCase(),
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: salon.subscription != null &&
+                                          salon.subscription!.status.toLowerCase() == 'active'
+                                      ? const Color(0xFF16A34A)
+                                      : const Color(0xFF64748B),
+                                ),
+                              ),
                             ),
-                          ),
+                            if (salon.subscription?.endDate != null) ...[
+                              const SizedBox(height: 6),
+                              Text(
+                                'Ends: ${DateFormat('M/d/yyyy').format(salon.subscription!.endDate!.toLocal())}',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: Color(0xFF64748B),
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
                       ],
                     ),

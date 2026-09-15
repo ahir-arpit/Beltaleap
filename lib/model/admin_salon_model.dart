@@ -22,17 +22,30 @@ class AddressModel {
 class SalonSubscriptionModel {
   final String plan;
   final String status;
+  final DateTime? endDate;
 
   SalonSubscriptionModel({
     required this.plan,
     required this.status,
+    this.endDate,
   });
 
   factory SalonSubscriptionModel.fromJson(Map<String, dynamic>? json) {
     if (json == null) return SalonSubscriptionModel(plan: 'None', status: 'not subscribed');
+    DateTime? end;
+    if (json['endDate'] != null) {
+      end = DateTime.tryParse(json['endDate'].toString());
+    } else if (json['billingEndDate'] != null) {
+      end = DateTime.tryParse(json['billingEndDate'].toString());
+    } else if (json['expiresAt'] != null) {
+      end = DateTime.tryParse(json['expiresAt'].toString());
+    } else if (json['end'] != null) {
+      end = DateTime.tryParse(json['end'].toString());
+    }
     return SalonSubscriptionModel(
-      plan: json['plan']?.toString() ?? 'None',
+      plan: json['plan']?.toString() ?? json['planName']?.toString() ?? json['name']?.toString() ?? 'None',
       status: json['status']?.toString() ?? '',
+      endDate: end,
     );
   }
 }
