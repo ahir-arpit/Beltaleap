@@ -20,14 +20,19 @@ class AdminSubscriptionService {
     };
   }
 
-  // 1. GET — All Users With Subscription (GET /api/subscription/users/all?status=active&search=Naveen)
+  // 1. GET — All Users With Subscription
   Future<List<UserSubscription>> getAllUsersWithSubscription({
     String? status,
     String? search,
+    int page = 1,
+    int limit = 100,
   }) async {
     try {
       final headers = await _headers();
-      final Map<String, String> queryParams = {};
+      final Map<String, String> queryParams = {
+        'page': page.toString(),
+        'limit': limit.toString(),
+      };
       if (status != null &&
           status.isNotEmpty &&
           status.toLowerCase() != 'all') {
@@ -141,20 +146,46 @@ class AdminSubscriptionService {
   Future<SubscriptionHistory?> getSubscriptionHistory(String ownerId) async {
     try {
       final headers = await _headers();
-      final url = Uri.parse(ApiConstants.subscriptionByOwner(ownerId));
+      var url = Uri.parse(ApiConstants.subscriptionByOwner(ownerId));
 
       debugPrint('========== GET SUBSCRIPTION HISTORY API ==========');
       debugPrint('URL: $url');
-      final response = await ApiClient.get(url, headers: headers);
+      var response = await ApiClient.get(url, headers: headers);
       debugPrint('STATUS: ${response.statusCode}');
       debugPrint('BODY: ${response.body}');
       debugPrint('==================================================');
+
+      if (response.statusCode == 404 || response.body.trim().startsWith('<')) {
+        url = Uri.parse(ApiConstants.paymentHistoryByOwner(ownerId));
+        debugPrint('FALLBACK HISTORY URL: $url');
+        response = await ApiClient.get(url, headers: headers);
+      }
 
       if ((response.statusCode == 200 || response.statusCode == 201) &&
           !response.body.trim().startsWith('<')) {
         final decoded = jsonDecode(response.body);
         if (decoded is Map<String, dynamic>) {
           return SubscriptionHistory.fromJson(decoded);
+        } else if (decoded is List) {
+          final List<SubscriptionHistoryItem> items = [];
+          double totalRev = 0.0;
+          double totalDisc = 0.0;
+          for (final item in decoded) {
+            if (item is Map<String, dynamic>) {
+              final historyItem = SubscriptionHistoryItem.fromJson(item);
+              items.add(historyItem);
+              totalRev += historyItem.amount;
+              totalDisc += historyItem.discount;
+            }
+          }
+          return SubscriptionHistory(
+            ownerId: ownerId,
+            name: 'User',
+            totalRevenue: totalRev,
+            totalDiscount: totalDisc,
+            totalProfit: totalRev - totalDisc,
+            subscriptions: items,
+          );
         }
       }
     } catch (e) {
@@ -180,22 +211,28 @@ class AdminSubscriptionService {
       final colRes = await ApiClient.get(colUri, headers: headers);
       if (colRes.statusCode == 200 && !colRes.body.trim().startsWith('<')) {
         final colData = jsonDecode(colRes.body);
-        final List rawList = colData['payments'] ?? colData['data'] ?? (colData is List ? colData : []);
-        final match = rawList.firstWhere(
-          (item) {
-            if (item is Map) {
-              final colId = item['_id']?.toString() ?? item['id']?.toString() ?? '';
-              final salesId = item['salesperson']?['_id']?.toString() ?? item['salesperson']?['id']?.toString();
-              final refId = item['referral']?['_id']?.toString() ?? item['referral']?['id']?.toString();
-              return colId == userId || salesId == userId || refId == userId;
-            }
-            return false;
-          },
-          orElse: () => null,
-        );
+        final List rawList =
+            colData['payments'] ??
+            colData['data'] ??
+            (colData is List ? colData : []);
+        final match = rawList.firstWhere((item) {
+          if (item is Map) {
+            final colId =
+                item['_id']?.toString() ?? item['id']?.toString() ?? '';
+            final salesId =
+                item['salesperson']?['_id']?.toString() ??
+                item['salesperson']?['id']?.toString();
+            final refId =
+                item['referral']?['_id']?.toString() ??
+                item['referral']?['id']?.toString();
+            return colId == userId || salesId == userId || refId == userId;
+          }
+          return false;
+        }, orElse: () => null);
 
         if (match != null && match is Map) {
-          targetCollectionId = match['_id']?.toString() ?? match['id']?.toString();
+          targetCollectionId =
+              match['_id']?.toString() ?? match['id']?.toString();
         }
       }
     } catch (e) {
@@ -204,19 +241,27 @@ class AdminSubscriptionService {
 
     // Strict Check: Return early if no valid collection ID was found (never fallback to userId)
     if (targetCollectionId == null || targetCollectionId.isEmpty) {
-      debugPrint('ASSIGN SUBSCRIPTION ERROR: No valid payment collection found for user: $userId');
+      debugPrint(
+        'ASSIGN SUBSCRIPTION ERROR: No valid payment collection found for user: $userId',
+      );
       return false;
     }
 
     final bodyJson = jsonEncode({'planId': planId});
-    final url = Uri.parse(ApiConstants.subscriptionActivation(targetCollectionId));
+    final url = Uri.parse(
+      ApiConstants.subscriptionActivation(targetCollectionId),
+    );
 
     try {
       debugPrint('========== ACTIVATE SUBSCRIPTION API ==========');
       debugPrint('URL: $url');
       debugPrint('BODY: $bodyJson');
 
-      final response = await ApiClient.post(url, headers: headers, body: bodyJson);
+      final response = await ApiClient.post(
+        url,
+        headers: headers,
+        body: bodyJson,
+      );
       debugPrint('STATUS: ${response.statusCode}');
       debugPrint('BODY: ${response.body}');
 

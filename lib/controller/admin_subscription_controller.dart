@@ -267,8 +267,36 @@ class AdminSubscriptionController extends ChangeNotifier {
 
     try {
       final res = await _service.getSubscriptionHistory(ownerId);
-      _selectedHistory = res;
+      final userMatch = _users.firstWhere(
+        (u) => u.userId == ownerId,
+        orElse: () => UserSubscription(
+          userId: ownerId,
+          name: 'User',
+          email: '',
+        ),
+      );
+
+      if (res != null) {
+        _selectedHistory = SubscriptionHistory(
+          ownerId: res.ownerId.isNotEmpty ? res.ownerId : ownerId,
+          name: res.name != 'User' ? res.name : userMatch.name,
+          totalRevenue: res.totalRevenue,
+          totalDiscount: res.totalDiscount,
+          totalProfit: res.totalProfit,
+          subscriptions: res.subscriptions,
+        );
+      } else {
+        _selectedHistory = SubscriptionHistory(
+          ownerId: ownerId,
+          name: userMatch.name,
+          totalRevenue: 0.0,
+          totalDiscount: 0.0,
+          totalProfit: 0.0,
+          subscriptions: [],
+        );
+      }
     } catch (e) {
+      debugPrint('FETCH SUBSCRIPTION HISTORY ERROR: $e');
       _selectedHistory = null;
     } finally {
       _isHistoryLoading = false;

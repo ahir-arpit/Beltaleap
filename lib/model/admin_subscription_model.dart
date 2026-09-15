@@ -151,7 +151,21 @@ class UserSubscriptionResponse {
   UserSubscriptionResponse({required this.users});
 
   factory UserSubscriptionResponse.fromJson(Map<String, dynamic> json) {
-    final rawList = json['users'] ?? json['data'] ?? json['subscriptions'] ?? json;
+    dynamic rawList = json['users'] ??
+        json['data'] ??
+        json['subscriptions'] ??
+        json['docs'] ??
+        json['result'] ??
+        json;
+
+    if (rawList is Map<String, dynamic>) {
+      rawList = rawList['users'] ??
+          rawList['subscriptions'] ??
+          rawList['docs'] ??
+          rawList['data'] ??
+          rawList['result'];
+    }
+
     final List<UserSubscription> list = [];
     if (rawList is List) {
       for (final item in rawList) {
