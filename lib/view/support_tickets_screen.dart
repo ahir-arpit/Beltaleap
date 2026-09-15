@@ -460,17 +460,7 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
                 ),
               ),
             )
-          else if (controller.tickets.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 40),
-              child: Center(
-                child: Text(
-                  'No support tickets found',
-                  style: TextStyle(color: Color(0xFF94A3B8), fontSize: 14),
-                ),
-              ),
-            )
-          else
+          else ...[
             ListView.separated(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
@@ -481,6 +471,91 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
                 return _buildTicketRowItem(context, ticket, controller);
               },
             ),
+            const SizedBox(height: 16),
+            _buildPaginationFooter(controller),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPaginationFooter(SupportController controller) {
+    final total = controller.totalItems;
+    if (total == 0) return const SizedBox.shrink();
+
+    final start = (controller.currentPage - 1) * controller.itemsPerPage + 1;
+    final end = (controller.currentPage * controller.itemsPerPage).clamp(0, total);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      decoration: const BoxDecoration(
+        border: Border(top: BorderSide(color: Color(0xFFE2E8F0))),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            'Showing $start-$end of $total',
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: Color(0xFF64748B),
+            ),
+          ),
+          Row(
+            children: [
+              OutlinedButton(
+                onPressed: controller.currentPage > 1
+                    ? () => controller.prevPage()
+                    : null,
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  side: BorderSide(
+                    color: controller.currentPage > 1 ? const Color(0xFF9333EA) : Colors.grey.shade300,
+                  ),
+                ),
+                child: Text(
+                  'Previous',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: controller.currentPage > 1 ? const Color(0xFF9333EA) : Colors.grey,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                'Page ${controller.currentPage} of ${controller.totalPages}',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF0F172A),
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton(
+                onPressed: controller.currentPage < controller.totalPages
+                    ? () => controller.nextPage()
+                    : null,
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  side: BorderSide(
+                    color: controller.currentPage < controller.totalPages ? const Color(0xFF9333EA) : Colors.grey.shade300,
+                  ),
+                ),
+                child: Text(
+                  'Next',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: controller.currentPage < controller.totalPages ? const Color(0xFF9333EA) : Colors.grey,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );

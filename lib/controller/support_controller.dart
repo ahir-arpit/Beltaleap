@@ -24,8 +24,24 @@ class SupportController extends ChangeNotifier {
   String _selectedCategory = 'All Categories';
   String _selectedPriority = 'All Priorities';
 
+  int _currentPage = 1;
+  final int _itemsPerPage = 10;
+
   // Getters
-  List<SupportTicket> get tickets => _tickets;
+  int get currentPage => _currentPage;
+  int get itemsPerPage => _itemsPerPage;
+  int get totalPages {
+    if (_tickets.isEmpty) return 1;
+    return (_tickets.length / _itemsPerPage).ceil();
+  }
+  int get totalItems => _tickets.length;
+
+  List<SupportTicket> get tickets {
+    final startIndex = (_currentPage - 1) * _itemsPerPage;
+    if (startIndex >= _tickets.length) return [];
+    return _tickets.skip(startIndex).take(_itemsPerPage).toList();
+  }
+  List<SupportTicket> get allTickets => _tickets;
   SupportTicket? get selectedTicket => _selectedTicket;
   SupportPagination? get pagination => _pagination;
 
@@ -43,16 +59,19 @@ class SupportController extends ChangeNotifier {
 
   void setSelectedStatus(String val) {
     _selectedStatus = val;
+    _currentPage = 1;
     fetchTickets();
   }
 
   void setSelectedCategory(String val) {
     _selectedCategory = val;
+    _currentPage = 1;
     fetchTickets();
   }
 
   void setSelectedPriority(String val) {
     _selectedPriority = val;
+    _currentPage = 1;
     fetchTickets();
   }
 
@@ -61,12 +80,35 @@ class SupportController extends ChangeNotifier {
     _selectedStatus = 'All Status';
     _selectedCategory = 'All Categories';
     _selectedPriority = 'All Priorities';
+    _currentPage = 1;
     fetchTickets();
+  }
+
+  void nextPage() {
+    if (_currentPage < totalPages) {
+      _currentPage++;
+      notifyListeners();
+    }
+  }
+
+  void prevPage() {
+    if (_currentPage > 1) {
+      _currentPage--;
+      notifyListeners();
+    }
+  }
+
+  void setPage(int page) {
+    if (page >= 1 && page <= totalPages) {
+      _currentPage = page;
+      notifyListeners();
+    }
   }
 
   Future<void> fetchTickets({int page = 1, String? token}) async {
     _isLoading = true;
     _errorMessage = null;
+    _currentPage = 1;
     notifyListeners();
 
     try {

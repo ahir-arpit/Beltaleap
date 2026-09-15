@@ -18,13 +18,25 @@ class PaymentCollectionController extends ChangeNotifier {
   List<SubscriptionPlan> _subscriptionPlans = [];
   String _roleFilter = 'all'; // all, salesperson, company_agent, support_team
 
+  int _currentPage = 1;
+  final int _itemsPerPage = 10;
+
   bool get isLoading => _isLoading;
   bool get isSubmitting => _isSubmitting;
   String? get errorMessage => _errorMessage;
   String get roleFilter => _roleFilter;
 
+  int get currentPage => _currentPage;
+  int get itemsPerPage => _itemsPerPage;
+  int get totalPages {
+    final filtered = filteredPayments;
+    if (filtered.isEmpty) return 1;
+    return (filtered.length / _itemsPerPage).ceil();
+  }
+  int get totalItems => filteredPayments.length;
+
   List<PaymentCollection> get rawPayments => _payments;
-  List<PaymentCollection> get payments {
+  List<PaymentCollection> get filteredPayments {
     if (_roleFilter == 'all') return _payments;
     return _payments.where((p) {
       final role = p.salesperson?.role.toLowerCase().trim() ?? '';
@@ -39,10 +51,40 @@ class PaymentCollectionController extends ChangeNotifier {
     }).toList();
   }
 
+  List<PaymentCollection> get payments {
+    final filtered = filteredPayments;
+    final startIndex = (_currentPage - 1) * _itemsPerPage;
+    if (startIndex >= filtered.length) return [];
+    return filtered.skip(startIndex).take(_itemsPerPage).toList();
+  }
+
   void setRoleFilter(String filter) {
     _roleFilter = filter;
+    _currentPage = 1;
     notifyListeners();
   }
+
+  void nextPage() {
+    if (_currentPage < totalPages) {
+      _currentPage++;
+      notifyListeners();
+    }
+  }
+
+  void prevPage() {
+    if (_currentPage > 1) {
+      _currentPage--;
+      notifyListeners();
+    }
+  }
+
+  void setPage(int page) {
+    if (page >= 1 && page <= totalPages) {
+      _currentPage = page;
+      notifyListeners();
+    }
+  }
+
   Pagination? get pagination => _pagination;
   List<SubscriptionPlan> get subscriptionPlans => _subscriptionPlans;
 
@@ -52,9 +94,10 @@ class PaymentCollectionController extends ChangeNotifier {
   int get onlineCount => _payments.where((p) => p.paymentType.toLowerCase() == 'online').length;
   int get activeSubscriptions => _payments.where((p) => p.isSubscribed).length;
 
-  Future<void> fetchPaymentCollections({int page = 1, int limit = 10, String? token}) async {
+  Future<void> fetchPaymentCollections({int page = 1, int limit = 100, String? token}) async {
     _isLoading = true;
     _errorMessage = null;
+    _currentPage = 1;
     notifyListeners();
 
     try {
