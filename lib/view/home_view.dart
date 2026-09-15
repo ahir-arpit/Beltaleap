@@ -469,39 +469,202 @@ class _RevenueCardState extends State<_RevenueCard> {
   double? _filteredPercentChange;
   bool _isFetchingFilter = false;
 
+  DateTime? _customStartDate;
+  String _customDateInputText = 'dd-mm-yyyy';
+
   final List<Map<String, String>> _filterOptions = [
     {'label': 'Today', 'key': 'today', 'sub': 'from yesterday'},
     {'label': 'Yesterday', 'key': 'yesterday', 'sub': 'from previous day'},
     {'label': 'This Week', 'key': 'thisWeek', 'sub': 'from last week'},
     {'label': 'This Month', 'key': 'thisMonth', 'sub': 'from last month'},
     {'label': 'This Year', 'key': 'thisYear', 'sub': 'from last year'},
-    {'label': 'Custom Date', 'key': 'custom', 'sub': 'for selected period'},
+    {'label': 'Custom Date', 'key': 'custom', 'sub': 'growth'},
   ];
+
+  Future<void> _fetchRevenueForCustomDate(DateTime picked) async {
+    setState(() {
+      _customStartDate = picked;
+      _customDateInputText = DateFormat('dd-MM-yyyy').format(picked);
+      _isFetchingFilter = true;
+    });
+
+    try {
+      final date = DateFormat('yyyy-MM-dd').format(picked);
+      debugPrint('CUSTOM REVENUE DATE => $date');
+
+      double revenue = 0.0;
+      double growth = 0.0;
+      bool fetchedSuccess = false;
+
+      // 1. Primary: GET /api/dashboard/revenue?filter=custom&date=YYYY-MM-DD
+      try {
+        final data = await ApiService.fetchRevenueData(
+          filter: 'custom',
+          date: date,
+        );
+        debugPrint('CUSTOM REVENUE RESPONSE => $data');
+
+        final totalVal = (data['total'] as num?)?.toDouble() ??
+            (data['revenue'] as num?)?.toDouble() ??
+            double.tryParse(data['total']?.toString() ?? '');
+        if (totalVal != null) {
+          revenue = totalVal;
+          growth = (data['growth'] as num?)?.toDouble() ??
+              (data['percentChange'] as num?)?.toDouble() ??
+              0.0;
+          fetchedSuccess = true;
+        }
+      } catch (e) {
+        debugPrint('fetchRevenueData error => $e');
+      }
+
+      // 2. Secondary: GET /api/dashboard/all-revenue (Transactions breakdown)
+      if (!fetchedSuccess || revenue == 0.0) {
+        try {
+          final data = await ApiService.fetchAllRevenue();
+          final monthlyData = data['monthlyData'] as List? ?? [];
+          double transRevenue = 0.0;
+          bool foundAnyTrans = false;
+
+          for (final month in monthlyData) {
+            if (month is! Map) continue;
+            final transactions = month['transactions'] as List? ?? [];
+            for (final transaction in transactions) {
+              if (transaction is! Map) continue;
+              final rawDate = transaction['date']?.toString();
+              if (rawDate == null || rawDate.isEmpty) continue;
+              final transactionDate = DateTime.tryParse(rawDate);
+              if (transactionDate == null) continue;
+
+              final localDate = transactionDate.toLocal();
+              final transactionDateString =
+                  DateFormat('yyyy-MM-dd').format(localDate);
+
+              if (transactionDateString != date) continue;
+
+              final status =
+                  transaction['status']?.toString().toLowerCase().trim();
+              if (status != null && status != 'paid') continue;
+
+              final amount = (transaction['amount'] as num?)?.toDouble() ??
+                  double.tryParse(transaction['amount']?.toString() ?? '') ??
+                  0.0;
+
+              transRevenue += amount;
+              foundAnyTrans = true;
+            }
+          }
+
+          if (foundAnyTrans) {
+            revenue = transRevenue;
+            growth = 0.0;
+            fetchedSuccess = true;
+          }
+        } catch (e) {
+          debugPrint('fetchAllRevenue error => $e');
+        }
+      }
+
+      // 3. Fallback: Manual invoice fallback calculation
+      if (!fetchedSuccess || revenue == 0.0) {
+        try {
+          final invoices = await ApiService.fetchInvoices();
+          double sum = 0.0;
+          for (final inv in invoices) {
+            if (inv is Map) {
+              final map = Map<String, dynamic>.from(inv);
+              final rawDate =
+                  map['createdAt']?.toString() ?? map['date']?.toString();
+              if (rawDate != null && rawDate.isNotEmpty) {
+                bool matches = false;
+                if (rawDate.startsWith(date) || rawDate.contains(date)) {
+                  matches = true;
+                } else {
+                  final dt = DateTime.tryParse(rawDate);
+                  if (dt != null) {
+                    final utcStr = DateFormat('yyyy-MM-dd').format(dt.toUtc());
+                    final locStr = DateFormat('yyyy-MM-dd').format(dt);
+                    if (utcStr == date || locStr == date) matches = true;
+                  }
+                }
+
+                if (matches) {
+                  double getVal(dynamic v) {
+                    if (v is num) return v.toDouble();
+                    if (v != null) {
+                      final p = double.tryParse(v.toString());
+                      if (p != null) return p;
+                    }
+                    return 0.0;
+                  }
+
+                  double val = getVal(map['total']);
+                  if (val <= 0) val = getVal(map['subtotal']);
+                  if (val <= 0) val = getVal(map['amountPaid']);
+                  if (val <= 0 && map['items'] is List) {
+                    for (final item in map['items']) {
+                      if (item is Map) {
+                        val += getVal(item['total'] ?? item['price']);
+                      }
+                    }
+                  }
+                  sum += val;
+                }
+              }
+            }
+          }
+          if (sum > 0) {
+            revenue = sum;
+            growth = 100.0;
+          }
+        } catch (_) {}
+      }
+
+      debugPrint('FINAL REVENUE [$date] => ₹$revenue, growth => $growth%');
+
+      if (mounted) {
+        setState(() {
+          _filteredRevenue = revenue;
+          _filteredPercentChange = growth;
+        });
+      }
+    } catch (e) {
+      debugPrint('Custom date revenue error: $e');
+    } finally {
+      if (mounted) setState(() => _isFetchingFilter = false);
+    }
+  }
+
+  Future<void> _pickCustomDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _customStartDate ?? DateTime(2026, 9, 1),
+      firstDate: DateTime(2020),
+      lastDate: DateTime.now(),
+      builder: (context, child) {
+        return Theme(
+          data: ThemeData.light().copyWith(
+            colorScheme: const ColorScheme.light(
+              primary: Color(0xFF9333EA),
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+    if (picked == null) return;
+    await _fetchRevenueForCustomDate(picked);
+  }
 
   Future<void> _selectFilter(Map<String, String> option) async {
     if (option['key'] == 'custom') {
-      final picked = await showDateRangePicker(
-        context: context,
-        firstDate: DateTime(2020),
-        lastDate: DateTime.now(),
-        builder: (context, child) {
-          return Theme(
-            data: ThemeData.light().copyWith(
-              colorScheme: const ColorScheme.light(
-                primary: Color(0xFF9333EA),
-              ),
-            ),
-            child: child!,
-          );
-        },
-      );
-      if (picked == null) return;
+      final dateToUse = _customStartDate ?? DateTime(2026, 9, 1);
       setState(() {
-        _selectedFilterLabel =
-            '${DateFormat('dd MMM').format(picked.start)} - ${DateFormat('dd MMM').format(picked.end)}';
+        _selectedFilterLabel = 'Custom Date';
         _selectedFilterKey = 'custom';
-        _isFetchingFilter = true;
       });
+      await _fetchRevenueForCustomDate(dateToUse);
+      return;
     } else {
       setState(() {
         _selectedFilterLabel = option['label']!;
@@ -510,20 +673,43 @@ class _RevenueCardState extends State<_RevenueCard> {
       });
     }
 
+    double extractRevenue(Map<String, dynamic> map) {
+      final candidates = [
+        map['total'],
+        map['revenue'],
+        map['totalRevenue'],
+        map['totalAmount'],
+        map['amount'],
+        if (map['data'] is Map) map['data']['total'],
+        if (map['data'] is Map) map['data']['revenue'],
+        if (map['data'] is Map) map['data']['totalRevenue'],
+      ];
+      for (final c in candidates) {
+        if (c != null && c is num) return c.toDouble();
+      }
+      return 0.0;
+    }
+
+    double extractPercent(Map<String, dynamic> map) {
+      final candidates = [
+        map['percentChange'],
+        map['growth'],
+        map['percentage'],
+        if (map['data'] is Map) map['data']['percentChange'],
+        if (map['data'] is Map) map['data']['growth'],
+      ];
+      for (final c in candidates) {
+        if (c != null && c is num) return c.toDouble();
+      }
+      return 0.0;
+    }
+
     try {
       final data = await ApiService.fetchRevenueData(filter: _selectedFilterKey);
       if (mounted) {
         setState(() {
-          if (data['total'] != null) {
-            _filteredRevenue = (data['total'] as num).toDouble();
-          } else if (data['revenue'] != null) {
-            _filteredRevenue = (data['revenue'] as num).toDouble();
-          }
-          if (data['percentChange'] != null) {
-            _filteredPercentChange = (data['percentChange'] as num).toDouble();
-          } else {
-            _filteredPercentChange = 0.0;
-          }
+          _filteredRevenue = extractRevenue(data);
+          _filteredPercentChange = extractPercent(data);
         });
       }
     } catch (_) {
@@ -678,6 +864,43 @@ class _RevenueCardState extends State<_RevenueCard> {
               ),
             ],
           ),
+          if (_selectedFilterKey == 'custom') ...[
+            const SizedBox(height: 12),
+            GestureDetector(
+              onTap: _pickCustomDate,
+              child: Container(
+                width: double.infinity,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.15),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: Colors.white.withOpacity(0.3),
+                    width: 1,
+                  ),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      _customDateInputText,
+                      style: TextStyle(
+                        color: Colors.white.withOpacity(0.9),
+                        fontSize: 14,
+                        fontWeight: FontWeight.w400,
+                      ),
+                    ),
+                    const Icon(
+                      Icons.calendar_today_outlined,
+                      color: Colors.white,
+                      size: 18,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           RevenueChart(values: stats.revenueChart),
         ],

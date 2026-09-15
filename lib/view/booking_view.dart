@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -27,6 +28,7 @@ class BookingView extends StatefulWidget {
 
 class _BookingViewState extends State<BookingView> {
   String _selectedMainTab = 'Bookings';
+  Timer? _autoRefreshTimer;
 
   // booking.date is DateTime — format it directly
   String _formatBookingDate(DateTime date) {
@@ -51,6 +53,18 @@ class _BookingViewState extends State<BookingView> {
       }
       ctrl.fetchBookings();
     });
+
+    _autoRefreshTimer = Timer.periodic(const Duration(seconds: 10), (_) {
+      if (mounted) {
+        context.read<BookingController>().fetchBookings(showLoading: false);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _autoRefreshTimer?.cancel();
+    super.dispose();
   }
 
   Future<void> _makeCall(String phone) async {

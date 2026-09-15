@@ -296,13 +296,24 @@ class ApiService {
 
   static Future<Map<String, dynamic>> fetchRevenueData({
     String filter = 'today',
+    String? date,
   }) async {
+    var url = ApiConstants.dashboardRevenue(filter);
+    if (date != null && date.isNotEmpty) {
+      url += '&date=$date';
+    }
     final res = await ApiClient.get(
-      Uri.parse(ApiConstants.dashboardRevenue(filter)),
+      Uri.parse(url),
       headers: await _headers(),
     );
+    debugPrint('========== REVENUE API ==========');
+    debugPrint('URL => $url');
+    debugPrint('STATUS => ${res.statusCode}');
+    debugPrint('BODY => ${res.body}');
+    debugPrint('=================================');
     return _handleResponse(res);
   }
+
 
   // updated password
 

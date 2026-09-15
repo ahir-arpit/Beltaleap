@@ -84,21 +84,29 @@ class BookingController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Fix applied: Removed `.cast<BookingModel>()` to avoid runtime casting issues
-  Future<void> fetchBookings() async {
-    _isLoading = true;
-    _error = null;
-    notifyListeners();
+  Future<void> fetchBookings({bool showLoading = true}) async {
+    if (showLoading) {
+      _isLoading = true;
+      _error = null;
+      notifyListeners();
+    }
 
     try {
-      _bookings = await BookingApiService.fetchBookings();
-      _requests = await BookingApiService.fetchRequests();
-      _homeInvites = await BookingApiService.fetchHomeInvites();
+      final newBookings = await BookingApiService.fetchBookings();
+      final newRequests = await BookingApiService.fetchRequests();
+      final newHomeInvites = await BookingApiService.fetchHomeInvites();
+      _bookings = newBookings;
+      _requests = newRequests;
+      _homeInvites = newHomeInvites;
     } catch (e) {
       debugPrint("FETCH BOOKING ERROR: $e");
-      _error = e.toString().replaceFirst('Exception: ', '');
+      if (showLoading) {
+        _error = e.toString().replaceFirst('Exception: ', '');
+      }
     } finally {
-      _isLoading = false;
+      if (showLoading) {
+        _isLoading = false;
+      }
       notifyListeners();
     }
   }

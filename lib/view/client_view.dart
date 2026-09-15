@@ -345,6 +345,7 @@ class _Header extends StatelessWidget {
                         _ActionBtn(
                           icon: Icons.bolt_rounded,
                           label: 'Promote',
+                          bgColor: const Color(0xFFEF4444),
                           onTap: () {
                             showModalBottomSheet(
                               context: context,
@@ -454,11 +455,13 @@ class _ActionBtn extends StatelessWidget {
   final IconData icon;
   final String label;
   final VoidCallback onTap;
+  final Color? bgColor;
 
   const _ActionBtn({
     required this.icon,
     required this.label,
     required this.onTap,
+    this.bgColor,
   });
 
   @override
@@ -468,7 +471,7 @@ class _ActionBtn extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.2),
+          color: bgColor ?? Colors.white.withOpacity(0.2),
           borderRadius: BorderRadius.circular(8),
         ),
         child: Row(
