@@ -177,11 +177,13 @@ class SupportController extends ChangeNotifier {
       debugPrint('Error updating ticket status: $e');
     }
 
+    final now = DateTime.now();
     final index = _tickets.indexWhere((t) => t.id == ticketId);
     if (index != -1) {
       final old = _tickets[index];
       _tickets[index] = SupportTicket(
         id: old.id,
+        ticketId: old.ticketId,
         subject: old.subject,
         description: old.description,
         category: old.category,
@@ -189,8 +191,11 @@ class SupportController extends ChangeNotifier {
         status: cleanStatus,
         user: old.user,
         business: old.business,
+        assignedTo: old.assignedTo,
         createdAt: old.createdAt,
-        updatedAt: DateTime.now(),
+        updatedAt: now,
+        resolvedAt: cleanStatus == 'resolved' ? (old.resolvedAt ?? now) : old.resolvedAt,
+        lockedAt: old.lockedAt,
         responses: old.responses,
       );
     }
@@ -198,6 +203,7 @@ class SupportController extends ChangeNotifier {
     if (_selectedTicket != null && _selectedTicket!.id == ticketId) {
       _selectedTicket = SupportTicket(
         id: _selectedTicket!.id,
+        ticketId: _selectedTicket!.ticketId,
         subject: _selectedTicket!.subject,
         description: _selectedTicket!.description,
         category: _selectedTicket!.category,
@@ -205,8 +211,11 @@ class SupportController extends ChangeNotifier {
         status: cleanStatus,
         user: _selectedTicket!.user,
         business: _selectedTicket!.business,
+        assignedTo: _selectedTicket!.assignedTo,
         createdAt: _selectedTicket!.createdAt,
-        updatedAt: DateTime.now(),
+        updatedAt: now,
+        resolvedAt: cleanStatus == 'resolved' ? (_selectedTicket!.resolvedAt ?? now) : _selectedTicket!.resolvedAt,
+        lockedAt: _selectedTicket!.lockedAt,
         responses: _selectedTicket!.responses,
       );
     }
@@ -240,18 +249,32 @@ class SupportController extends ChangeNotifier {
             : newResp;
         currentResponses.add(addedResponse);
 
+        final newStatus = _selectedTicket!.status.toLowerCase() == 'open'
+            ? 'in_progress'
+            : _selectedTicket!.status;
+
         _selectedTicket = SupportTicket(
           id: _selectedTicket!.id,
+          ticketId: _selectedTicket!.ticketId,
           subject: _selectedTicket!.subject,
           description: _selectedTicket!.description,
           category: _selectedTicket!.category,
           priority: _selectedTicket!.priority,
-          status: _selectedTicket!.status,
+          status: newStatus,
           createdAt: _selectedTicket!.createdAt,
           updatedAt: DateTime.now(),
+          resolvedAt: _selectedTicket!.resolvedAt,
+          lockedAt: _selectedTicket!.lockedAt,
           user: _selectedTicket!.user,
+          business: _selectedTicket!.business,
+          assignedTo: _selectedTicket!.assignedTo,
           responses: currentResponses,
         );
+
+        final index = _tickets.indexWhere((t) => t.id == ticketId);
+        if (index != -1) {
+          _tickets[index] = _selectedTicket!;
+        }
       }
 
       _isReplying = false;

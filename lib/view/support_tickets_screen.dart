@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../controller/auth_controller.dart';
@@ -26,7 +27,7 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
   void _showCreateTicketDialog(BuildContext context, SupportController controller) {
     final subjectCtrl = TextEditingController();
     final descCtrl = TextEditingController();
-    String category = 'account';
+    String category = 'technical';
     String priority = 'medium';
 
     showDialog(
@@ -82,11 +83,10 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
                                 contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
                               ),
                               items: const [
-                                DropdownMenuItem(value: 'account', child: Text('Account', overflow: TextOverflow.ellipsis)),
                                 DropdownMenuItem(value: 'technical', child: Text('Technical', overflow: TextOverflow.ellipsis)),
-                                DropdownMenuItem(value: 'payment', child: Text('Payment', overflow: TextOverflow.ellipsis)),
-                                DropdownMenuItem(value: 'booking', child: Text('Booking', overflow: TextOverflow.ellipsis)),
-                                DropdownMenuItem(value: 'subscription', child: Text('Subscription', overflow: TextOverflow.ellipsis)),
+                                DropdownMenuItem(value: 'billing', child: Text('Billing', overflow: TextOverflow.ellipsis)),
+                                DropdownMenuItem(value: 'feature_request', child: Text('Feature Request', overflow: TextOverflow.ellipsis)),
+                                DropdownMenuItem(value: 'bug_report', child: Text('Bug Report', overflow: TextOverflow.ellipsis)),
                                 DropdownMenuItem(value: 'other', child: Text('Other', overflow: TextOverflow.ellipsis)),
                               ],
                               onChanged: (val) {
@@ -613,6 +613,37 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
                     spacing: 6,
                     runSpacing: 4,
                     children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF1F5F9),
+                          borderRadius: BorderRadius.circular(4),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              ticket.displayTicketId,
+                              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
+                            ),
+                            const SizedBox(width: 4),
+                            InkWell(
+                              onTap: () {
+                                Clipboard.setData(ClipboardData(text: ticket.displayTicketId));
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text('Copied Ticket ID: ${ticket.displayTicketId}'),
+                                    duration: const Duration(seconds: 2),
+                                    behavior: SnackBarBehavior.floating,
+                                  ),
+                                );
+                              },
+                              child: const Icon(Icons.copy, size: 10, color: Color(0xFF64748B)),
+                            ),
+                          ],
+                        ),
+                      ),
                       Text(
                         ticket.user.name.isNotEmpty ? ticket.user.name : 'User',
                         style: const TextStyle(fontSize: 12, color: Color(0xFF64748B), fontWeight: FontWeight.w500),

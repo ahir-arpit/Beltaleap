@@ -94,6 +94,7 @@ class TicketResponse {
 
 class SupportTicket {
   final String id;
+  final String ticketId;
   final String subject;
   final String description;
   final String category;
@@ -102,13 +103,17 @@ class SupportTicket {
 
   final TicketUser user;
   final TicketBusiness? business;
+  final TicketUser? assignedTo;
 
   final DateTime? createdAt;
   final DateTime? updatedAt;
+  final DateTime? resolvedAt;
+  final DateTime? lockedAt;
   final List<TicketResponse> responses;
 
   SupportTicket({
     required this.id,
+    this.ticketId = '',
     required this.subject,
     required this.description,
     required this.category,
@@ -116,14 +121,20 @@ class SupportTicket {
     required this.status,
     required this.user,
     this.business,
+    this.assignedTo,
     this.createdAt,
     this.updatedAt,
+    this.resolvedAt,
+    this.lockedAt,
     required this.responses,
   });
+
+  String get displayTicketId => ticketId.isNotEmpty ? ticketId : id;
 
   factory SupportTicket.fromJson(Map<String, dynamic> json) {
     return SupportTicket(
       id: json['_id']?.toString() ?? json['id']?.toString() ?? '',
+      ticketId: json['ticketId']?.toString() ?? '',
       subject: json['subject']?.toString() ?? '',
       description: json['description']?.toString() ?? '',
       category: json['category']?.toString() ?? '',
@@ -156,12 +167,35 @@ class SupportTicket {
                 )
               : null),
 
+      assignedTo: json['assignedTo'] is Map
+          ? TicketUser.fromJson(
+              json['assignedTo'] is Map<String, dynamic>
+                  ? json['assignedTo'] as Map<String, dynamic>
+                  : Map<String, dynamic>.from(json['assignedTo'] as Map),
+            )
+          : (json['assignedTo'] != null && json['assignedTo'].toString().isNotEmpty
+              ? TicketUser(
+                  id: json['assignedTo'].toString(),
+                  name: 'Support Agent',
+                  email: '',
+                  role: 'support',
+                )
+              : null),
+
       createdAt: json['createdAt'] != null
           ? DateTime.tryParse(json['createdAt'].toString())
           : null,
 
       updatedAt: json['updatedAt'] != null
           ? DateTime.tryParse(json['updatedAt'].toString())
+          : null,
+
+      resolvedAt: json['resolvedAt'] != null
+          ? DateTime.tryParse(json['resolvedAt'].toString())
+          : null,
+
+      lockedAt: json['lockedAt'] != null
+          ? DateTime.tryParse(json['lockedAt'].toString())
           : null,
 
       responses: (json['responses'] is List)
