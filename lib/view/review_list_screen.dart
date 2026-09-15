@@ -318,10 +318,12 @@ class _ReviewListScreenState extends State<ReviewListScreen> {
                       }
                       final business = bCtrl.businessModel;
 
-                      final String bId =
-                          (business?.id != null && business!.id!.isNotEmpty)
+                      final String bId = (user?.effectiveBusinessId != null &&
+                              user!.effectiveBusinessId.isNotEmpty)
+                          ? user.effectiveBusinessId
+                          : ((business?.id != null && business!.id!.isNotEmpty)
                               ? business.id!
-                              : (user?.businessId ?? '');
+                              : '');
 
                       final String bName = (business?.businessName != null &&
                               business!.businessName!.isNotEmpty)

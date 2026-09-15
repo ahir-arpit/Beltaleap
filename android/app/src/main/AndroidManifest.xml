@@ -15,7 +15,7 @@
         tools:replace="android:maxSdkVersion"/>
 
     <application
-        android:label="Beautyleap App"
+        android:label="BeltaLeap"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
 

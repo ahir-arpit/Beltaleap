@@ -83,30 +83,32 @@ class _SupportTicketDetailScreenState extends State<SupportTicketDetailScreen> {
         ],
       ),
       body: SafeArea(
-        child: controller.isLoading || ticket == null
+        child: controller.isLoading && ticket == null
             ? const Center(child: CircularProgressIndicator(color: Color(0xFF9333EA)))
-            : Column(
-                children: [
-                  Expanded(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // Ticket Info Card (Matching Screenshot 2)
-                          _buildTicketInfoCard(context, ticket, controller),
-                          const SizedBox(height: 16),
-
-                          // Responses Container (Matching Screenshot 2)
-                          _buildResponsesCard(ticket),
-                        ],
+            : RefreshIndicator(
+                color: const Color(0xFF9333EA),
+                onRefresh: () async {
+                  await controller.fetchTicketDetail(widget.ticketId);
+                },
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: SingleChildScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (ticket != null) _buildTicketInfoCard(context, ticket, controller),
+                            const SizedBox(height: 16),
+                            if (ticket != null) _buildResponsesCard(ticket),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-
-                  // Reply Box Card (Matching Screenshot 2)
-                  _buildReplyInputBox(context, ticket, controller),
-                ],
+                    if (ticket != null) _buildReplyInputBox(context, ticket, controller),
+                  ],
+                ),
               ),
       ),
     );

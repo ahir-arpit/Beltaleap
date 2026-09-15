@@ -8,6 +8,7 @@ import 'package:salon_app/controller/client_controller.dart';
 import 'package:salon_app/model/client_model.dart';
 import 'package:salon_app/model/booking_model.dart' hide ClientModel;
 import 'package:salon_app/controller/auth_controller.dart';
+import 'package:salon_app/services/api_services.dart';
 import 'package:salon_app/controller/review_controller.dart';
 import 'package:salon_app/utils/app_colours.dart';
 import 'package:salon_app/view/ai_menter_screen.dart';
@@ -18,6 +19,7 @@ import 'package:salon_app/view/client_view.dart';
 import 'package:salon_app/view/create_invoice.dart';
 import 'package:salon_app/view/invoice_view.dart';
 import 'package:salon_app/utils/language_dialog.dart';
+import 'package:salon_app/controller/language_controller.dart';
 import 'package:salon_app/view/profile_screen.dart';
 import 'package:salon_app/view/revenue_chart.dart';
 import 'package:salon_app/view/revenue_view.dart';
@@ -300,7 +302,10 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
                 ),
                 const SizedBox(width: 8),
                 _HeaderBtn(
-                  child: const Text('🇬🇧', style: TextStyle(fontSize: 18)),
+                  child: Text(
+                    context.watch<LanguageController>().isMarathi ? '🇮🇳' : '🇬🇧',
+                    style: const TextStyle(fontSize: 18),
+                  ),
                   onTap: () => showLanguageSelectionDialog(context),
                 ),
                 const SizedBox(width: 8),
@@ -449,14 +454,148 @@ class _HeaderBtn extends StatelessWidget {
 }
 
 // ── Revenue Card ─────────────────────────────────────────────
-class _RevenueCard extends StatelessWidget {
+class _RevenueCard extends StatefulWidget {
   final DashboardController ctrl;
   const _RevenueCard({required this.ctrl});
 
   @override
+  State<_RevenueCard> createState() => _RevenueCardState();
+}
+
+class _RevenueCardState extends State<_RevenueCard> {
+  String _selectedFilterLabel = 'Today';
+  String _selectedFilterKey = 'today';
+  double? _filteredRevenue;
+  double? _filteredPercentChange;
+  bool _isFetchingFilter = false;
+
+  final List<Map<String, String>> _filterOptions = [
+    {'label': 'Today', 'key': 'today', 'sub': 'from yesterday'},
+    {'label': 'Yesterday', 'key': 'yesterday', 'sub': 'from previous day'},
+    {'label': 'This Week', 'key': 'thisWeek', 'sub': 'from last week'},
+    {'label': 'This Month', 'key': 'thisMonth', 'sub': 'from last month'},
+    {'label': 'This Year', 'key': 'thisYear', 'sub': 'from last year'},
+    {'label': 'Custom Date', 'key': 'custom', 'sub': 'for selected period'},
+  ];
+
+  Future<void> _selectFilter(Map<String, String> option) async {
+    if (option['key'] == 'custom') {
+      final picked = await showDateRangePicker(
+        context: context,
+        firstDate: DateTime(2020),
+        lastDate: DateTime.now(),
+        builder: (context, child) {
+          return Theme(
+            data: ThemeData.light().copyWith(
+              colorScheme: const ColorScheme.light(
+                primary: Color(0xFF9333EA),
+              ),
+            ),
+            child: child!,
+          );
+        },
+      );
+      if (picked == null) return;
+      setState(() {
+        _selectedFilterLabel =
+            '${DateFormat('dd MMM').format(picked.start)} - ${DateFormat('dd MMM').format(picked.end)}';
+        _selectedFilterKey = 'custom';
+        _isFetchingFilter = true;
+      });
+    } else {
+      setState(() {
+        _selectedFilterLabel = option['label']!;
+        _selectedFilterKey = option['key']!;
+        _isFetchingFilter = true;
+      });
+    }
+
+    try {
+      final data = await ApiService.fetchRevenueData(filter: _selectedFilterKey);
+      if (mounted) {
+        setState(() {
+          if (data['total'] != null) {
+            _filteredRevenue = (data['total'] as num).toDouble();
+          } else if (data['revenue'] != null) {
+            _filteredRevenue = (data['revenue'] as num).toDouble();
+          }
+          if (data['percentChange'] != null) {
+            _filteredPercentChange = (data['percentChange'] as num).toDouble();
+          } else {
+            _filteredPercentChange = 0.0;
+          }
+        });
+      }
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _isFetchingFilter = false);
+    }
+  }
+
+  void _showFilterSheet() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: _filterOptions.map((opt) {
+              final isSelected = opt['label'] == _selectedFilterLabel ||
+                  opt['key'] == _selectedFilterKey;
+              return InkWell(
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _selectFilter(opt);
+                },
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  width: double.infinity,
+                  padding:
+                      const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+                  margin: const EdgeInsets.only(bottom: 6),
+                  decoration: BoxDecoration(
+                    color: isSelected
+                        ? const Color(0xFF9333EA)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    opt['label']!,
+                    style: TextStyle(
+                      color:
+                          isSelected ? Colors.white : const Color(0xFF374151),
+                      fontSize: 14,
+                      fontWeight:
+                          isSelected ? FontWeight.w600 : FontWeight.w500,
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        );
+      },
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     final fmt = NumberFormat.currency(locale: 'en_IN', symbol: '₹');
-    final stats = ctrl.stats;
+    final stats = widget.ctrl.stats;
+    final currentRevenue = _filteredRevenue ??
+        (_selectedFilterKey == 'today'
+            ? stats.todayRevenue
+            : stats.monthlyRevenue);
+    final currentPercent = _filteredPercentChange ?? stats.percentChange;
+    final currentSub = _filterOptions.firstWhere(
+      (o) => o['key'] == _selectedFilterKey,
+      orElse: () => _filterOptions[0],
+    )['sub']!;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -473,23 +612,51 @@ class _RevenueCard extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Today',
-                    style: TextStyle(
-                      color: Colors.white.withOpacity(0.8),
-                      fontSize: 12,
+                  GestureDetector(
+                    onTap: _showFilterSheet,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          _selectedFilterLabel,
+                          style: TextStyle(
+                            color: Colors.white.withOpacity(0.9),
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Icon(
+                          Icons.keyboard_arrow_down,
+                          color: Colors.white.withOpacity(0.9),
+                          size: 18,
+                        ),
+                      ],
                     ),
                   ),
-                  Text(
-                    fmt.format(stats.todayRevenue),
-                    style: GoogleFonts.montserrat(
-                      color: Colors.white,
-                      fontSize: 28,
-                      fontWeight: FontWeight.bold,
+                  const SizedBox(height: 4),
+                  if (_isFetchingFilter)
+                    const SizedBox(
+                      height: 32,
+                      width: 32,
+                      child: Center(
+                        child: CircularProgressIndicator(
+                          color: Colors.white,
+                          strokeWidth: 2,
+                        ),
+                      ),
+                    )
+                  else
+                    Text(
+                      fmt.format(currentRevenue),
+                      style: GoogleFonts.montserrat(
+                        color: Colors.white,
+                        fontSize: 28,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
-                  ),
                   Text(
-                    '${stats.percentChange >= 0 ? '+' : ''}${stats.percentChange.toStringAsFixed(1)}% from yesterday',
+                    '${currentPercent >= 0 ? '+' : ''}${currentPercent.toStringAsFixed(1)}% $currentSub',
                     style: TextStyle(
                       color: Colors.white.withOpacity(0.85),
                       fontSize: 12,

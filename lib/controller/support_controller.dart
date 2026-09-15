@@ -102,19 +102,24 @@ class SupportController extends ChangeNotifier {
   }
 
   Future<void> fetchTicketDetail(String ticketId, {String? token}) async {
-    _isLoading = _selectedTicket == null;
-    _errorMessage = null;
-
     final index = _tickets.indexWhere((t) => t.id == ticketId);
     if (index != -1) {
       _selectedTicket = _tickets[index];
+    } else if (_selectedTicket?.id != ticketId) {
+      _selectedTicket = null;
     }
+
+    _isLoading = _selectedTicket == null;
+    _errorMessage = null;
     notifyListeners();
 
     try {
       final detail = await _api.getTicketById(ticketId, token: token);
       if (detail != null) {
         _selectedTicket = detail;
+        if (index != -1) {
+          _tickets[index] = detail;
+        }
       }
     } catch (e) {
       debugPrint('Error fetching ticket detail: $e');

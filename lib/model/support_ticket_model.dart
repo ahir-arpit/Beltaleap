@@ -130,19 +130,31 @@ class SupportTicket {
       priority: json['priority']?.toString() ?? '',
       status: json['status']?.toString() ?? '',
 
-      user: TicketUser.fromJson(
-        json['user'] is Map<String, dynamic>
-            ? json['user'] as Map<String, dynamic>
-            : (json['user'] is Map ? Map<String, dynamic>.from(json['user'] as Map) : {}),
-      ),
+      user: json['user'] is Map
+          ? TicketUser.fromJson(
+              json['user'] is Map<String, dynamic>
+                  ? json['user'] as Map<String, dynamic>
+                  : Map<String, dynamic>.from(json['user'] as Map),
+            )
+          : TicketUser(
+              id: json['user']?.toString() ?? '',
+              name: 'User',
+              email: '',
+              role: '',
+            ),
 
-      business: json['business'] != null
+      business: json['business'] is Map
           ? TicketBusiness.fromJson(
               json['business'] is Map<String, dynamic>
                   ? json['business'] as Map<String, dynamic>
                   : Map<String, dynamic>.from(json['business'] as Map),
             )
-          : null,
+          : (json['business'] != null && json['business'].toString().isNotEmpty
+              ? TicketBusiness(
+                  id: json['business'].toString(),
+                  businessName: '',
+                )
+              : null),
 
       createdAt: json['createdAt'] != null
           ? DateTime.tryParse(json['createdAt'].toString())
@@ -152,13 +164,17 @@ class SupportTicket {
           ? DateTime.tryParse(json['updatedAt'].toString())
           : null,
 
-      responses: (json['responses'] as List? ?? [])
-          .map(
-            (e) => TicketResponse.fromJson(
-              e is Map<String, dynamic> ? e : Map<String, dynamic>.from(e as Map),
-            ),
-          )
-          .toList(),
+      responses: (json['responses'] is List)
+          ? (json['responses'] as List)
+              .map(
+                (e) => TicketResponse.fromJson(
+                  e is Map<String, dynamic>
+                      ? e
+                      : (e is Map ? Map<String, dynamic>.from(e) : <String, dynamic>{}),
+                ),
+              )
+              .toList()
+          : [],
     );
   }
 }
@@ -257,7 +273,9 @@ class CreateTicketRequest {
   Map<String, dynamic> toJson() {
     return {
       'subject': subject,
+      'title': subject,
       'description': description,
+      'message': description,
       'category': category.isEmpty ? 'technical' : category,
       'priority': priority.isEmpty ? 'medium' : priority,
     };

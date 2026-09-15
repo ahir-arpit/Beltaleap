@@ -85,7 +85,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       profile: map,
       onShare: () {
         final user = context.read<AuthController>().user;
-        final String bId = user?.id ?? '';
+        final String bId = user?.effectiveBusinessId ?? '';
         if (bId.isNotEmpty) {
           Navigator.push(
             context,

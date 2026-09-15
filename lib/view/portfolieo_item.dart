@@ -222,10 +222,12 @@ class _PortfolioPageState extends State<PortfolioScreen> {
                   final user = context.read<AuthController>().user;
                   final business =
                       context.read<BusinessController>().businessModel;
-                  final String bId =
-                      (business?.id != null && business!.id!.isNotEmpty)
+                  final String bId = (user?.effectiveBusinessId != null &&
+                          user!.effectiveBusinessId.isNotEmpty)
+                      ? user.effectiveBusinessId
+                      : ((business?.id != null && business!.id!.isNotEmpty)
                           ? business.id!
-                          : (user?.id ?? '');
+                          : '');
                   if (bId.isNotEmpty) {
                     Navigator.push(
                       context,

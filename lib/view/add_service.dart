@@ -7,6 +7,7 @@ import 'package:salon_app/controller/auth_controller.dart';
 import 'package:salon_app/controller/service_controller.dart';
 import 'package:salon_app/model/service_model.dart';
 import 'package:salon_app/services/api_services.dart';
+import 'package:salon_app/services/shop_service.dart';
 import 'package:salon_app/utils/permission_guard.dart';
 import 'package:salon_app/widgets/permission_dialogs.dart';
 
@@ -193,10 +194,11 @@ class _AddItemSheetState extends State<_AddItemSheet> {
     setState(() => _isSubmitting = true);
 
     try {
-      try {
-        await context.read<AddServicecontroller>().deleteItem(item.id);
-      } catch (_) {
-        await ApiService.deleteService(item.id);
+      final isShop = item.type.toLowerCase() == 'shop' || item.type.toLowerCase() == 'product';
+      if (isShop) {
+        await ShopService().deleteShopItem(item.id, type: item.type);
+      } else {
+        await context.read<AddServicecontroller>().deleteItem(item.id, type: item.type);
       }
 
       if (mounted) {
@@ -317,16 +319,12 @@ class _AddItemSheetState extends State<_AddItemSheet> {
                     // Type
                     const _FormLabel('Type'),
                     _FormDropdown(
-                      value: ['service', 'product', 'package', 'class', 'session', 'post'].contains(_type)
+                      value: ['service', 'package'].contains(_type)
                           ? _type
                           : 'service',
                       items: const {
                         'service': 'Service',
-                        'product': 'Product',
                         'package': 'Package',
-                        'class': 'Class',
-                        'session': 'Session',
-                        'post': 'Post',
                       },
                       onChanged: (v) => setState(() => _type = v!),
                     ),

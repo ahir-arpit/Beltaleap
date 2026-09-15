@@ -41,10 +41,10 @@ class _ReviewQRScreenState extends State<ReviewQRScreen> {
       }
       final b = businessCtrl.businessModel;
       final user = context.read<AuthController>().user;
-      final resolvedId = (b?.id != null && b!.id!.isNotEmpty)
-          ? b.id
-          : ((user?.businessId != null && user!.businessId!.isNotEmpty)
-              ? user.businessId
+      final resolvedId = (user?.effectiveBusinessId != null && user!.effectiveBusinessId.isNotEmpty)
+          ? user.effectiveBusinessId
+          : ((b?.id != null && b!.id!.isNotEmpty)
+              ? b.id
               : null);
 
       if (mounted && resolvedId != null && resolvedId.isNotEmpty) {

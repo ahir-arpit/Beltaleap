@@ -10,8 +10,6 @@ import 'package:salon_app/services/api_services.dart';
 import 'package:salon_app/utils/permission_guard.dart';
 import 'package:salon_app/widgets/permission_dialogs.dart';
 
-
-
 class _InvoiceItem {
   final ServiceProductItem service; // from ServicesProductsController
   int quantity;
@@ -20,7 +18,6 @@ class _InvoiceItem {
 
   double get total => service.price * quantity;
 }
-
 
 class CreateInvoiceView extends StatefulWidget {
   final ClientModel? client;
@@ -31,7 +28,6 @@ class CreateInvoiceView extends StatefulWidget {
 }
 
 class _CreateInvoiceViewState extends State<CreateInvoiceView> {
-
   // ── Local State ─────────────────────────────────────────────────────────────
 
   // STEP 1 / STEP 2 tab toggle
@@ -42,7 +38,7 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
 
   // STEP 2: new client inputs
   // ✅ ClientController.addClient() uses these values on generateInvoice
-  final TextEditingController _clientNameCtrl  = TextEditingController();
+  final TextEditingController _clientNameCtrl = TextEditingController();
   final TextEditingController _clientPhoneCtrl = TextEditingController();
 
   // Search input for existing client tab
@@ -62,7 +58,9 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
 
   // Payment status — matches your API values
   String _paymentStatus = 'Pending';
-  final TextEditingController _paidAmountCtrl = TextEditingController(text: '0');
+  final TextEditingController _paidAmountCtrl = TextEditingController(
+    text: '0',
+  );
 
   bool _isSubmitting = false;
 
@@ -98,7 +96,7 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
     final clientValid = _isExistingTab
         ? _selectedClient != null
         : _clientNameCtrl.text.trim().isNotEmpty &&
-          _clientPhoneCtrl.text.trim().isNotEmpty;
+              _clientPhoneCtrl.text.trim().isNotEmpty;
     return clientValid && _invoiceItems.isNotEmpty && !_isSubmitting;
   }
 
@@ -133,8 +131,6 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
     super.dispose();
   }
 
-  
-
   void _validateDiscountInput() {
     final text = _discountCtrl.text.trim();
     if (text.isEmpty) return;
@@ -160,7 +156,9 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
     } else {
       final maxAmount = _subtotal;
       if (value > maxAmount) {
-        final capped = maxAmount.toStringAsFixed(maxAmount == maxAmount.roundToDouble() ? 0 : 2);
+        final capped = maxAmount.toStringAsFixed(
+          maxAmount == maxAmount.roundToDouble() ? 0 : 2,
+        );
         _discountCtrl.text = capped;
         _discountCtrl.selection = TextSelection.fromPosition(
           TextPosition(offset: _discountCtrl.text.length),
@@ -217,7 +215,9 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
       if (discount < 0 || discount > _subtotal) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Discount cannot be more than ₹${_subtotal.toStringAsFixed(0)}'),
+            content: Text(
+              'Discount cannot be more than ₹${_subtotal.toStringAsFixed(0)}',
+            ),
             backgroundColor: Colors.redAccent,
           ),
         );
@@ -265,19 +265,23 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
 
       if (clientId.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Please select or create a client first')),
+          const SnackBar(
+            content: Text('Please select or create a client first'),
+          ),
         );
         return;
       }
 
-      final statusStr = _paymentStatus.toLowerCase(); // 'paid' | 'partial' | 'pending'
+      final statusStr = _paymentStatus
+          .toLowerCase(); // 'paid' | 'partial' | 'pending'
       final gstVal = double.tryParse(_gstCtrl.text) ?? 0.0;
       final discountVal = double.tryParse(_discountCtrl.text) ?? 0.0;
 
       final Map<String, dynamic> body = {
         'client': clientId,
         'items': _invoiceItems.map((i) {
-          final isShopProduct = i.service.type.toLowerCase().contains('shop') ||
+          final isShopProduct =
+              i.service.type.toLowerCase().contains('shop') ||
               i.service.type.toLowerCase().contains('product');
           return {
             'service': i.service.id,
@@ -291,8 +295,8 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
         'amountPaid': statusStr == 'paid'
             ? _totalAmount
             : (statusStr == 'partial'
-                ? (double.tryParse(_paidAmountCtrl.text) ?? 0.0)
-                : 0.0),
+                  ? (double.tryParse(_paidAmountCtrl.text) ?? 0.0)
+                  : 0.0),
         'paymentMethod': 'cash',
         'gstRate': gstVal,
       };
@@ -336,7 +340,10 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.only(
-            left: 8, right: 8, top: 8, bottom: 100,
+            left: 8,
+            right: 8,
+            top: 8,
+            bottom: 100,
           ),
           child: Column(
             children: [
@@ -395,38 +402,47 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-
           // Back + Title
           Row(
             children: [
               GestureDetector(
                 onTap: () => Navigator.pop(context),
                 child: Container(
-                  width: 32, height: 32,
+                  width: 32,
+                  height: 32,
                   decoration: BoxDecoration(
                     color: Colors.white.withOpacity(0.2),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: const Icon(Icons.chevron_left,
-                      color: Colors.white, size: 20),
+                  child: const Icon(
+                    Icons.chevron_left,
+                    color: Colors.white,
+                    size: 20,
+                  ),
                 ),
               ),
               const SizedBox(width: 12),
               const Text(
                 'Create Invoice',
                 style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold),
+                  color: Colors.white,
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ],
           ),
 
           const SizedBox(height: 16),
 
-          const Text('Select Client',
-              style: TextStyle(color: Colors.white70,
-                  fontSize: 13, fontWeight: FontWeight.w500)),
+          const Text(
+            'Select Client',
+            style: TextStyle(
+              color: Colors.white70,
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
 
           const SizedBox(height: 8),
 
@@ -439,7 +455,6 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
             ),
             child: Row(
               children: [
-
                 // STEP 1: Existing Client Tab
                 Expanded(
                   child: GestureDetector(
@@ -459,15 +474,19 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       decoration: BoxDecoration(
                         color: _isExistingTab
-                            ? Colors.white : Colors.transparent,
+                            ? Colors.white
+                            : Colors.transparent,
                         borderRadius: BorderRadius.circular(8),
                       ),
                       alignment: Alignment.center,
-                      child: Text('Existing',
+                      child: Text(
+                        'Existing',
                         style: TextStyle(
                           color: _isExistingTab
-                              ? const Color(0xFF6B21A8) : Colors.white,
-                          fontWeight: FontWeight.w600, fontSize: 13,
+                              ? const Color(0xFF6B21A8)
+                              : Colors.white,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
                         ),
                       ),
                     ),
@@ -488,15 +507,19 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       decoration: BoxDecoration(
                         color: !_isExistingTab
-                            ? Colors.white : Colors.transparent,
+                            ? Colors.white
+                            : Colors.transparent,
                         borderRadius: BorderRadius.circular(8),
                       ),
                       alignment: Alignment.center,
-                      child: Text('New Client',
+                      child: Text(
+                        'New Client',
                         style: TextStyle(
                           color: !_isExistingTab
-                              ? const Color(0xFF6B21A8) : Colors.white,
-                          fontWeight: FontWeight.w600, fontSize: 13,
+                              ? const Color(0xFF6B21A8)
+                              : Colors.white,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
                         ),
                       ),
                     ),
@@ -510,7 +533,6 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
 
           // ── STEP 1: Existing Client — Search + Results ─────────────────────
           if (_isExistingTab) ...[
-
             // Search input
             // ✅ ClientController.setSearch(query) → filters ClientController.clients
             _buildGlassInput(
@@ -528,7 +550,9 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
               const SizedBox(height: 8),
               Container(
                 padding: const EdgeInsets.symmetric(
-                    horizontal: 12, vertical: 8),
+                  horizontal: 12,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.white.withOpacity(0.25),
                   borderRadius: BorderRadius.circular(10),
@@ -542,15 +566,19 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
                         // ✅ ClientModel.name + ClientModel.phone
                         '${_selectedClient!.name}${_selectedClient!.phone.isNotEmpty ? '  •  ${_selectedClient!.phone}' : ''}',
                         style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500),
+                          color: Colors.white,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ),
                     GestureDetector(
                       onTap: () => setState(() => _selectedClient = null),
-                      child: const Icon(Icons.close,
-                          color: Colors.white70, size: 16),
+                      child: const Icon(
+                        Icons.close,
+                        color: Colors.white70,
+                        size: 16,
+                      ),
                     ),
                   ],
                 ),
@@ -567,8 +595,11 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
                     return const Padding(
                       padding: EdgeInsets.symmetric(vertical: 8),
                       child: Center(
-                          child: CircularProgressIndicator(
-                              color: Colors.white, strokeWidth: 2)),
+                        child: CircularProgressIndicator(
+                          color: Colors.white,
+                          strokeWidth: 2,
+                        ),
+                      ),
                     );
                   }
 
@@ -578,10 +609,13 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
                   if (results.isEmpty) {
                     return Padding(
                       padding: const EdgeInsets.only(top: 8),
-                      child: Text('No clients found',
-                          style: TextStyle(
-                              color: Colors.white.withOpacity(0.7),
-                              fontSize: 12)),
+                      child: Text(
+                        'No clients found',
+                        style: TextStyle(
+                          color: Colors.white.withOpacity(0.7),
+                          fontSize: 12,
+                        ),
+                      ),
                     );
                   }
 
@@ -607,22 +641,28 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
                             child: Text(
                               // ✅ ClientModel.name first letter
                               client.name.isNotEmpty
-                                  ? client.name[0].toUpperCase() : '?',
+                                  ? client.name[0].toUpperCase()
+                                  : '?',
                               style: const TextStyle(
-                                  color: Color(0xFF6B21A8),
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 13),
+                                color: Color(0xFF6B21A8),
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                              ),
                             ),
                           ),
                           title: Text(
                             client.name, // ✅ ClientModel.name
                             style: const TextStyle(
-                                fontSize: 13, fontWeight: FontWeight.w500),
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
                           subtitle: Text(
                             client.phone, // ✅ ClientModel.phone
                             style: const TextStyle(
-                                fontSize: 11, color: Color(0xFF9CA3AF)),
+                              fontSize: 11,
+                              color: Color(0xFF9CA3AF),
+                            ),
                           ),
                           onTap: () {
                             // ✅ Select this ClientModel as invoice client
@@ -673,15 +713,29 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
         double totalPaid = 0.0;
 
         for (final inv in invoices) {
-          final status = (inv['paymentStatus'] ?? inv['status'] ?? '').toString().toLowerCase();
-          final tot = double.tryParse((inv['total'] ?? inv['totalAmount'] ?? inv['amount'] ?? 0).toString()) ?? 0.0;
-          final paid = double.tryParse((inv['amountPaid'] ?? (status == 'paid' ? tot : 0)).toString()) ?? 0.0;
+          final status = (inv['paymentStatus'] ?? inv['status'] ?? '')
+              .toString()
+              .toLowerCase();
+          final tot =
+              double.tryParse(
+                (inv['total'] ?? inv['totalAmount'] ?? inv['amount'] ?? 0)
+                    .toString(),
+              ) ??
+              0.0;
+          final paid =
+              double.tryParse(
+                (inv['amountPaid'] ?? (status == 'paid' ? tot : 0)).toString(),
+              ) ??
+              0.0;
 
           totalBilled += tot;
           totalPaid += paid;
         }
 
-        final double pendingAmount = (totalBilled - totalPaid).clamp(0.0, double.infinity);
+        final double pendingAmount = (totalBilled - totalPaid).clamp(
+          0.0,
+          double.infinity,
+        );
 
         return Container(
           width: double.infinity,
@@ -696,7 +750,11 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
             children: [
               Row(
                 children: const [
-                  Icon(Icons.monetization_on_outlined, size: 16, color: Color(0xFFB45309)),
+                  Icon(
+                    Icons.monetization_on_outlined,
+                    size: 16,
+                    color: Color(0xFFB45309),
+                  ),
                   SizedBox(width: 6),
                   Text(
                     'Payment Summary',
@@ -712,24 +770,58 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('Total Billed:', style: TextStyle(fontSize: 12, color: Color(0xFFB45309))),
-                  Text('₹${totalBilled.toStringAsFixed(0)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFFB45309))),
+                  const Text(
+                    'Total Billed:',
+                    style: TextStyle(fontSize: 12, color: Color(0xFFB45309)),
+                  ),
+                  Text(
+                    '₹${totalBilled.toStringAsFixed(0)}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFFB45309),
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 4),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('Total Paid:', style: TextStyle(fontSize: 12, color: Color(0xFF16A34A))),
-                  Text('₹${totalPaid.toStringAsFixed(0)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF16A34A))),
+                  const Text(
+                    'Total Paid:',
+                    style: TextStyle(fontSize: 12, color: Color(0xFF16A34A)),
+                  ),
+                  Text(
+                    '₹${totalPaid.toStringAsFixed(0)}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF16A34A),
+                    ),
+                  ),
                 ],
               ),
               const Divider(height: 12, color: Color(0xFFFDE68A)),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('Pending Amount:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFFDC2626))),
-                  Text('₹${pendingAmount.toStringAsFixed(0)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFFDC2626))),
+                  const Text(
+                    'Pending Amount:',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFFDC2626),
+                    ),
+                  ),
+                  Text(
+                    '₹${pendingAmount.toStringAsFixed(0)}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFFDC2626),
+                    ),
+                  ),
                 ],
               ),
             ],
@@ -741,33 +833,39 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
 
   // ============================================================
   // CARD 2: Items Card
-  // ✅ ServicesProductsController.filteredItems — service list to pick from
-  // ✅ ServicesProductsController.fetchItems()  — already called in initState
   // Local _invoiceItems list holds selected items
   // ============================================================
   Widget _buildItemsCard() {
     return _buildWhiteCard(
       child: Column(
         children: [
-
           // Header: Items + Add button
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Items',
-                style: TextStyle(fontSize: 15,
-                    fontWeight: FontWeight.w600, color: Color(0xFF374151))),
+              const Text(
+                'Items',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF374151),
+                ),
+              ),
               ElevatedButton.icon(
-                onPressed: _showAddItemSheet, // Fixed: removed the void and function definition
+                onPressed:
+                    _showAddItemSheet, // Fixed: removed the void and function definition
                 icon: const Icon(Icons.add, size: 16),
                 label: const Text('Add', style: TextStyle(fontSize: 13)),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFFA855F7),
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 12, vertical: 8),
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8)),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
                   elevation: 0,
                 ),
               ),
@@ -787,12 +885,16 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
               ),
               child: Column(
                 children: [
-                  Icon(Icons.shopping_bag_outlined,
-                      size: 40, color: Colors.grey.shade300),
+                  Icon(
+                    Icons.shopping_bag_outlined,
+                    size: 40,
+                    color: Colors.grey.shade300,
+                  ),
                   const SizedBox(height: 8),
-                  Text('No items added',
-                      style: TextStyle(
-                          color: Colors.grey.shade400, fontSize: 13)),
+                  Text(
+                    'No items added',
+                    style: TextStyle(color: Colors.grey.shade400, fontSize: 13),
+                  ),
                 ],
               ),
             )
@@ -818,14 +920,18 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
                             Text(
                               item.service.name, // ✅ ServiceProductItem.name
                               style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w500),
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                              ),
                             ),
                             Text(
-                              item.service.category, // ✅ ServiceProductItem.category
+                              item
+                                  .service
+                                  .category, // ✅ ServiceProductItem.category
                               style: const TextStyle(
-                                  fontSize: 11,
-                                  color: Color(0xFF9CA3AF)),
+                                fontSize: 11,
+                                color: Color(0xFF9CA3AF),
+                              ),
                             ),
                           ],
                         ),
@@ -845,12 +951,14 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
                             });
                           }),
                           Padding(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8),
-                            child: Text('${item.quantity}',
-                                style: const TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600)),
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            child: Text(
+                              '${item.quantity}',
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                           ),
                           _qtyBtn(Icons.add, () {
                             setState(() => item.quantity++);
@@ -877,8 +985,11 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
                       GestureDetector(
                         onTap: () =>
                             setState(() => _invoiceItems.removeAt(index)),
-                        child: const Icon(Icons.close,
-                            size: 18, color: Color(0xFF9CA3AF)),
+                        child: const Icon(
+                          Icons.close,
+                          size: 18,
+                          color: Color(0xFF9CA3AF),
+                        ),
                       ),
                     ],
                   ),
@@ -890,18 +1001,6 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
     );
   }
 
-  // ── Bottom Sheet: Pick service from ServicesProductsController ───────────────
-  // ✅ ServicesProductsController.filteredItems — all available services
-  //
-  // ✅ BUG FIX #1: `showCreateItem` used to be declared *inside* the
-  //    StatefulBuilder's builder callback. Every time setSheetState() ran,
-  //    the builder re-executed and reset `showCreateItem = false` again,
-  //    so the "Create Custom Item" screen could never actually stay open.
-  //    It's now declared outside the builder (as a closure variable) so it
-  //    survives rebuilds.
-  // ✅ BUG FIX #2: `.firstOrNull` is not part of core Dart — it requires
-  //    `package:collection`, which isn't imported here. Replaced with a
-  //    plain manual loop so it compiles without adding a new dependency.
   void _showAddItemSheet() {
     bool showCreateItem = false; // ✅ moved outside the builder (see fix above)
 
@@ -920,15 +1019,11 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setSheetState) {
-            
-
             return Container(
               height: MediaQuery.of(context).size.height * .85,
               decoration: const BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.vertical(
-                  top: Radius.circular(28),
-                ),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
               ),
               child: Column(
                 children: [
@@ -948,13 +1043,17 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
                   Expanded(
                     child: showCreateItem
                         ?
-                        // ================= CREATE ITEM SCREEN =================
-                        Column(
+                          // ================= CREATE ITEM SCREEN =================
+                          Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Padding(
                                 padding: const EdgeInsets.fromLTRB(
-                                    20, 4, 12, 12),
+                                  20,
+                                  4,
+                                  12,
+                                  12,
+                                ),
                                 child: Row(
                                   mainAxisAlignment:
                                       MainAxisAlignment.spaceBetween,
@@ -963,20 +1062,21 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
                                       children: [
                                         GestureDetector(
                                           onTap: () => setSheetState(
-                                              () => showCreateItem = false),
+                                            () => showCreateItem = false,
+                                          ),
                                           child: Container(
                                             width: 32,
                                             height: 32,
                                             decoration: BoxDecoration(
-                                              color:
-                                                  const Color(0xFFF3F4F6),
+                                              color: const Color(0xFFF3F4F6),
                                               borderRadius:
                                                   BorderRadius.circular(8),
                                             ),
                                             child: const Icon(
-                                                Icons.arrow_back_ios,
-                                                size: 14,
-                                                color: Color(0xFF6B7280)),
+                                              Icons.arrow_back_ios,
+                                              size: 14,
+                                              color: Color(0xFF6B7280),
+                                            ),
                                           ),
                                         ),
                                         const SizedBox(width: 12),
@@ -997,12 +1097,15 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
                                         height: 32,
                                         decoration: BoxDecoration(
                                           color: const Color(0xFFF3F4F6),
-                                          borderRadius:
-                                              BorderRadius.circular(8),
+                                          borderRadius: BorderRadius.circular(
+                                            8,
+                                          ),
                                         ),
-                                        child: const Icon(Icons.close,
-                                            size: 18,
-                                            color: Color(0xFF6B7280)),
+                                        child: const Icon(
+                                          Icons.close,
+                                          size: 18,
+                                          color: Color(0xFF6B7280),
+                                        ),
                                       ),
                                     ),
                                   ],
@@ -1011,7 +1114,11 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
                               Expanded(
                                 child: SingleChildScrollView(
                                   padding: const EdgeInsets.fromLTRB(
-                                      20, 4, 20, 20),
+                                    20,
+                                    4,
+                                    20,
+                                    20,
+                                  ),
                                   child: Column(
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
@@ -1027,10 +1134,10 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
                                       const SizedBox(height: 8),
                                       TextField(
                                         controller: newItemNameCtrl,
-                                        style:
-                                            const TextStyle(fontSize: 13),
+                                        style: const TextStyle(fontSize: 13),
                                         decoration: _inputDecoration(
-                                            hint: "e.g., Hair Serum"),
+                                          hint: "e.g., Hair Serum",
+                                        ),
                                       ),
                                       const SizedBox(height: 16),
                                       const Text(
@@ -1045,49 +1152,38 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
                                       TextField(
                                         controller: newItemPriceCtrl,
                                         keyboardType:
-                                            const TextInputType
-                                                .numberWithOptions(
-                                                decimal: true),
-                                        style:
-                                            const TextStyle(fontSize: 13),
-                                        decoration:
-                                            _inputDecoration(hint: "0"),
+                                            const TextInputType.numberWithOptions(
+                                              decimal: true,
+                                            ),
+                                        style: const TextStyle(fontSize: 13),
+                                        decoration: _inputDecoration(hint: "0"),
                                       ),
                                       const SizedBox(height: 24),
                                       SizedBox(
                                         width: double.infinity,
                                         height: 52,
                                         child: ElevatedButton.icon(
-                                          onPressed: () {
-                                            // ✅ TODO: wire this up to your
-                                            // ServicesProductsController, e.g:
-                                            // final newSvc = await context
-                                            //   .read<ServicesProductsController>()
-                                            //   .addItem(
-                                            //     name: newItemNameCtrl.text.trim(),
-                                            //     price: double.tryParse(
-                                            //         newItemPriceCtrl.text) ?? 0,
-                                            //   );
-                                            // setState(() => _invoiceItems
-                                            //     .add(_InvoiceItem(service: newSvc)));
-                                            // Navigator.pop(context);
-                                          },
-                                          icon: const Icon(Icons.check,
-                                              size: 18),
+                                          onPressed: () {},
+                                          icon: const Icon(
+                                            Icons.check,
+                                            size: 18,
+                                          ),
                                           label: const Text(
                                             "Add & Use Item",
                                             style: TextStyle(
-                                                fontWeight: FontWeight.bold,
-                                                fontSize: 14),
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 14,
+                                            ),
                                           ),
                                           style: ElevatedButton.styleFrom(
-                                            backgroundColor:
-                                                const Color(0xFFA855F7),
+                                            backgroundColor: const Color(
+                                              0xFFA855F7,
+                                            ),
                                             foregroundColor: Colors.white,
                                             shape: RoundedRectangleBorder(
-                                                borderRadius:
-                                                    BorderRadius.circular(
-                                                        12)),
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
+                                            ),
                                             elevation: 0,
                                           ),
                                         ),
@@ -1099,13 +1195,17 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
                             ],
                           )
                         :
-                        // ================= SELECT ITEMS SCREEN =================
-                        Column(
+                          // ================= SELECT ITEMS SCREEN =================
+                          Column(
                             children: [
                               // Header
                               Padding(
                                 padding: const EdgeInsets.fromLTRB(
-                                    20, 4, 12, 12),
+                                  20,
+                                  4,
+                                  12,
+                                  12,
+                                ),
                                 child: Row(
                                   mainAxisAlignment:
                                       MainAxisAlignment.spaceBetween,
@@ -1117,14 +1217,16 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
                                           height: 36,
                                           decoration: BoxDecoration(
                                             color: const Color(0xFFF3E8FF),
-                                            borderRadius:
-                                                BorderRadius.circular(10),
+                                            borderRadius: BorderRadius.circular(
+                                              10,
+                                            ),
                                           ),
                                           alignment: Alignment.center,
                                           child: const Icon(
-                                              Icons.shopping_bag_outlined,
-                                              color: Color(0xFF9333EA),
-                                              size: 18),
+                                            Icons.shopping_bag_outlined,
+                                            color: Color(0xFF9333EA),
+                                            size: 18,
+                                          ),
                                         ),
                                         const SizedBox(width: 10),
                                         const Text(
@@ -1144,12 +1246,15 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
                                         height: 32,
                                         decoration: BoxDecoration(
                                           color: const Color(0xFFF3F4F6),
-                                          borderRadius:
-                                              BorderRadius.circular(8),
+                                          borderRadius: BorderRadius.circular(
+                                            8,
+                                          ),
                                         ),
-                                        child: const Icon(Icons.close,
-                                            size: 18,
-                                            color: Color(0xFF6B7280)),
+                                        child: const Icon(
+                                          Icons.close,
+                                          size: 18,
+                                          color: Color(0xFF6B7280),
+                                        ),
                                       ),
                                     ),
                                   ],
@@ -1159,7 +1264,8 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
                               // Search box (local filter on top of filteredItems)
                               Padding(
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 20),
+                                  horizontal: 20,
+                                ),
                                 child: TextField(
                                   controller: itemSearchCtrl,
                                   onChanged: (_) => setSheetState(() {}),
@@ -1167,34 +1273,37 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
                                   decoration: InputDecoration(
                                     hintText: "Search services...",
                                     hintStyle: const TextStyle(
-                                        color: Color(0xFF9CA3AF),
-                                        fontSize: 13),
-                                    prefixIcon: const Icon(Icons.search,
-                                        size: 18,
-                                        color: Color(0xFF9CA3AF)),
+                                      color: Color(0xFF9CA3AF),
+                                      fontSize: 13,
+                                    ),
+                                    prefixIcon: const Icon(
+                                      Icons.search,
+                                      size: 18,
+                                      color: Color(0xFF9CA3AF),
+                                    ),
                                     filled: true,
                                     fillColor: const Color(0xFFF9FAFB),
-                                    contentPadding:
-                                        const EdgeInsets.symmetric(
-                                            vertical: 10),
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      vertical: 10,
+                                    ),
                                     border: OutlineInputBorder(
-                                      borderRadius:
-                                          BorderRadius.circular(12),
+                                      borderRadius: BorderRadius.circular(12),
                                       borderSide: const BorderSide(
-                                          color: Color(0xFFE5E7EB)),
+                                        color: Color(0xFFE5E7EB),
+                                      ),
                                     ),
                                     enabledBorder: OutlineInputBorder(
-                                      borderRadius:
-                                          BorderRadius.circular(12),
+                                      borderRadius: BorderRadius.circular(12),
                                       borderSide: const BorderSide(
-                                          color: Color(0xFFE5E7EB)),
+                                        color: Color(0xFFE5E7EB),
+                                      ),
                                     ),
                                     focusedBorder: OutlineInputBorder(
-                                      borderRadius:
-                                          BorderRadius.circular(12),
+                                      borderRadius: BorderRadius.circular(12),
                                       borderSide: const BorderSide(
-                                          color: Color(0xFFA855F7),
-                                          width: 1.5),
+                                        color: Color(0xFFA855F7),
+                                        width: 1.5,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -1204,13 +1313,13 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
 
                               // ✅ ServicesProductsController.filteredItems
                               Expanded(
-                                child:
-                                    Consumer<ServicesProductsController>(
+                                child: Consumer<ServicesProductsController>(
                                   builder: (context, serviceCtrl, _) {
                                     if (serviceCtrl.isLoading) {
                                       return const Center(
                                         child: CircularProgressIndicator(
-                                            color: Color(0xFFA855F7)),
+                                          color: Color(0xFFA855F7),
+                                        ),
                                       );
                                     }
 
@@ -1218,57 +1327,330 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
                                         .trim()
                                         .toLowerCase();
 
-                                    final services = serviceCtrl
-                                        .filteredItems
+                                    final allFiltered = serviceCtrl
+                                        .allItems
                                         .where((svc) {
-                                      if (query.isEmpty) return true;
-                                      return svc.name
-                                              .toLowerCase()
-                                              .contains(query) ||
-                                          svc.category
-                                              .toLowerCase()
-                                              .contains(query);
-                                    }).toList();
+                                          if (query.isEmpty) return true;
+                                          return svc.name
+                                                  .toLowerCase()
+                                                  .contains(query) ||
+                                              svc.category
+                                                  .toLowerCase()
+                                                  .contains(query);
+                                        })
+                                        .toList();
+
+                                    final services = allFiltered
+                                        .where(
+                                          (i) =>
+                                              i.type.toLowerCase() == 'service',
+                                        )
+                                        .toList();
+                                    final products = allFiltered
+                                        .where(
+                                          (i) =>
+                                              i.type.toLowerCase() ==
+                                                  'product' ||
+                                              i.type.toLowerCase() == 'package',
+                                        )
+                                        .toList();
+                                    final shopProducts = allFiltered
+                                        .where(
+                                          (i) => i.type.toLowerCase() == 'shop',
+                                        )
+                                        .toList();
+
+                                    Widget buildCard(ServiceProductItem svc) {
+                                      _InvoiceItem? existing;
+                                      for (final it in _invoiceItems) {
+                                        if (it.service.id == svc.id) {
+                                          existing = it;
+                                          break;
+                                        }
+                                      }
+                                      final addedQty = existing?.quantity ?? 0;
+                                      final typeLower = svc.type.toLowerCase();
+                                      final isShop = typeLower == 'shop';
+
+                                      String typeLabel = 'Service';
+                                      Color badgeBg = const Color(0xFF3B82F6);
+                                      if (typeLower == 'product') {
+                                        typeLabel = 'Product';
+                                        badgeBg = const Color(0xFF10B981);
+                                      } else if (typeLower == 'package') {
+                                        typeLabel = 'Package';
+                                        badgeBg = const Color(0xFF8B5CF6);
+                                      } else if (isShop) {
+                                        typeLabel = 'Shop';
+                                        badgeBg = const Color(0xFF10B981);
+                                      }
+
+                                      final Color cardColor = isShop
+                                          ? (addedQty > 0
+                                                ? const Color(0xFFD1FAE5)
+                                                : const Color(0xFFECFDF5))
+                                          : (addedQty > 0
+                                                ? const Color(0xFFFAF5FF)
+                                                : const Color(0xFFF9FAFB));
+
+                                      return Padding(
+                                        padding: const EdgeInsets.only(
+                                          bottom: 10,
+                                        ),
+                                        child: Material(
+                                          color: cardColor,
+                                          borderRadius: BorderRadius.circular(
+                                            14,
+                                          ),
+                                          child: InkWell(
+                                            borderRadius: BorderRadius.circular(
+                                              14,
+                                            ),
+                                            onTap: () {
+                                              setState(() {
+                                                _InvoiceItem? existingItem;
+                                                for (final it
+                                                    in _invoiceItems) {
+                                                  if (it.service.id == svc.id) {
+                                                    existingItem = it;
+                                                    break;
+                                                  }
+                                                }
+                                                if (existingItem != null) {
+                                                  existingItem.quantity++;
+                                                } else {
+                                                  _invoiceItems.add(
+                                                    _InvoiceItem(service: svc),
+                                                  );
+                                                }
+                                              });
+                                              Navigator.pop(context);
+                                            },
+                                            child: Padding(
+                                              padding: const EdgeInsets.all(12),
+                                              child: Row(
+                                                children: [
+                                                  Expanded(
+                                                    child: Column(
+                                                      crossAxisAlignment:
+                                                          CrossAxisAlignment
+                                                              .start,
+                                                      children: [
+                                                        Row(
+                                                          children: [
+                                                            Flexible(
+                                                              child: Text(
+                                                                svc.name,
+                                                                style: const TextStyle(
+                                                                  fontSize: 14,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w600,
+                                                                  color: Color(
+                                                                    0xFF1F2937,
+                                                                  ),
+                                                                ),
+                                                                overflow:
+                                                                    TextOverflow
+                                                                        .ellipsis,
+                                                              ),
+                                                            ),
+                                                            const SizedBox(
+                                                              width: 8,
+                                                            ),
+                                                            Container(
+                                                              padding:
+                                                                  const EdgeInsets.symmetric(
+                                                                    horizontal:
+                                                                        8,
+                                                                    vertical: 2,
+                                                                  ),
+                                                              decoration:
+                                                                  BoxDecoration(
+                                                                    color:
+                                                                        badgeBg,
+                                                                    borderRadius:
+                                                                        BorderRadius.circular(
+                                                                          10,
+                                                                        ),
+                                                                  ),
+                                                              child: Text(
+                                                                typeLabel,
+                                                                style: const TextStyle(
+                                                                  fontSize: 10,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .bold,
+                                                                  color: Colors
+                                                                      .white,
+                                                                ),
+                                                              ),
+                                                            ),
+                                                          ],
+                                                        ),
+                                                        const SizedBox(
+                                                          height: 4,
+                                                        ),
+                                                        Wrap(
+                                                          spacing: 6,
+                                                          runSpacing: 4,
+                                                          crossAxisAlignment:
+                                                              WrapCrossAlignment
+                                                                  .center,
+                                                          children: [
+                                                            if (svc.badge !=
+                                                                    null &&
+                                                                svc
+                                                                    .badge!
+                                                                    .isNotEmpty)
+                                                              Container(
+                                                                padding:
+                                                                    const EdgeInsets.symmetric(
+                                                                      horizontal:
+                                                                          6,
+                                                                      vertical:
+                                                                          2,
+                                                                    ),
+                                                                decoration: BoxDecoration(
+                                                                  color: const Color(
+                                                                    0xFFEF4444,
+                                                                  ),
+                                                                  borderRadius:
+                                                                      BorderRadius.circular(
+                                                                        8,
+                                                                      ),
+                                                                ),
+                                                                child: Text(
+                                                                  svc.badge ==
+                                                                          'most-booked'
+                                                                      ? 'Most Booked'
+                                                                      : svc.badge!,
+                                                                  style: const TextStyle(
+                                                                    fontSize:
+                                                                        10,
+                                                                    fontWeight:
+                                                                        FontWeight
+                                                                            .bold,
+                                                                    color: Colors
+                                                                        .white,
+                                                                  ),
+                                                                ),
+                                                              ),
+                                                            if (svc
+                                                                    .category
+                                                                    .isNotEmpty &&
+                                                                svc.category
+                                                                        .toLowerCase() !=
+                                                                    'shop' &&
+                                                                svc.category
+                                                                        .toLowerCase() !=
+                                                                    'other')
+                                                              Text(
+                                                                svc.category[0]
+                                                                        .toUpperCase() +
+                                                                    svc.category
+                                                                        .substring(
+                                                                          1,
+                                                                        ),
+                                                                style: const TextStyle(
+                                                                  fontSize:
+                                                                      11.5,
+                                                                  color: Color(
+                                                                    0xFF4B5563,
+                                                                  ),
+                                                                ),
+                                                              ),
+                                                          ],
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                  if (addedQty > 0)
+                                                    Container(
+                                                      margin:
+                                                          const EdgeInsets.only(
+                                                            right: 8,
+                                                          ),
+                                                      padding:
+                                                          const EdgeInsets.symmetric(
+                                                            horizontal: 8,
+                                                            vertical: 4,
+                                                          ),
+                                                      decoration: BoxDecoration(
+                                                        color: const Color(
+                                                          0xFF9333EA,
+                                                        ),
+                                                        borderRadius:
+                                                            BorderRadius.circular(
+                                                              20,
+                                                            ),
+                                                      ),
+                                                      child: Text(
+                                                        'x$addedQty',
+                                                        style: const TextStyle(
+                                                          color: Colors.white,
+                                                          fontSize: 11,
+                                                          fontWeight:
+                                                              FontWeight.bold,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  Text(
+                                                    '₹${svc.price.toStringAsFixed(0)}',
+                                                    style: const TextStyle(
+                                                      fontSize: 14,
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                      color: Color(0xFF9333EA),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      );
+                                    }
 
                                     return ListView(
                                       padding: const EdgeInsets.fromLTRB(
-                                          20, 4, 20, 16),
+                                        20,
+                                        4,
+                                        20,
+                                        16,
+                                      ),
                                       children: [
-                                        // Create Custom Item
+                                        // Create Custom Item Button
                                         SizedBox(
                                           width: double.infinity,
-                                          child: OutlinedButton.icon(
+                                          child: ElevatedButton.icon(
                                             onPressed: () => setSheetState(
-                                                () =>
-                                                    showCreateItem = true),
-                                            icon: const Icon(Icons.add,
-                                                size: 18,
-                                                color: Color(0xFF9333EA)),
+                                              () => showCreateItem = true,
+                                            ),
+                                            icon: const Icon(
+                                              Icons.add,
+                                              size: 18,
+                                              color: Colors.white,
+                                            ),
                                             label: const Text(
                                               "Create Custom Item",
                                               style: TextStyle(
-                                                  color:
-                                                      Color(0xFF9333EA),
-                                                  fontWeight:
-                                                      FontWeight.w600,
-                                                  fontSize: 13),
+                                                color: Colors.white,
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 14,
+                                              ),
                                             ),
-                                            style: OutlinedButton
-                                                .styleFrom(
-                                              backgroundColor:
-                                                  const Color(0xFFFAF5FF),
-                                              side: const BorderSide(
-                                                  color:
-                                                      Color(0xFFE9D5FF),
-                                                  width: 1.4),
-                                              padding: const EdgeInsets
-                                                  .symmetric(
-                                                  vertical: 12),
-                                              shape:
-                                                  RoundedRectangleBorder(
+                                            style: ElevatedButton.styleFrom(
+                                              backgroundColor: const Color(
+                                                0xFF8B5CF6,
+                                              ),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    vertical: 12,
+                                                  ),
+                                              shape: RoundedRectangleBorder(
                                                 borderRadius:
-                                                    BorderRadius
-                                                        .circular(12),
+                                                    BorderRadius.circular(12),
                                               ),
                                             ),
                                           ),
@@ -1276,242 +1658,86 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
 
                                         const SizedBox(height: 20),
 
-                                        const Text(
-                                          "SERVICES",
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w700,
-                                            color: Color(0xFF9CA3AF),
-                                            letterSpacing: 0.6,
+                                        // SERVICES
+                                        if (services.isNotEmpty) ...[
+                                          const Text(
+                                            "Services",
+                                            style: TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w600,
+                                              color: Color(0xFF374151),
+                                            ),
                                           ),
-                                        ),
+                                          const SizedBox(height: 8),
+                                          ...services.map((s) => buildCard(s)),
+                                          const SizedBox(height: 12),
+                                        ],
 
-                                        const SizedBox(height: 10),
+                                        // PRODUCTS
+                                        if (products.isNotEmpty) ...[
+                                          const Text(
+                                            "Products",
+                                            style: TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w600,
+                                              color: Color(0xFF374151),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 8),
+                                          ...products.map((p) => buildCard(p)),
+                                          const SizedBox(height: 12),
+                                        ],
 
-                                        if (services.isEmpty)
+                                        // SHOP PRODUCTS
+                                        if (shopProducts.isNotEmpty) ...[
+                                          const Text(
+                                            "Shop Products",
+                                            style: TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w600,
+                                              color: Color(0xFF374151),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 8),
+                                          ...shopProducts.map(
+                                            (sp) => buildCard(sp),
+                                          ),
+                                          const SizedBox(height: 12),
+                                        ],
+
+                                        if (services.isEmpty &&
+                                            products.isEmpty &&
+                                            shopProducts.isEmpty)
                                           Container(
                                             width: double.infinity,
-                                            padding: const EdgeInsets
-                                                .symmetric(vertical: 32),
+                                            padding: const EdgeInsets.symmetric(
+                                              vertical: 32,
+                                            ),
                                             decoration: BoxDecoration(
-                                              color:
-                                                  const Color(0xFFF9FAFB),
+                                              color: const Color(0xFFF9FAFB),
                                               borderRadius:
-                                                  BorderRadius.circular(
-                                                      16),
+                                                  BorderRadius.circular(16),
                                             ),
                                             child: Column(
                                               children: [
                                                 Icon(
-                                                    Icons
-                                                        .search_off_rounded,
-                                                    size: 36,
-                                                    color: Colors
-                                                        .grey.shade300),
+                                                  Icons.search_off_rounded,
+                                                  size: 36,
+                                                  color: Colors.grey.shade300,
+                                                ),
                                                 const SizedBox(height: 8),
                                                 Text(
                                                   query.isEmpty
-                                                      ? "No services available"
+                                                      ? "No items available"
                                                       : 'No matches for "$query"',
                                                   style: TextStyle(
-                                                      color: Colors.grey
-                                                          .shade400,
-                                                      fontSize: 13),
+                                                    color: Colors.grey.shade400,
+                                                    fontSize: 13,
+                                                  ),
                                                 ),
                                               ],
                                             ),
-                                          )
-                                        else
-                                          ...services.map((svc) {
-                                            // ✅ BUG FIX: manual lookup
-                                            // instead of `.firstOrNull`
-                                            // (not available without the
-                                            // `collection` package).
-                                            _InvoiceItem? existing;
-                                            for (final it
-                                                in _invoiceItems) {
-                                              if (it.service.id ==
-                                                  svc.id) {
-                                                existing = it;
-                                                break;
-                                              }
-                                            }
-                                            final addedQty =
-                                                existing?.quantity ?? 0;
-
-                                            return Padding(
-                                              padding: const EdgeInsets
-                                                  .only(bottom: 10),
-                                              child: Material(
-                                                color: addedQty > 0
-                                                    ? const Color(
-                                                        0xFFFAF5FF)
-                                                    : const Color(
-                                                        0xFFF9FAFB),
-                                                borderRadius:
-                                                    BorderRadius.circular(
-                                                        14),
-                                                child: InkWell(
-                                                  borderRadius:
-                                                      BorderRadius
-                                                          .circular(14),
-                                                  onTap: () {
-                                                    setState(() {
-                                                      _InvoiceItem?
-                                                          existingItem;
-                                                      for (final it
-                                                          in _invoiceItems) {
-                                                        if (it.service
-                                                                .id ==
-                                                            svc.id) {
-                                                          existingItem =
-                                                              it;
-                                                          break;
-                                                        }
-                                                      }
-                                                      if (existingItem !=
-                                                          null) {
-                                                        existingItem
-                                                            .quantity++;
-                                                      } else {
-                                                        _invoiceItems.add(
-                                                            _InvoiceItem(
-                                                                service:
-                                                                    svc));
-                                                      }
-                                                    });
-                                                    Navigator.pop(
-                                                        context);
-                                                  },
-                                                  child: Padding(
-                                                    padding:
-                                                        const EdgeInsets
-                                                            .all(12),
-                                                    child: Row(
-                                                      children: [
-                                                        Container(
-                                                          width: 40,
-                                                          height: 40,
-                                                          decoration:
-                                                              BoxDecoration(
-                                                            color: const Color(
-                                                                0xFFEDE9FE),
-                                                            borderRadius:
-                                                                BorderRadius
-                                                                    .circular(
-                                                                        10),
-                                                          ),
-                                                          alignment:
-                                                              Alignment
-                                                                  .center,
-                                                          child: Text(
-                                                            svc.name
-                                                                    .isNotEmpty
-                                                                ? svc.name[0]
-                                                                    .toUpperCase()
-                                                                : '?',
-                                                            style:
-                                                                const TextStyle(
-                                                              color: Color(
-                                                                  0xFF6B21A8),
-                                                              fontWeight:
-                                                                  FontWeight
-                                                                      .bold,
-                                                              fontSize: 15,
-                                                            ),
-                                                          ),
-                                                        ),
-                                                        const SizedBox(
-                                                            width: 12),
-                                                        Expanded(
-                                                          child: Column(
-                                                            crossAxisAlignment:
-                                                                CrossAxisAlignment
-                                                                    .start,
-                                                            children: [
-                                                              Text(
-                                                                svc.name, // ✅ ServiceProductItem.name
-                                                                style:
-                                                                    const TextStyle(
-                                                                  fontSize:
-                                                                      13.5,
-                                                                  fontWeight:
-                                                                      FontWeight
-                                                                          .w600,
-                                                                  color: Color(
-                                                                      0xFF1F2937),
-                                                                ),
-                                                              ),
-                                                              const SizedBox(
-                                                                  height:
-                                                                      2),
-                                                              Text(
-                                                                svc.category, // ✅ ServiceProductItem.category
-                                                                style:
-                                                                    const TextStyle(
-                                                                  fontSize:
-                                                                      11.5,
-                                                                  color: Color(
-                                                                      0xFF9CA3AF),
-                                                                ),
-                                                              ),
-                                                            ],
-                                                          ),
-                                                        ),
-                                                        if (addedQty > 0)
-                                                          Container(
-                                                            margin: const EdgeInsets
-                                                                .only(
-                                                                right: 8),
-                                                            padding: const EdgeInsets
-                                                                .symmetric(
-                                                                horizontal:
-                                                                    8,
-                                                                vertical:
-                                                                    4),
-                                                            decoration:
-                                                                BoxDecoration(
-                                                              color: const Color(
-                                                                  0xFF9333EA),
-                                                              borderRadius:
-                                                                  BorderRadius
-                                                                      .circular(
-                                                                          20),
-                                                            ),
-                                                            child: Text(
-                                                              '×$addedQty',
-                                                              style:
-                                                                  const TextStyle(
-                                                                color: Colors
-                                                                    .white,
-                                                                fontSize:
-                                                                    11,
-                                                                fontWeight:
-                                                                    FontWeight
-                                                                        .bold,
-                                                              ),
-                                                            ),
-                                                          ),
-                                                        Text(
-                                                          // ✅ ServiceProductItem.price
-                                                          '₹${svc.price.toStringAsFixed(0)}',
-                                                          style:
-                                                              const TextStyle(
-                                                            color: Color(
-                                                                0xFF9333EA),
-                                                            fontWeight:
-                                                                FontWeight
-                                                                    .bold,
-                                                            fontSize: 13.5,
-                                                          ),
-                                                        ),
-                                                      ],
-                                                    ),
-                                                  ),
-                                                ),
-                                              ),
-                                            );
-                                          }),
+                                          ),
                                       ],
                                     );
                                   },
@@ -1534,7 +1760,8 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        width: 24, height: 24,
+        width: 24,
+        height: 24,
         decoration: BoxDecoration(
           color: const Color(0xFFF3F4F6),
           borderRadius: BorderRadius.circular(6),
@@ -1553,11 +1780,15 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-
           // ── Discount ──────────────────────────────────────────────────────
-          const Text('Discount',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600,
-                color: Color(0xFF374151))),
+          const Text(
+            'Discount',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF374151),
+            ),
+          ),
           const SizedBox(height: 8),
 
           Row(
@@ -1585,14 +1816,17 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
                 child: TextField(
                   controller: _discountCtrl,
                   keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true),
+                    decimal: true,
+                  ),
                   onChanged: (_) {
                     _validateDiscountInput();
                     setState(() {}); // recalc totals
                   },
                   decoration: _inputDecoration(hint: '0'),
                   style: const TextStyle(
-                      fontSize: 13, color: Color(0xFF1F2937)),
+                    fontSize: 13,
+                    color: Color(0xFF1F2937),
+                  ),
                 ),
               ),
             ],
@@ -1601,9 +1835,14 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
           const SizedBox(height: 16),
 
           // ── GST ───────────────────────────────────────────────────────────
-          const Text('GST (%)',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600,
-                color: Color(0xFF374151))),
+          const Text(
+            'GST (%)',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF374151),
+            ),
+          ),
           const SizedBox(height: 8),
 
           TextField(
@@ -1620,46 +1859,55 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
           const SizedBox(height: 16),
 
           // ── Payment Status ─────────────────────────────────────────────────
-          const Text('Payment Status',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600,
-                color: Color(0xFF374151))),
+          const Text(
+            'Payment Status',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF374151),
+            ),
+          ),
           const SizedBox(height: 8),
 
           Row(
             children: ['Paid', 'Partial', 'Pending'].map((status) {
               final isSelected = _paymentStatus == status;
               final activeColor = status == 'Pending'
-                  ? const Color(0xFFEF4444)   // red
+                  ? const Color(0xFFEF4444) // red
                   : (status == 'Partial'
-                      ? const Color(0xFFEAB308) // gold/yellow
-                      : const Color(0xFF9333EA)); // purple
+                        ? const Color(0xFFEAB308) // gold/yellow
+                        : const Color(0xFF9333EA)); // purple
 
               return Expanded(
                 child: GestureDetector(
                   onTap: () {
                     setState(() {
                       _paymentStatus = status;
-                      if (status == 'Partial' && (_paidAmountCtrl.text == '0' || _paidAmountCtrl.text.isEmpty)) {
-                        _paidAmountCtrl.text = (_totalAmount * 0.5).toStringAsFixed(0);
+                      if (status == 'Partial' &&
+                          (_paidAmountCtrl.text == '0' ||
+                              _paidAmountCtrl.text.isEmpty)) {
+                        _paidAmountCtrl.text = (_totalAmount * 0.5)
+                            .toStringAsFixed(0);
                       }
                     });
                   },
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
-                    margin: EdgeInsets.only(
-                        right: status != 'Pending' ? 6 : 0),
+                    margin: EdgeInsets.only(right: status != 'Pending' ? 6 : 0),
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     decoration: BoxDecoration(
-                      color: isSelected
-                          ? activeColor : const Color(0xFFF3F4F6),
+                      color: isSelected ? activeColor : const Color(0xFFF3F4F6),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     alignment: Alignment.center,
-                    child: Text(status,
+                    child: Text(
+                      status,
                       style: TextStyle(
                         color: isSelected
-                            ? Colors.white : const Color(0xFF4B5563),
-                        fontWeight: FontWeight.w600, fontSize: 13,
+                            ? Colors.white
+                            : const Color(0xFF4B5563),
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
                       ),
                     ),
                   ),
@@ -1681,17 +1929,25 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
             const SizedBox(height: 6),
             TextField(
               controller: _paidAmountCtrl,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               decoration: InputDecoration(
                 hintText: 'Enter amount paid',
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
                   borderSide: const BorderSide(color: Color(0xFFD1D5DB)),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(color: Color(0xFF9333EA), width: 1.8),
+                  borderSide: const BorderSide(
+                    color: Color(0xFF9333EA),
+                    width: 1.8,
+                  ),
                 ),
               ),
               onChanged: (_) => setState(() {}),
@@ -1742,32 +1998,49 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Bill Summary',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600,
-                color: Color(0xFF374151))),
+          const Text(
+            'Bill Summary',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF374151),
+            ),
+          ),
           const SizedBox(height: 12),
 
-          _summaryRow('Subtotal',
-              '₹${_subtotal.toStringAsFixed(0)}'),
+          _summaryRow('Subtotal', '₹${_subtotal.toStringAsFixed(0)}'),
           const SizedBox(height: 6),
           _summaryRow(
-              'Discount (${_isPercentDiscount ? _discountCtrl.text : ''}${_isPercentDiscount ? '%' : '₹${_discountCtrl.text}'})',
-              '-₹${_discountAmount.toStringAsFixed(2)}'),
+            'Discount (${_isPercentDiscount ? _discountCtrl.text : ''}${_isPercentDiscount ? '%' : '₹${_discountCtrl.text}'})',
+            '-₹${_discountAmount.toStringAsFixed(2)}',
+          ),
           const SizedBox(height: 6),
-          _summaryRow('GST (${_gstCtrl.text}%)',
-              '₹${_gstAmount.toStringAsFixed(2)}'),
+          _summaryRow(
+            'GST (${_gstCtrl.text}%)',
+            '₹${_gstAmount.toStringAsFixed(2)}',
+          ),
 
           const Divider(height: 20, color: Color(0xFFE5E7EB)),
 
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Total',
-                style: TextStyle(fontSize: 17,
-                    fontWeight: FontWeight.bold, color: Color(0xFF1F2937))),
-              Text('₹${_totalAmount.toStringAsFixed(2)}',
-                style: const TextStyle(fontSize: 17,
-                    fontWeight: FontWeight.bold, color: Color(0xFF9333EA))),
+              const Text(
+                'Total',
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF1F2937),
+                ),
+              ),
+              Text(
+                '₹${_totalAmount.toStringAsFixed(2)}',
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF9333EA),
+                ),
+              ),
             ],
           ),
         ],
@@ -1779,11 +2052,18 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(label,
-            style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
-        Text(value,
-            style: const TextStyle(fontSize: 13,
-                fontWeight: FontWeight.w500, color: Color(0xFF6B7280))),
+        Text(
+          label,
+          style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
+        ),
+        Text(
+          value,
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+            color: Color(0xFF6B7280),
+          ),
+        ),
       ],
     );
   }
@@ -1801,17 +2081,19 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
         child: ElevatedButton.icon(
           onPressed: _canGenerate ? _generateInvoice : null,
           icon: const Icon(Icons.check, size: 20),
-          label: const Text('Generate Invoice',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+          label: const Text(
+            'Generate Invoice',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+          ),
           style: ElevatedButton.styleFrom(
             backgroundColor: const Color(0xFFA855F7),
             foregroundColor: Colors.white,
-            disabledBackgroundColor:
-                const Color(0xFFA855F7).withOpacity(0.5),
+            disabledBackgroundColor: const Color(0xFFA855F7).withOpacity(0.5),
             disabledForegroundColor: Colors.white70,
             padding: const EdgeInsets.symmetric(vertical: 14),
             shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12)),
+              borderRadius: BorderRadius.circular(12),
+            ),
             elevation: 4,
           ),
         ),
@@ -1835,7 +2117,9 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
       decoration: InputDecoration(
         hintText: hint,
         hintStyle: TextStyle(
-            color: Colors.white.withOpacity(0.6), fontSize: 13),
+          color: Colors.white.withOpacity(0.6),
+          fontSize: 13,
+        ),
         filled: true,
         fillColor: Colors.white.withOpacity(0.2),
         border: OutlineInputBorder(
@@ -1850,28 +2134,30 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
           borderRadius: BorderRadius.circular(10),
           borderSide: const BorderSide(color: Colors.white, width: 1.5),
         ),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 12,
+        ),
       ),
     );
   }
 
-  Widget _discountTypeBtn(
-      String label, bool isActive, VoidCallback onTap) {
+  Widget _discountTypeBtn(String label, bool isActive, VoidCallback onTap) {
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          color: isActive
-              ? const Color(0xFFA855F7) : const Color(0xFFF3F4F6),
+          color: isActive ? const Color(0xFFA855F7) : const Color(0xFFF3F4F6),
           borderRadius: BorderRadius.circular(8),
         ),
-        child: Text(label,
+        child: Text(
+          label,
           style: TextStyle(
             color: isActive ? Colors.white : const Color(0xFF6B7280),
-            fontWeight: FontWeight.w600, fontSize: 13,
+            fontWeight: FontWeight.w600,
+            fontSize: 13,
           ),
         ),
       ),
@@ -1913,11 +2199,9 @@ class _CreateInvoiceViewState extends State<CreateInvoiceView> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(
-            color: Color(0xFFA855F7), width: 1.5),
+        borderSide: const BorderSide(color: Color(0xFFA855F7), width: 1.5),
       ),
-      contentPadding:
-          const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
     );
   }
 }

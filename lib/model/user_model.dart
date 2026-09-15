@@ -61,6 +61,7 @@ class AdminControlsData {
 class UserModel {
   final String id;
   final String? businessId;
+  final String? ownerId;
   final String name;
   final String salonName;
   final String phone;
@@ -77,6 +78,7 @@ class UserModel {
   UserModel({
     required this.id,
     this.businessId,
+    this.ownerId,
     required this.name,
     required this.salonName,
     required this.phone,
@@ -90,6 +92,17 @@ class UserModel {
     this.adminControls = const AdminControlsData(),
     this.subscription,
   });
+
+  /// Returns ownerId if present (for staff/manager), otherwise businessId, otherwise user id (for owner).
+  String get effectiveBusinessId {
+    if (ownerId != null && ownerId!.isNotEmpty) {
+      return ownerId!;
+    }
+    if (businessId != null && businessId!.isNotEmpty) {
+      return businessId!;
+    }
+    return id;
+  }
 
   bool get isOwner => role.toLowerCase().trim() == 'owner';
   bool get isManager => role.toLowerCase().trim() == 'manager';
@@ -175,15 +188,21 @@ class UserModel {
             : json['business']?.toString()) ??
         json['businessId']?.toString();
 
+    final String? parsedOwnerId = (json['owner'] is Map
+            ? (json['owner']['_id'] ?? json['owner']['id'])?.toString()
+            : json['owner']?.toString()) ??
+        json['ownerId']?.toString();
+
     return UserModel(
       id: json['_id']?.toString() ?? json['id']?.toString() ?? '',
       businessId: (parsedBusinessId != null && parsedBusinessId.isNotEmpty) ? parsedBusinessId : null,
+      ownerId: (parsedOwnerId != null && parsedOwnerId.isNotEmpty) ? parsedOwnerId : null,
       name: (json['name'] ?? '').toString(),
       salonName: (json['salonName'] ?? json['businessName'] ?? '').toString(),
       phone: (json['phone'] ?? '').toString(),
       email: (json['email'] ?? '').toString(),
       avatarUrl: json['profileImage']?.toString(),
-      language: (json['language'] ?? 'en').toString(),
+      language: (json['language'] ?? 'english').toString(),
       role: (json['role'] ?? 'owner').toString().toLowerCase().trim(),
       createdAt: createdStr,
       parsedCreatedAt: dt,

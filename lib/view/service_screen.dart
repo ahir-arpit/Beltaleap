@@ -101,7 +101,7 @@ class _ServiceScreenState extends State<ServicesProductScreen> {
                 ),
               ),
               GestureDetector(
-                onTap: () {
+                onTap: () async {
                   final user = context.read<AuthController>().user;
                   if (user != null) {
                     final allowed = checkPermission(
@@ -114,12 +114,15 @@ class _ServiceScreenState extends State<ServicesProductScreen> {
                     if (!allowed) return;
                   }
 
-                  Navigator.push(
+                  await Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => AddServicesProductsScreen(),
+                      builder: (_) => const AddServicesProductsScreen(),
                     ),
                   );
+                  if (mounted) {
+                    _controller.fetchItems();
+                  }
                 },
                 child: Container(
                   width: 40,
@@ -296,7 +299,7 @@ class _ServiceScreenState extends State<ServicesProductScreen> {
   // ── Item Card ───────────────────────────────────────────────────────────────
   Widget _buildItemCard(ServiceProductItem item) {
     return GestureDetector(
-      onTap: () {
+      onTap: () async {
         final user = context.read<AuthController>().user;
         if (user != null) {
           final allowed = checkPermission(
@@ -309,12 +312,15 @@ class _ServiceScreenState extends State<ServicesProductScreen> {
           if (!allowed) return;
         }
 
-        Navigator.push(
+        await Navigator.push(
           context,
           MaterialPageRoute(
             builder: (_) => AddServicesProductsScreen(itemToEdit: item),
           ),
         );
+        if (mounted) {
+          _controller.fetchItems();
+        }
       },
       child: Container(
         margin: const EdgeInsets.only(bottom: 10),

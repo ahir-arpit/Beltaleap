@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:salon_app/controller/auth_controller.dart';
+import 'package:salon_app/controller/language_controller.dart';
 
 class LanguageOption {
   final String code;
@@ -18,19 +17,13 @@ class LanguageOption {
 }
 
 const List<LanguageOption> supportedLanguages = [
-  LanguageOption(code: 'en', name: 'English', nativeName: 'English', flag: '🇬🇧'),
-  LanguageOption(code: 'hi', name: 'Hindi', nativeName: 'हिंदी', flag: '🇮🇳'),
-  LanguageOption(code: 'pa', name: 'Punjabi', nativeName: 'ਪੰਜਾਬੀ', flag: '🇮🇳'),
-  LanguageOption(code: 'gu', name: 'Gujarati', nativeName: 'ગુજરાતી', flag: '🇮🇳'),
-  LanguageOption(code: 'mr', name: 'Marathi', nativeName: 'मराठी', flag: '🇮🇳'),
-  LanguageOption(code: 'ta', name: 'Tamil', nativeName: 'தமிழ்', flag: '🇮🇳'),
-  LanguageOption(code: 'te', name: 'Telugu', nativeName: 'తెలుగు', flag: '🇮🇳'),
-  LanguageOption(code: 'bn', name: 'Bengali', nativeName: 'বাংলা', flag: '🇮🇳'),
+  LanguageOption(code: 'english', name: 'English', nativeName: 'English', flag: '🇬🇧'),
+  LanguageOption(code: 'marathi', name: 'Marathi', nativeName: 'मराठी', flag: '🇮🇳'),
 ];
 
 void showLanguageSelectionDialog(BuildContext context) {
-  final authController = context.read<AuthController>();
-  final currentLang = authController.user?.language ?? 'en';
+  final langCtrl = context.read<LanguageController>();
+  final currentLang = langCtrl.language;
 
   showModalBottomSheet(
     context: context,
@@ -58,13 +51,13 @@ void showLanguageSelectionDialog(BuildContext context) {
               ),
             ),
             const SizedBox(height: 16),
-            const Row(
+            Row(
               children: [
-                Icon(Icons.language_rounded, color: Color(0xFF752FED), size: 24),
-                SizedBox(width: 10),
+                const Icon(Icons.language_rounded, color: Color(0xFF752FED), size: 24),
+                const SizedBox(width: 10),
                 Text(
-                  'Select Language',
-                  style: TextStyle(
+                  langCtrl.getText('Select Language', 'भाषा निवडा'),
+                  style: const TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
                     color: Color(0xFF1F2937),
@@ -86,8 +79,8 @@ void showLanguageSelectionDialog(BuildContext context) {
                     contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     leading: Container(
                       padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF3E8FF),
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFF3E8FF),
                         shape: BoxShape.circle,
                       ),
                       child: Text(lang.flag, style: const TextStyle(fontSize: 20)),
@@ -109,21 +102,21 @@ void showLanguageSelectionDialog(BuildContext context) {
                     trailing: isSelected
                         ? const Icon(Icons.check_circle_rounded, color: Color(0xFF752FED))
                         : null,
-                    onTap: () async {
+                    onTap: () {
                       Navigator.pop(ctx);
-                      final prefs = await SharedPreferences.getInstance();
-                      await prefs.setString('app_language', lang.code);
-
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text('Language set to ${lang.name} (${lang.nativeName})'),
-                            backgroundColor: const Color(0xFF752FED),
-                            behavior: SnackBarBehavior.floating,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      langCtrl.updateLanguage(lang.code);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            lang.code == 'marathi'
+                                ? 'भाषा बदलली: ${lang.nativeName}'
+                                : 'Language set to ${lang.name} (${lang.nativeName})',
                           ),
-                        );
-                      }
+                          backgroundColor: const Color(0xFF752FED),
+                          behavior: SnackBarBehavior.floating,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                      );
                     },
                   );
                 },

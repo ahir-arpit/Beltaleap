@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'package:salon_app/controller/language_controller.dart';
 import 'package:salon_app/controller/add_servicecontroller.dart';
 import 'package:salon_app/controller/all_invoicecontroller.dart';
 import 'package:salon_app/controller/auth_controller.dart';
@@ -63,6 +64,17 @@ class BeltaLeapApp extends StatelessWidget {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider.value(value: authController),
+
+        ChangeNotifierProvider(
+          create: (_) {
+            final lc = LanguageController();
+            lc.loadSavedLanguage();
+            if (authController.isLoggedIn && authController.user != null) {
+              lc.syncFromUser(authController.user!.language);
+            }
+            return lc;
+          },
+        ),
 
         ChangeNotifierProvider(create: (_) => ShopController()),
 

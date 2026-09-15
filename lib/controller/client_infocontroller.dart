@@ -7,6 +7,21 @@ import 'package:salon_app/model/client_model.dart';
 import 'package:salon_app/utils/api_constants.dart';
 
 class ClientInfoController extends ChangeNotifier {
+  bool _disposed = false;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
+  @override
+  void notifyListeners() {
+    if (!_disposed) {
+      super.notifyListeners();
+    }
+  }
+
   // ── State ─────────────────────────────────────────────────
   ClientModel? client;
   List<Map<String, dynamic>> appointments = [];

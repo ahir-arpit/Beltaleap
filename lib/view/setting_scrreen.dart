@@ -362,10 +362,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 final user = context.read<AuthController>().user;
                                 final business = bCtrl.businessModel;
 
-                                final String bId = (business?.id != null &&
-                                        business!.id!.isNotEmpty)
-                                    ? business.id!
-                                    : (user?.businessId ?? '');
+                                final String bId = (user?.effectiveBusinessId != null &&
+                                        user!.effectiveBusinessId.isNotEmpty)
+                                    ? user.effectiveBusinessId
+                                    : ((business?.id != null && business!.id!.isNotEmpty)
+                                        ? business.id!
+                                        : '');
 
                                 final String bName = (business?.businessName != null &&
                                         business!.businessName!.isNotEmpty)
@@ -417,10 +419,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 final user = context.read<AuthController>().user;
                                 final business = bCtrl.businessModel;
 
-                                final String bId = (business?.id != null &&
-                                        business!.id!.isNotEmpty)
-                                    ? business.id!
-                                    : (user?.businessId ?? '');
+                                final String bId = (user?.effectiveBusinessId != null &&
+                                        user!.effectiveBusinessId.isNotEmpty)
+                                    ? user.effectiveBusinessId
+                                    : ((business?.id != null && business!.id!.isNotEmpty)
+                                        ? business.id!
+                                        : '');
 
                                 if (!context.mounted) return;
                                 if (bId.isEmpty) {

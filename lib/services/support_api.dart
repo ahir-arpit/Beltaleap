@@ -251,8 +251,8 @@ class SupportApi {
   Future<SupportTicket?> getTicketById(String id, {String? token}) async {
     final headers = await _headers(token);
     final urls = [
-      ApiConstants.adminSupportById(id),
       ApiConstants.supportTicketById(id),
+      ApiConstants.adminSupportById(id),
     ];
 
     for (final url in urls) {
@@ -277,26 +277,60 @@ class SupportApi {
 
   Future<SupportTicket> createTicket(CreateTicketRequest req, {String? token}) async {
     final headers = await _headers(token);
-    final urls = [
-      ApiConstants.createTicketEndpoint,
-      '${ApiConstants.baseUrl}/support',
+    final endpoint = ApiConstants.createTicketEndpoint;
+
+    final categoryClean = req.category.trim().toLowerCase();
+    final validCategory = (categoryClean.isEmpty || categoryClean == 'account') ? 'technical' : categoryClean;
+    final validPriority = req.priority.trim().toLowerCase().isEmpty ? 'medium' : req.priority.trim().toLowerCase();
+
+    final payloadCandidates = <Map<String, dynamic>>[
+      {
+        'subject': req.subject,
+        'description': req.description,
+        'category': validCategory,
+        'priority': validPriority,
+      },
+      {
+        'subject': req.subject,
+        'title': req.subject,
+        'description': req.description,
+        'message': req.description,
+        'category': validCategory,
+        'priority': validPriority,
+      },
+      {
+        'title': req.subject,
+        'message': req.description,
+        'category': validCategory,
+        'priority': validPriority,
+      },
+      {
+        'subject': req.subject,
+        'description': req.description,
+      },
+      {
+        'title': req.subject,
+        'message': req.description,
+      },
     ];
 
     http.Response? lastResponse;
+    String? serverErrorMessage;
 
-    for (final url in urls) {
+    for (final payload in payloadCandidates) {
       try {
-        final uri = Uri.parse(url);
+        final uri = Uri.parse(endpoint);
         final response = await http.post(
           uri,
           headers: headers,
-          body: jsonEncode(req.toJson()),
+          body: jsonEncode(payload),
         ).timeout(const Duration(seconds: 15));
 
         lastResponse = response;
 
         print('========== CREATE TICKET ==========');
         print('CREATE TICKET URL => ${response.request?.url}');
+        print('PAYLOAD => $payload');
         print('CREATE TICKET STATUS => ${response.statusCode}');
         print('CREATE TICKET RESPONSE => ${response.body}');
         print('===================================');
@@ -310,12 +344,23 @@ class SupportApi {
                 : (decoded['data'] is Map ? decoded['data'] : decoded);
             return SupportTicket.fromJson(Map<String, dynamic>.from(ticketMap));
           }
+        } else {
+          try {
+            if (!response.body.trim().startsWith('<')) {
+              final data = jsonDecode(response.body);
+              if (data is Map && data['message'] != null && data['message'].toString().isNotEmpty) {
+                serverErrorMessage = data['message'].toString();
+              }
+            }
+          } catch (_) {}
         }
       } catch (e) {
-        if (e is! FormatException && e.toString().contains('Ticket API failed')) {
-          rethrow;
-        }
+        debugPrint('CREATE TICKET PAYLOAD ERROR: $e');
       }
+    }
+
+    if (serverErrorMessage != null && serverErrorMessage.isNotEmpty) {
+      throw Exception(serverErrorMessage);
     }
 
     if (lastResponse != null) {

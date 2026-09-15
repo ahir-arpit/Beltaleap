@@ -6,6 +6,7 @@ import 'package:salon_app/model/service_model.dart';
 
 
 import '../services/api_services.dart';
+import '../services/shop_service.dart';
 
 class AddServicecontroller extends ChangeNotifier {
   // ───────────────── STATE ─────────────────
@@ -214,9 +215,13 @@ class AddServicecontroller extends ChangeNotifier {
 
   // ───────────────── DELETE ITEM ─────────────────
 
-  Future<void> deleteItem(String id) async {
+  Future<void> deleteItem(String id, {String? type}) async {
     try {
-      await ApiService.deleteService(id);
+      if (type != null && (type.toLowerCase() == 'shop' || type.toLowerCase() == 'product')) {
+        await ShopService().deleteShopItem(id, type: type);
+      } else {
+        await ApiService.deleteService(id);
+      }
 
       _items.removeWhere((e) => e.id == id);
 

@@ -73,6 +73,7 @@ class ApiConstants {
   static const String login = '$baseUrl/auth/login';
   static const String register = '$baseUrl/auth/register';
   static const String logout = '$baseUrl/auth/logout';
+  static const String updateLanguage = '$baseUrl/auth/language';
 
   static const String profile = '$baseUrl/auth/me';
   static const String updateProfile = '$baseUrl/auth/me';
@@ -233,6 +234,13 @@ class ApiConstants {
   }
   static String supportTeamLockTicket(String ticketId) =>
       '$baseUrl/support-team/tickets/$ticketId/lock';
+
+  // Holidays
+  static String holidaysByMonth({required int year, required int month, String country = 'IN'}) =>
+      '$baseUrl/holidays/month?year=$year&month=$month&country=$country';
+  static String holidaysByYear({required int year, String country = 'IN'}) =>
+      '$baseUrl/holidays/year?year=$year&country=$country';
+  static const String aiGrowthTips = '$baseUrl/ai/growth-tips';
 
   // Subscriptions & Coupons
   static const String subscriptionPlans = '$baseUrl/subscription-plans';
