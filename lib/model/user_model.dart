@@ -193,12 +193,23 @@ class UserModel {
             : json['owner']?.toString()) ??
         json['ownerId']?.toString();
 
+    final String? parsedSalonName = json['salonName']?.toString() ??
+        json['businessName']?.toString() ??
+        json['salon_name']?.toString() ??
+        json['business_name']?.toString() ??
+        (json['business'] is Map
+            ? (json['business']['name'] ?? json['business']['salonName'] ?? json['business']['businessName'])?.toString()
+            : null) ??
+        (json['salon'] is Map
+            ? (json['salon']['name'] ?? json['salon']['salonName'] ?? json['salon']['businessName'])?.toString()
+            : null);
+
     return UserModel(
       id: json['_id']?.toString() ?? json['id']?.toString() ?? '',
       businessId: (parsedBusinessId != null && parsedBusinessId.isNotEmpty) ? parsedBusinessId : null,
       ownerId: (parsedOwnerId != null && parsedOwnerId.isNotEmpty) ? parsedOwnerId : null,
       name: (json['name'] ?? '').toString(),
-      salonName: (json['salonName'] ?? json['businessName'] ?? '').toString(),
+      salonName: (parsedSalonName ?? '').toString(),
       phone: (json['phone'] ?? '').toString(),
       email: (json['email'] ?? '').toString(),
       avatarUrl: json['profileImage']?.toString(),

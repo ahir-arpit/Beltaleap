@@ -57,6 +57,9 @@ class AuthController extends ChangeNotifier {
           if (_user!.name.isNotEmpty) {
             await prefs.setString('cached_user_name', _user!.name);
           }
+          if (_user!.salonName.isNotEmpty) {
+            await prefs.setString('cached_salon_name', _user!.salonName);
+          }
           notifyListeners();
         }
       }
@@ -76,6 +79,7 @@ class AuthController extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     final token = await TokenStorage.getToken();
     final cachedName = prefs.getString('cached_user_name');
+    final cachedSalonName = prefs.getString('cached_salon_name');
     print("STORED TOKEN : $token");
 
     if (token != null && token.isNotEmpty) {
@@ -84,7 +88,7 @@ class AuthController extends ChangeNotifier {
         _user = UserModel(
           id: '',
           name: cachedName,
-          salonName: '',
+          salonName: cachedSalonName ?? '',
           phone: '',
           email: '',
           language: 'en',
