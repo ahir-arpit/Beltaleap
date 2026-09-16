@@ -315,7 +315,10 @@ class ApiConstants {
   static String announcementDetail(String id) => '$baseUrl/announcements/$id';
 
   // Admin Subscription Management Endpoints
+  static const String adminNotifications = '$baseUrl/admin/notifications';
   static const String subscriptionUsersAll = '$baseUrl/subscription/users/all';
+  static String addSubscription(String userId) =>
+      '$baseUrl/subscription/admin/add-subscription/$userId';
   static String pauseSubscription(String userId) =>
       '$baseUrl/subscription/admin/pause-subscription/$userId';
   static String resumeSubscription(String userId) =>

@@ -1111,15 +1111,26 @@ class _AdminSubscriptionManagementScreenState
                             userId: user.userId,
                             plan: selectedPlan!,
                           );
-                          if (context.mounted && ok) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  'Subscription "${selectedPlan!.name}" added for ${user.name}!',
+                          if (context.mounted) {
+                            if (ok) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    'Subscription "${selectedPlan!.name}" added for ${user.name}!',
+                                  ),
+                                  backgroundColor: const Color(0xFF16A34A),
                                 ),
-                                backgroundColor: const Color(0xFF16A34A),
-                              ),
-                            );
+                              );
+                            } else {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Failed to add subscription. Please try again.',
+                                  ),
+                                  backgroundColor: Colors.red,
+                                ),
+                              );
+                            }
                           }
                         },
                   style: ElevatedButton.styleFrom(

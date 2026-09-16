@@ -194,17 +194,42 @@ class AdminSubscriptionService {
     return null;
   }
 
-  // 6. POST — Assign / Activate Subscription Plan (POST /api/subscription-activation/:collectionId)
+  // 6. POST — Assign / Add Subscription Plan (POST /api/subscription/admin/add-subscription/:userId)
   Future<bool> assignSubscriptionPlan({
     required String userId,
     required String planId,
-    required String planName,
-    required double amount,
-    required int durationMonths,
+    String? planName,
+    double? amount,
+    int? durationMonths,
   }) async {
     final headers = await _headers();
+    final bodyJson = jsonEncode({'planId': planId});
 
-    // 1. Find matching Payment Collection for this user
+    // 1. Primary: Direct Admin Add Subscription Endpoint
+    try {
+      final url = Uri.parse(ApiConstants.addSubscription(userId));
+      debugPrint('========== ADMIN ADD SUBSCRIPTION API ==========');
+      debugPrint('URL: $url');
+      debugPrint('BODY: $bodyJson');
+
+      final response = await ApiClient.post(
+        url,
+        headers: headers,
+        body: bodyJson,
+      );
+      debugPrint('STATUS: ${response.statusCode}');
+      debugPrint('BODY: ${response.body}');
+
+      if (response.statusCode >= 200 &&
+          response.statusCode < 300 &&
+          !response.body.trim().startsWith('<')) {
+        return true;
+      }
+    } catch (e) {
+      debugPrint('ADMIN ADD SUBSCRIPTION ERROR: $e');
+    }
+
+    // 2. Fallback: Payment Collection Lookup Activation (Legacy Support)
     String? targetCollectionId;
     try {
       final colUri = Uri.parse(ApiConstants.adminPaymentCollections);
@@ -239,38 +264,24 @@ class AdminSubscriptionService {
       debugPrint('PAYMENT COLLECTION LOOKUP ERROR: $e');
     }
 
-    // Strict Check: Return early if no valid collection ID was found (never fallback to userId)
-    if (targetCollectionId == null || targetCollectionId.isEmpty) {
-      debugPrint(
-        'ASSIGN SUBSCRIPTION ERROR: No valid payment collection found for user: $userId',
-      );
-      return false;
-    }
-
-    final bodyJson = jsonEncode({'planId': planId});
-    final url = Uri.parse(
-      ApiConstants.subscriptionActivation(targetCollectionId),
-    );
-
-    try {
-      debugPrint('========== ACTIVATE SUBSCRIPTION API ==========');
-      debugPrint('URL: $url');
-      debugPrint('BODY: $bodyJson');
-
-      final response = await ApiClient.post(
-        url,
-        headers: headers,
-        body: bodyJson,
-      );
-      debugPrint('STATUS: ${response.statusCode}');
-      debugPrint('BODY: ${response.body}');
-
-      if ((response.statusCode == 200 || response.statusCode == 201) &&
-          !response.body.trim().startsWith('<')) {
-        return true;
+    if (targetCollectionId != null && targetCollectionId.isNotEmpty) {
+      try {
+        final url = Uri.parse(
+          ApiConstants.subscriptionActivation(targetCollectionId),
+        );
+        final response = await ApiClient.post(
+          url,
+          headers: headers,
+          body: bodyJson,
+        );
+        if (response.statusCode >= 200 &&
+            response.statusCode < 300 &&
+            !response.body.trim().startsWith('<')) {
+          return true;
+        }
+      } catch (e) {
+        debugPrint('FALLBACK ACTIVATE SUBSCRIPTION ERROR: $e');
       }
-    } catch (e) {
-      debugPrint('ACTIVATE SUBSCRIPTION ERROR ($url): $e');
     }
 
     return false;

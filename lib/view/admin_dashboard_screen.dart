@@ -17,6 +17,8 @@ import '../controller/admin_subscription_controller.dart';
 import '../controller/subscription_audit_controller.dart';
 import '../controller/payment_collection_controller.dart';
 import 'payment_collections_screen.dart';
+import 'admin_notifications_screen.dart';
+import '../controller/admin_notification_controller.dart';
 import '../widgets/admin_bottom_navigation.dart';
 import '../utils/app_colours.dart';
 
@@ -120,9 +122,19 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             },
           ),
           IconButton(
-            icon: const Icon(Icons.refresh, color: Colors.white),
-            tooltip: 'Refresh Dashboard',
-            onPressed: () => controller.refreshDashboard(),
+            icon: const Icon(Icons.notifications_outlined, color: Colors.white),
+            tooltip: 'Admin Notifications',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => ChangeNotifierProvider(
+                    create: (_) => AdminNotificationController()..loadNotifications(),
+                    child: const AdminNotificationsScreen(),
+                  ),
+                ),
+              );
+            },
           ),
           const SizedBox(width: 8),
         ],

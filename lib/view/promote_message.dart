@@ -5,7 +5,6 @@ import 'package:provider/provider.dart';
 import 'package:salon_app/controller/auth_controller.dart';
 import 'package:salon_app/controller/service_controller.dart';
 import 'package:salon_app/model/client_model.dart';
-import 'package:salon_app/model/offer_model.dart';
 import 'package:salon_app/model/service_model.dart';
 import 'package:salon_app/services/api_services.dart';
 import 'package:salon_app/services/offer_ai_service.dart';
@@ -28,7 +27,6 @@ class _PromoteMessageScreenState extends State<PromoteMessageScreen> {
   static const _darkBoxBg = Color(0xFF0F172A);
 
   // ── State ─────────────────────────────────────────────────
-  int _selectedTab = 0; // 0 = AI Suggested, 1 = Manual Offer
   String _selectedService = 'All Services';
   final TextEditingController _discountCtrl = TextEditingController(text: '20');
   String _validForDays = '7 days';
@@ -51,13 +49,12 @@ class _PromoteMessageScreenState extends State<PromoteMessageScreen> {
     _loadServices();
   }
 
-  List<RecommendedOffer> _aiOffers = [];
-  bool _loadingAiOffers = false;
-
   Future<void> _loadServices() async {
     List<ServiceProductItem> servicesToUse = [];
     try {
-      final controllerServices = context.read<ServicesProductsController>().allItems;
+      final controllerServices = context
+          .read<ServicesProductsController>()
+          .allItems;
       if (controllerServices.isNotEmpty) {
         servicesToUse = controllerServices;
       } else {
@@ -71,21 +68,6 @@ class _PromoteMessageScreenState extends State<PromoteMessageScreen> {
 
     if (mounted) {
       setState(() => _realServices = servicesToUse);
-    }
-
-    if (widget.selectedClients.isNotEmpty) {
-      setState(() => _loadingAiOffers = true);
-      try {
-        final offers = await OfferAiService.fetchRecommendedOffers(
-          client: widget.selectedClients.first,
-          services: servicesToUse,
-        );
-        if (mounted) setState(() => _aiOffers = offers);
-      } catch (e) {
-        debugPrint('FETCH AI OFFERS ERROR => $e');
-      } finally {
-        if (mounted) setState(() => _loadingAiOffers = false);
-      }
     }
   }
 
@@ -129,22 +111,31 @@ class _PromoteMessageScreenState extends State<PromoteMessageScreen> {
         ? widget.selectedClients.first.name
         : 'Valued Customer';
     final user = context.read<AuthController>().user;
-    final salonName = user?.salonName ?? 'our salon';
-    final discount = _discountCtrl.text.trim().isEmpty ? '20' : _discountCtrl.text.trim();
+    final salonName =
+        (user?.salonName != null && user!.salonName.trim().isNotEmpty)
+        ? user.salonName.trim()
+        : ((user?.name != null && user!.name.trim().isNotEmpty)
+              ? user.name.trim()
+              : 'Belta Leap');
+    final discount = _discountCtrl.text.trim().isEmpty
+        ? '20'
+        : _discountCtrl.text.trim();
     final startStr = DateFormat('dd MMM yyyy').format(_startDate);
     final endStr = DateFormat('dd MMM yyyy').format(_endDate);
-    final serviceStr = _selectedService == 'All Services' ? 'any of our salon services' : _selectedService;
+    final serviceStr = _selectedService == 'All Services'
+        ? 'any of our salon services'
+        : _selectedService;
 
     String customDetail = '';
-    if (_selectedTab == 1 && _manualOfferCtrl.text.trim().isNotEmpty) {
+    if (_manualOfferCtrl.text.trim().isNotEmpty) {
       customDetail = '\n🎁 Special Deal: ${_manualOfferCtrl.text.trim()}\n';
     }
 
-    _msgController.text = '''✨ Exclusive Offer for You, $clientName! ✨
+    _msgController.text =
+        '''✨ Exclusive Offer for You, $clientName! ✨
 
 Hello $clientName! 👋 We loved having you at $salonName for your visit! As the festive season approaches, we'd love to make your celebrations even more special and sparkling. ✨
 $customDetail
-🎁 Special Personalized Offer:
 To welcome you back and help you shine bright, we're delighted to offer a special treat on $serviceStr!
 
 💰 $discount% OFF (Exclusive for you!)
@@ -160,23 +151,36 @@ Ready to glow? Call or reply to this message to book your appointment today! �
   Future<void> _handleGenerateAIMessage() async {
     setState(() => _isGeneratingAI = true);
     try {
-      final client = widget.selectedClients.isNotEmpty ? widget.selectedClients.first : null;
+      final client = widget.selectedClients.isNotEmpty
+          ? widget.selectedClients.first
+          : null;
       if (client == null) {
         _generateDefaultAIMessage();
         return;
       }
-      final manualOfferText = _selectedTab == 1 ? _manualOfferCtrl.text.trim() : null;
+      final user = context.read<AuthController>().user;
+      final salonName =
+          (user?.salonName != null && user!.salonName.trim().isNotEmpty)
+          ? user.salonName.trim()
+          : ((user?.name != null && user!.name.trim().isNotEmpty)
+                ? user.name.trim()
+                : 'Belta Leap');
+
+      final manualOfferText = _manualOfferCtrl.text.trim();
       final discountVal = int.tryParse(_discountCtrl.text.trim()) ?? 20;
 
       final message = await OfferAiService.generatePersonalizedMessage(
         client: client,
         services: _realServices,
-        selectedService: _selectedService == 'All Services' ? null : _selectedService,
+        selectedService: _selectedService == 'All Services'
+            ? null
+            : _selectedService,
         discount: discountVal,
         validDays: _validityDaysCount,
         startDate: _startDate,
         endDate: _endDate,
         manualOffer: manualOfferText,
+        salonName: salonName,
       );
 
       if (message.isNotEmpty) {
@@ -468,10 +472,7 @@ Ready to glow? Call or reply to this message to book your appointment today! �
                   ),
                   Text(
                     firstClient?.name ?? 'Customer',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.grey[500],
-                    ),
+                    style: TextStyle(fontSize: 12, color: Colors.grey[500]),
                   ),
                 ],
               ),
@@ -491,10 +492,6 @@ Ready to glow? Call or reply to this message to book your appointment today! �
           children: [
             // ── Customer Banner Card (Image 1 top purple card) ───────
             if (firstClient != null) _buildCustomerBanner(firstClient),
-            const SizedBox(height: 16),
-
-            // ── AI Recommended Offers Section (Image 1) ──────────────
-            _buildAIRecommendedOffers(),
             const SizedBox(height: 16),
 
             // ── Customize Offer Card (Images 1 & 2) ──────────────────
@@ -520,9 +517,7 @@ Ready to glow? Call or reply to this message to book your appointment today! �
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [_purple, _deepPurple],
-        ),
+        gradient: const LinearGradient(colors: [_purple, _deepPurple]),
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
@@ -573,148 +568,6 @@ Ready to glow? Call or reply to this message to book your appointment today! �
     );
   }
 
-  // ── AI Recommended Offers ─────────────────────────────────────
-  Widget _buildAIRecommendedOffers() {
-    if (_loadingAiOffers) {
-      return const Padding(
-        padding: EdgeInsets.all(12),
-        child: Center(
-          child: CircularProgressIndicator(strokeWidth: 2, color: _purple),
-        ),
-      );
-    }
-
-    final client = widget.selectedClients.isNotEmpty ? widget.selectedClients.first : null;
-    final offers = _aiOffers.isNotEmpty
-        ? _aiOffers
-        : (client != null
-            ? OfferAiService.generateFallbackOffers(client, _realServices)
-            : <RecommendedOffer>[]);
-
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Row(
-            children: [
-              Icon(Icons.bolt_rounded, color: Color(0xFFA855F7), size: 20),
-              SizedBox(width: 8),
-              Text(
-                'AI Recommended Offers',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF0F172A),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Column(
-            children: offers.map((offer) {
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: InkWell(
-                  onTap: () {
-                    setState(() {
-                      final numMatch = RegExp(r'\d+').firstMatch(offer.discountLabel);
-                      if (numMatch != null) {
-                        _discountCtrl.text = numMatch.group(0)!;
-                      }
-                      if (_realServices.isNotEmpty) {
-                        final matched = _realServices.firstWhere(
-                          (s) =>
-                              offer.title.toLowerCase().contains(s.name.toLowerCase()) ||
-                              offer.description.toLowerCase().contains(s.name.toLowerCase()),
-                          orElse: () => _realServices.first,
-                        );
-                        _selectedService = matched.name.trim();
-                      }
-                    });
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('Applied AI Offer: ${offer.title}'),
-                        duration: const Duration(seconds: 2),
-                      ),
-                    );
-                  },
-                  borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFBF7FF),
-                      border: Border.all(color: const Color(0xFFE9D5FF)),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                offer.title,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 13,
-                                  color: Color(0xFF0F172A),
-                                ),
-                              ),
-                              if (offer.description.isNotEmpty) ...[
-                                const SizedBox(height: 2),
-                                Text(
-                                  offer.description,
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: Colors.grey,
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                        if (offer.discountLabel.isNotEmpty) ...[
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF3E8FF),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              offer.discountLabel,
-                              style: const TextStyle(
-                                color: Color(0xFF9333EA),
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
-        ],
-      ),
-    );
-  }
-
   // ── Customize Offer Card ──────────────────────────────────────
   Widget _buildCustomizeOfferCard() {
     return Container(
@@ -743,115 +596,37 @@ Ready to glow? Call or reply to this message to book your appointment today! �
           ),
           const SizedBox(height: 12),
 
-          // Segmented Tab Toggle (AI Suggested vs Manual Offer)
-          Container(
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF1F5F9),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: GestureDetector(
-                    onTap: () => setState(() => _selectedTab = 0),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      decoration: BoxDecoration(
-                        color: _selectedTab == 0 ? _purple : Colors.transparent,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.auto_awesome,
-                            size: 16,
-                            color: _selectedTab == 0 ? Colors.white : Colors.grey[600],
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            'AI Suggested',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                              color: _selectedTab == 0 ? Colors.white : Colors.grey[600],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: GestureDetector(
-                    onTap: () => setState(() => _selectedTab = 1),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      decoration: BoxDecoration(
-                        color: _selectedTab == 1 ? _purple : Colors.transparent,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.edit_note_rounded,
-                            size: 18,
-                            color: _selectedTab == 1 ? Colors.white : Colors.grey[600],
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            'Manual Offer',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                              color: _selectedTab == 1 ? Colors.white : Colors.grey[600],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+          // Offer Description Field
+          const Text(
+            'Your Offer Description',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF64748B),
             ),
           ),
-          const SizedBox(height: 16),
-
-          // Manual Offer Description Field
-          if (_selectedTab == 1) ...[
-            const Text(
-              'Your Offer Description',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF64748B),
+          const SizedBox(height: 6),
+          TextField(
+            controller: _manualOfferCtrl,
+            maxLines: 2,
+            style: const TextStyle(fontSize: 13),
+            decoration: InputDecoration(
+              hintText: 'e.g. Free head massage with any facial above ₹1000',
+              hintStyle: TextStyle(fontSize: 12, color: Colors.grey[400]),
+              filled: true,
+              fillColor: const Color(0xFFF8FAFC),
+              contentPadding: const EdgeInsets.all(12),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: BorderSide(color: Colors.grey[200]!),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: BorderSide(color: Colors.grey[200]!),
               ),
             ),
-            const SizedBox(height: 6),
-            TextField(
-              controller: _manualOfferCtrl,
-              maxLines: 2,
-              style: const TextStyle(fontSize: 13),
-              decoration: InputDecoration(
-                hintText: 'e.g. Free head massage with any facial above ₹1000',
-                hintStyle: TextStyle(fontSize: 12, color: Colors.grey[400]),
-                filled: true,
-                fillColor: const Color(0xFFF8FAFC),
-                contentPadding: const EdgeInsets.all(12),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: BorderSide(color: Colors.grey[200]!),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: BorderSide(color: Colors.grey[200]!),
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-          ],
+          ),
+          const SizedBox(height: 14),
 
           // Service Dropdown
           const Text(
@@ -874,9 +649,10 @@ Ready to glow? Call or reply to this message to book your appointment today! �
               }
               final uniqueServicesList = uniqueServicesMap.values.toList();
               final String activeSelectedService =
-                  (uniqueServicesMap.containsKey(_selectedService.trim()) || _selectedService == 'All Services')
-                      ? _selectedService.trim()
-                      : 'All Services';
+                  (uniqueServicesMap.containsKey(_selectedService.trim()) ||
+                      _selectedService == 'All Services')
+                  ? _selectedService.trim()
+                  : 'All Services';
 
               return Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -897,8 +673,9 @@ Ready to glow? Call or reply to this message to book your appointment today! �
                       ),
                       ...uniqueServicesList.map((s) {
                         final name = s.name.trim();
-                        final priceStr =
-                            s.price > 0 ? ' (₹${s.price.toStringAsFixed(0)})' : '';
+                        final priceStr = s.price > 0
+                            ? ' (₹${s.price.toStringAsFixed(0)})'
+                            : '';
                         return DropdownMenuItem<String>(
                           value: name,
                           child: Text('$name$priceStr'),
@@ -986,10 +763,8 @@ Ready to glow? Call or reply to this message to book your appointment today! �
                           ),
                           items: _validityOptions
                               .map(
-                                (v) => DropdownMenuItem(
-                                  value: v,
-                                  child: Text(v),
-                                ),
+                                (v) =>
+                                    DropdownMenuItem(value: v, child: Text(v)),
                               )
                               .toList(),
                           onChanged: _updateValidityDays,
@@ -1025,7 +800,9 @@ Ready to glow? Call or reply to this message to book your appointment today! �
                           context: context,
                           initialDate: _startDate,
                           firstDate: DateTime.now(),
-                          lastDate: DateTime.now().add(const Duration(days: 365)),
+                          lastDate: DateTime.now().add(
+                            const Duration(days: 365),
+                          ),
                         );
                         if (picked != null) _updateStartDate(picked);
                       },
@@ -1113,7 +890,11 @@ Ready to glow? Call or reply to this message to book your appointment today! �
             ),
             child: Row(
               children: [
-                const Icon(Icons.event_available_rounded, color: _purple, size: 18),
+                const Icon(
+                  Icons.event_available_rounded,
+                  color: _purple,
+                  size: 18,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -1191,7 +972,8 @@ Ready to glow? Call or reply to this message to book your appointment today! �
               ),
             ),
             TextButton.icon(
-              onPressed: () => setState(() => _isEditingPreview = !_isEditingPreview),
+              onPressed: () =>
+                  setState(() => _isEditingPreview = !_isEditingPreview),
               icon: Icon(
                 _isEditingPreview ? Icons.check_rounded : Icons.edit_rounded,
                 size: 16,
@@ -1231,9 +1013,7 @@ Ready to glow? Call or reply to this message to book your appointment today! �
                     fontSize: 13,
                     height: 1.5,
                   ),
-                  decoration: const InputDecoration(
-                    border: InputBorder.none,
-                  ),
+                  decoration: const InputDecoration(border: InputBorder.none),
                 )
               : Text(
                   _msgController.text,

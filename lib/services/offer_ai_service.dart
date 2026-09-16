@@ -102,6 +102,7 @@ class OfferAiService {
     required DateTime startDate,
     required DateTime endDate,
     String? manualOffer,
+    String? salonName,
   }) async {
     try {
       final headers = await _headers();
@@ -112,6 +113,10 @@ class OfferAiService {
         'clientType': client.customerType,
         'totalVisits': client.totalVisits,
         'totalSpent': client.totalSpent,
+        if (salonName != null && salonName.isNotEmpty) ...{
+          'salonName': salonName,
+          'businessName': salonName,
+        },
         'services': services
             .map((s) => {'name': s.name, 'price': s.price})
             .toList(),

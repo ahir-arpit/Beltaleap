@@ -259,13 +259,15 @@ class AdminSubscriptionController extends ChangeNotifier {
     final amount = plan.discountPrice > 0 ? plan.discountPrice : plan.mrp;
     final duration = plan.duration > 0 ? plan.duration : 12;
 
-    await _service.assignSubscriptionPlan(
+    final ok = await _service.assignSubscriptionPlan(
       userId: userId,
       planId: plan.id,
       planName: plan.name,
       amount: amount,
       durationMonths: duration,
     );
+
+    if (!ok) return false;
 
     final index = _users.indexWhere((u) => u.userId == userId);
     if (index != -1) {
