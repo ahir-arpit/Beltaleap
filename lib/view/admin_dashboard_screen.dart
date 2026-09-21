@@ -51,6 +51,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
+      extendBody: true,
       bottomNavigationBar: AdminBottomNav(
         selectedIndex: 0,
         onTap: (index) {
@@ -81,6 +82,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         },
       ),
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         backgroundColor: AppColors.background,
         elevation: 0,
         centerTitle: false,
@@ -115,7 +117,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 MaterialPageRoute(
                   builder: (_) => ChangeNotifierProvider(
                     create: (_) => ShopController()..fetchItems(),
-                    child: const ShopScreen(),
+                    child: const ShopScreen(hideBottomNav: true),
                   ),
                 ),
               );
@@ -209,7 +211,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     // 1. TOP STAT CARDS GRID
                     _buildTopStatCards(controller.stats),
 
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 12),
 
                     // 2. CHARTS SECTION (MONTHLY REVENUE & AI TOKEN USAGE)
                     LayoutBuilder(
@@ -280,53 +282,59 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     final bookingRevText = currencyFormatter.format(bookingRevenue);
     final subRevText = currencyFormatter.format(subscriptionRevenue);
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isDesktop = constraints.maxWidth > 1000;
-        final crossAxisCount = isDesktop ? 4 : 2;
-        final aspectRatio = isDesktop ? 2.2 : 1.35;
-
-        return GridView.count(
-          crossAxisCount: crossAxisCount,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisSpacing: 10,
-          mainAxisSpacing: 10,
-          childAspectRatio: aspectRatio,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
           children: [
-            _statCard(
-              title: 'Total Users',
-              value: '$totalUsers',
-              icon: Icons.people_alt_outlined,
-              iconBg: const Color(0xFFF3E8FF),
-              iconColor: const Color(0xFF8947C5),
+            Expanded(
+              child: _statCard(
+                title: 'Total Users',
+                value: '$totalUsers',
+                icon: Icons.people_alt_outlined,
+                iconBg: const Color(0xFFF3E8FF),
+                iconColor: const Color(0xFF8947C5),
+              ),
             ),
-            _statCard(
-              title: 'Booking Revenue',
-              value: bookingRevText,
-              subtitle: 'From salon bookings',
-              icon: Icons.calendar_month_outlined,
-              iconBg: const Color(0xFFDCFCE7),
-              iconColor: const Color(0xFF16A34A),
-            ),
-            _statCard(
-              title: 'Subscription Revenue',
-              value: subRevText,
-              subtitle: 'From subscriptions',
-              icon: Icons.attach_money_rounded,
-              iconBg: const Color(0xFFE0F2FE),
-              iconColor: const Color(0xFF0284C7),
-            ),
-            _statCard(
-              title: 'Active Subscriptions',
-              value: '$activeSubscriptions',
-              icon: Icons.assignment_outlined,
-              iconBg: const Color(0xFFE0F2FE),
-              iconColor: const Color(0xFF0284C7),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _statCard(
+                title: 'Booking Revenue',
+                value: bookingRevText,
+                subtitle: 'From salon bookings',
+                icon: Icons.calendar_month_outlined,
+                iconBg: const Color(0xFFDCFCE7),
+                iconColor: const Color(0xFF16A34A),
+              ),
             ),
           ],
-        );
-      },
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: _statCard(
+                title: 'Subscription Revenue',
+                value: subRevText,
+                subtitle: 'From subscriptions',
+                icon: Icons.attach_money_rounded,
+                iconBg: const Color(0xFFE0F2FE),
+                iconColor: const Color(0xFF0284C7),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _statCard(
+                title: 'Active Subscriptions',
+                value: '$activeSubscriptions',
+                icon: Icons.assignment_outlined,
+                iconBg: const Color(0xFFE0F2FE),
+                iconColor: const Color(0xFF0284C7),
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -339,7 +347,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     required Color iconColor,
   }) {
     return Container(
-      padding: const EdgeInsets.all(12),
+      height: 84,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
@@ -347,8 +356,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         boxShadow: [
           BoxShadow(
             color: Colors.black.withOpacity(0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
           ),
         ],
       ),
@@ -362,41 +371,46 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 Text(
                   title,
                   style: const TextStyle(
-                    fontSize: 13,
+                    fontSize: 11.5,
                     color: Color(0xFF64748B),
-                    fontWeight: FontWeight.w500,
+                    fontWeight: FontWeight.w600,
                   ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 3),
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
                   child: Text(
                     value,
                     style: const TextStyle(
-                      fontSize: 20,
+                      fontSize: 18,
                       fontWeight: FontWeight.bold,
                       color: Color(0xFF0F172A),
                     ),
                   ),
                 ),
                 if (subtitle != null) ...[
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 1),
                   Text(
                     subtitle,
                     style: const TextStyle(
-                      fontSize: 10,
+                      fontSize: 9.5,
                       color: Color(0xFF94A3B8),
                     ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ],
               ],
             ),
           ),
+          const SizedBox(width: 6),
           Container(
-            padding: const EdgeInsets.all(10),
+            padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(color: iconBg, shape: BoxShape.circle),
-            child: Icon(icon, color: iconColor, size: 22),
+            child: Icon(icon, color: iconColor, size: 18),
           ),
         ],
       ),
@@ -1199,7 +1213,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
-  // ── 6. QUICK ACTIONS SECTION ───────────────────────────────────────────
   Widget _buildQuickActionsSection(BuildContext context) {
     final actions = [
       ('Commission Config', Icons.percent_outlined, '/admin/commission-config'),
@@ -1211,6 +1224,120 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       ('Audit Logs', Icons.history_outlined, '/admin/audit-logs'),
     ];
 
+    Widget buildTile((String, IconData, String) action) {
+      return InkWell(
+        onTap: () {
+          if (action.$1 == 'Commission Config') {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const EmployeeCommissionScreen(),
+              ),
+            );
+          } else if (action.$1 == 'Salons') {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const AdminSalonsScreen(),
+              ),
+            );
+          } else if (action.$1 == 'Payments' || action.$1 == 'Payment Collections') {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => ChangeNotifierProvider(
+                  create: (_) => PaymentCollectionController(),
+                  child: const PaymentCollectionsScreen(),
+                ),
+              ),
+            );
+          } else if (action.$1 == 'Subscriptions') {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const AdminSubscriptionManagementScreen(),
+              ),
+            );
+          } else if (action.$1 == 'Announcements') {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const AnnouncementsScreen(),
+              ),
+            );
+          } else if (action.$1 == 'Audit Logs') {
+            try {
+              final subController = Provider.of<AdminSubscriptionController>(context, listen: false);
+              subController.toggleAuditLogsView(true);
+              Provider.of<SubscriptionAuditController>(context, listen: false).fetchAuditLogs();
+            } catch (_) {}
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const AdminSubscriptionManagementScreen(),
+              ),
+            );
+          } else {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('${action.$1} module opening soon...'),
+                duration: const Duration(seconds: 1),
+              ),
+            );
+          }
+        },
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          height: 50,
+          padding: const EdgeInsets.symmetric(
+            horizontal: 10,
+            vertical: 8,
+          ),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF8F9FD),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+          ),
+          child: Row(
+            children: [
+              Icon(action.$2, size: 18, color: const Color(0xFF8947C5)),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  action.$1,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF1E293B),
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final actionRows = <Widget>[];
+    for (int i = 0; i < actions.length; i += 2) {
+      if (i > 0) actionRows.add(const SizedBox(height: 10));
+      actionRows.add(
+        Row(
+          children: [
+            Expanded(child: buildTile(actions[i])),
+            const SizedBox(width: 10),
+            Expanded(
+              child: i + 1 < actions.length
+                  ? buildTile(actions[i + 1])
+                  : const SizedBox(),
+            ),
+          ],
+        ),
+      );
+    }
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -1220,6 +1347,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
           const Text(
             'Quick Actions',
@@ -1230,111 +1358,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ),
           ),
           const SizedBox(height: 14),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              crossAxisSpacing: 10,
-              mainAxisSpacing: 10,
-              childAspectRatio: 2.8,
-            ),
-            itemCount: actions.length,
-            itemBuilder: (context, index) {
-              final action = actions[index];
-              return InkWell(
-                onTap: () {
-                  if (action.$1 == 'Commission Config') {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const EmployeeCommissionScreen(),
-                      ),
-                    );
-                  } else if (action.$1 == 'Salons') {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const AdminSalonsScreen(),
-                      ),
-                    );
-                  } else if (action.$1 == 'Payments' || action.$1 == 'Payment Collections') {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => ChangeNotifierProvider(
-                          create: (_) => PaymentCollectionController(),
-                          child: const PaymentCollectionsScreen(),
-                        ),
-                      ),
-                    );
-                  } else if (action.$1 == 'Subscriptions') {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const AdminSubscriptionManagementScreen(),
-                      ),
-                    );
-                  } else if (action.$1 == 'Announcements') {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const AnnouncementsScreen(),
-                      ),
-                    );
-                  } else if (action.$1 == 'Audit Logs') {
-                    try {
-                      final subController = Provider.of<AdminSubscriptionController>(context, listen: false);
-                      subController.toggleAuditLogsView(true);
-                      Provider.of<SubscriptionAuditController>(context, listen: false).fetchAuditLogs();
-                    } catch (_) {}
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const AdminSubscriptionManagementScreen(),
-                      ),
-                    );
-                  } else {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('${action.$1} module opening soon...'),
-                        duration: const Duration(seconds: 1),
-                      ),
-                    );
-                  }
-                },
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF8F9FD),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(action.$2, size: 18, color: const Color(0xFF8947C5)),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          action.$1,
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF1E293B),
-                          ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: actionRows,
           ),
         ],
       ),

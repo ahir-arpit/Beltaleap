@@ -23,7 +23,8 @@ import 'package:salon_app/view/ai_menter_screen.dart';
 import 'package:salon_app/view/setting_scrreen.dart';
 
 class ShopScreen extends StatefulWidget {
-  const ShopScreen({super.key});
+  final bool hideBottomNav;
+  const ShopScreen({this.hideBottomNav = false, super.key});
 
   @override
   State<ShopScreen> createState() => _ShopScreenState();
@@ -44,6 +45,12 @@ class _ShopScreenState extends State<ShopScreen> {
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<ShopController>();
+    final userRole = context.watch<AuthController>().user?.role.toLowerCase() ?? '';
+    final isStaffOrAdmin = userRole == 'admin' ||
+        userRole.contains('agent') ||
+        userRole.contains('sales') ||
+        userRole.contains('support');
+    final shouldHideNav = widget.hideBottomNav || isStaffOrAdmin;
 
     return Scaffold(
       extendBody: true,
@@ -77,8 +84,9 @@ class _ShopScreenState extends State<ShopScreen> {
           ],
         ),
       ),
-      bottomNavigationBar: controller.mainTabIndex == 0
-          ? BottomNav(
+      bottomNavigationBar: (shouldHideNav || controller.mainTabIndex != 0)
+          ? null
+          : BottomNav(
               selectedIndex: 4,
               onTap: (i) {
                 if (i == 0) {
@@ -94,8 +102,8 @@ class _ShopScreenState extends State<ShopScreen> {
                       user: user,
                       permission: AppPermissions.canUseCalendarAI,
                       adminControl: AdminControls.calendarAI,
-                      deniedMessage: 'You do not have permission to access Calendar AI',
-                      disabledMessage: 'Calendar AI features have been disabled',
+                      deniedMessage: 'You do not have permission to access AI Mentor',
+                      disabledMessage: 'AI Mentor features have been disabled',
                     );
                     if (!allowed) return;
                   }
@@ -138,8 +146,7 @@ class _ShopScreenState extends State<ShopScreen> {
                   );
                 }
               },
-            )
-          : null,
+            ),
     );
   }
 

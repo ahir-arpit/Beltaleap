@@ -43,28 +43,36 @@ class _SupportTeamDashboardScreenState
         MaterialPageRoute(
           builder: (_) => const SupportTeamTicketsScreen(),
         ),
-      );
+      ).then((_) {
+        if (mounted) setState(() => _selectedTab = 0);
+      });
     } else if (index == 2) {
       Navigator.push(
         context,
         MaterialPageRoute(
           builder: (_) => const SupportTeamRegisterOwnerScreen(),
         ),
-      );
+      ).then((_) {
+        if (mounted) setState(() => _selectedTab = 0);
+      });
     } else if (index == 3) {
       Navigator.push(
         context,
         MaterialPageRoute(
           builder: (_) => const SupportTeamReferralsScreen(),
         ),
-      );
+      ).then((_) {
+        if (mounted) setState(() => _selectedTab = 0);
+      });
     } else if (index == 4) {
       Navigator.push(
         context,
         MaterialPageRoute(
           builder: (_) => const SupportTeamProfileScreen(),
         ),
-      );
+      ).then((_) {
+        if (mounted) setState(() => _selectedTab = 0);
+      });
     } else {
       setState(() {
         _selectedTab = index;
@@ -76,11 +84,13 @@ class _SupportTeamDashboardScreenState
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFA467DC),
+      extendBody: true,
       bottomNavigationBar: SupportTeamBottomNav(
         selectedIndex: _selectedTab,
         onTap: _navigateToTab,
       ),
       body: SafeArea(
+        bottom: false,
         child: Consumer<SupportTeamController>(
           builder: (context, controller, child) {
             if (controller.isLoading) {
@@ -141,7 +151,7 @@ class _SupportTeamDashboardScreenState
               color: const Color(0xFF7E22CE),
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -339,7 +349,9 @@ class _SupportTeamDashboardScreenState
                       MaterialPageRoute(
                         builder: (_) => const SupportTeamTicketsScreen(),
                       ),
-                    );
+                    ).then((_) {
+                      if (mounted) setState(() => _selectedTab = 0);
+                    });
                   },
                 ),
               ),
@@ -356,7 +368,9 @@ class _SupportTeamDashboardScreenState
                         builder: (_) =>
                             const SupportTeamTicketsScreen(initialStatus: 'open'),
                       ),
-                    );
+                    ).then((_) {
+                      if (mounted) setState(() => _selectedTab = 0);
+                    });
                   },
                 ),
               ),
@@ -377,7 +391,9 @@ class _SupportTeamDashboardScreenState
                         builder: (_) =>
                             const SupportTeamRegisterOwnerScreen(),
                       ),
-                    );
+                    ).then((_) {
+                      if (mounted) setState(() => _selectedTab = 0);
+                    });
                   },
                 ),
               ),
@@ -394,7 +410,9 @@ class _SupportTeamDashboardScreenState
                         builder: (_) =>
                             const SupportTeamReferralsScreen(),
                       ),
-                    );
+                    ).then((_) {
+                      if (mounted) setState(() => _selectedTab = 0);
+                    });
                   },
                 ),
               ),

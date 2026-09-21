@@ -170,6 +170,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       backgroundColor: const Color(0xFFA467DC),
 
       body: SafeArea(
+        bottom: false,
         child: isAdminUser
             ? _buildAdminSettingsView(context, auth)
             : Stack(

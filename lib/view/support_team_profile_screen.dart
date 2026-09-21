@@ -157,7 +157,7 @@ class _SupportTeamProfileScreenState extends State<SupportTeamProfileScreen> {
 
   void _navigateToTab(int index) {
     if (index == 0) {
-      Navigator.pop(context);
+      Navigator.popUntil(context, (route) => route.isFirst);
     } else if (index == 1) {
       Navigator.pushReplacement(
         context,
@@ -186,13 +186,15 @@ class _SupportTeamProfileScreenState extends State<SupportTeamProfileScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFA467DC),
+      extendBody: true,
       bottomNavigationBar: SupportTeamBottomNav(
         selectedIndex: 4,
         onTap: _navigateToTab,
       ),
       body: SafeArea(
+        bottom: false,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

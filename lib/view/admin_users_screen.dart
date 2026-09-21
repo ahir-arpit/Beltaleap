@@ -40,7 +40,9 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
         builder: (context, controller, child) {
           return Scaffold(
             backgroundColor: const Color(0xFF9333EA), // Brand Purple Background
+            extendBody: true,
             appBar: AppBar(
+              automaticallyImplyLeading: false,
               backgroundColor: const Color(0xFF9333EA),
               elevation: 0,
               centerTitle: true,
@@ -61,6 +63,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
               ],
             ),
             body: SafeArea(
+              bottom: false,
               child: Column(
                 children: [
                   // 0. TOP STATS CARDS (Web Dashboard Header matching Screenshot 1)

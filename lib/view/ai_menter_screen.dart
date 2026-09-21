@@ -399,7 +399,7 @@ class _AiMentorScreenState extends State<AiMentorScreen> {
           Expanded(
             child: ListView.builder(
               controller: _scrollCtrl,
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
               itemCount: _messages.length + (_isLoading ? 1 : 0) + 1,
               itemBuilder: (_, i) {
                 // Quick questions row (index 1, after first message)
@@ -740,7 +740,7 @@ class _AiMentorScreenState extends State<AiMentorScreen> {
 
   // ── Input Bar ─────────────────────────────────────────────
   Widget _buildInputBar() => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+    padding: const EdgeInsets.fromLTRB(16, 10, 16, 85),
     decoration: BoxDecoration(
       color: Colors.white,
       boxShadow: [

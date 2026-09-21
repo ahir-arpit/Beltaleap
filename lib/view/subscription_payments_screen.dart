@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import '../controller/subscription_payment_controller.dart';
+import '../widgets/admin_bottom_navigation.dart';
+import 'admin_dashboard_screen.dart';
+import 'admin_users_screen.dart';
+import 'admin_salons_screen.dart';
 
 class SubscriptionPaymentsScreen extends StatefulWidget {
   const SubscriptionPaymentsScreen({super.key});
@@ -70,13 +74,32 @@ class _SubscriptionPaymentsScreenState extends State<SubscriptionPaymentsScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFF8947C5),
+      extendBody: true,
+      bottomNavigationBar: AdminBottomNav(
+        selectedIndex: 3,
+        onTap: (index) {
+          if (index == 0) {
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(builder: (_) => const AdminDashboardScreen()),
+            );
+          } else if (index == 1) {
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(builder: (_) => const AdminUsersScreen()),
+            );
+          } else if (index == 2) {
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(builder: (_) => const AdminSalonsScreen()),
+            );
+          }
+        },
+      ),
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         backgroundColor: Colors.transparent,
         elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
-        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh, color: Colors.white),
@@ -86,6 +109,7 @@ class _SubscriptionPaymentsScreenState extends State<SubscriptionPaymentsScreen>
         ],
       ),
       body: SafeArea(
+        bottom: false,
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
           child: Column(

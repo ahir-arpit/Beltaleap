@@ -42,11 +42,12 @@ class _SalespersonCommissionScreenState
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFA467DC),
+      extendBody: true,
       bottomNavigationBar: SalespersonBottomNav(
         selectedIndex: 1,
         onTap: (index) {
           if (index == 0) {
-            Navigator.pop(context);
+            Navigator.popUntil(context, (route) => route.isFirst);
           } else if (index == 2) {
             Navigator.pushReplacement(
               context,
@@ -72,6 +73,7 @@ class _SalespersonCommissionScreenState
         },
       ),
       body: SafeArea(
+        bottom: false,
         child: Consumer<SalespersonDashboardController>(
           builder: (context, controller, child) {
             if (controller.isLoading) {
@@ -131,7 +133,7 @@ class _SalespersonCommissionScreenState
               color: const Color(0xFF7E22CE),
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

@@ -122,9 +122,9 @@ class _HomeViewState extends State<HomeView> {
                           const SizedBox(height: 8),
                         ],
                         _StatsGrid(ctrl: ctrl),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 8),
                         _QuickActions(),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 8),
                         _TodaySchedule(ctrl: ctrl),
                       ],
                     ]),
@@ -1115,82 +1115,97 @@ class _StatsGrid extends StatelessWidget {
       );
     }
 
-    return GridView.count(
-      crossAxisCount: 2,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 8,
-      crossAxisSpacing: 8,
-      childAspectRatio: 1.35,
-      children: [
-        if (user?.hasPermission(AppPermissions.canViewMonthlyRevenue) == true)
-          StatCard(
-            icon: Icons.currency_rupee,
-            label: 'Monthly Revenue',
-            value: fmt.format(s.monthlyRevenue),
-            subtitle: s.currentMonth,
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => RevenueView(initialSelectedIndex: 1),
-              ),
-            ),
-          ),
+    final statCards = <Widget>[
+      if (user?.hasPermission(AppPermissions.canViewMonthlyRevenue) == true)
         StatCard(
-          icon: Icons.people_outline_rounded,
-          label: 'Total Clients',
-          value: '${s.totalClients}',
-          subtitle: 'clients',
+          icon: Icons.currency_rupee,
+          label: 'Monthly Revenue',
+          value: fmt.format(s.monthlyRevenue),
+          subtitle: s.currentMonth,
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (_) => ClientsView(initialSelectedIndex: 2),
+              builder: (_) => RevenueView(initialSelectedIndex: 1),
             ),
           ),
         ),
-        StatCard(
-          icon: Icons.star_rounded,
-          label: 'Rating',
-          value: s.rating.toStringAsFixed(1),
-          subtitle: '${s.reviewCount} reviews',
-          onTap: () {
-            final user = context.read<AuthController>().user;
-            if (user != null) {
-              final allowed = checkPermission(
-                context: context,
-                user: user,
-                permission: AppPermissions.canManageReviews,
-                deniedMessage: 'You do not have permission to manage reviews',
-                disabledMessage: 'Review management has been disabled',
-              );
-              if (!allowed) return;
-            }
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => ChangeNotifierProvider(
-                  create: (_) => ReviewController(),
-                  child: const ReviewListScreen(),
-                ),
-              ),
+      StatCard(
+        icon: Icons.people_outline_rounded,
+        label: 'Total Clients',
+        value: '${s.totalClients}',
+        subtitle: 'clients',
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => ClientsView(initialSelectedIndex: 2),
+          ),
+        ),
+      ),
+      StatCard(
+        icon: Icons.star_rounded,
+        label: 'Rating',
+        value: s.rating.toStringAsFixed(1),
+        subtitle: '${s.reviewCount} reviews',
+        onTap: () {
+          final user = context.read<AuthController>().user;
+          if (user != null) {
+            final allowed = checkPermission(
+              context: context,
+              user: user,
+              permission: AppPermissions.canManageReviews,
+              deniedMessage: 'You do not have permission to manage reviews',
+              disabledMessage: 'Review management has been disabled',
             );
-          },
-        ),
-        StatCard(
-          icon: Icons.calendar_today_outlined,
-          label: "Today's Bookings",
-          value:
-              '${ctrl.todayBookings.isNotEmpty ? ctrl.todayBookings.length : s.todayBookings}',
-          subtitle: 'appointments',
-          trailing: celebrationBadge,
-          onTap: () => Navigator.push(
+            if (!allowed) return;
+          }
+          Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (_) => const BookingView(initialSelectedIndex: 3),
+              builder: (_) => ChangeNotifierProvider(
+                create: (_) => ReviewController(),
+                child: const ReviewListScreen(),
+              ),
             ),
+          );
+        },
+      ),
+      StatCard(
+        icon: Icons.calendar_today_outlined,
+        label: "Today's Bookings",
+        value:
+            '${ctrl.todayBookings.isNotEmpty ? ctrl.todayBookings.length : s.todayBookings}',
+        subtitle: 'appointments',
+        trailing: celebrationBadge,
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => const BookingView(initialSelectedIndex: 3),
           ),
         ),
-      ],
+      ),
+    ];
+
+    final rows = <Widget>[];
+    for (int i = 0; i < statCards.length; i += 2) {
+      if (i > 0) rows.add(const SizedBox(height: 6));
+      rows.add(
+        Row(
+          children: [
+            Expanded(child: statCards[i]),
+            const SizedBox(width: 6),
+            Expanded(
+              child: (i + 1 < statCards.length)
+                  ? statCards[i + 1]
+                  : const SizedBox(),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: rows,
     );
   }
 }
@@ -1237,11 +1252,33 @@ class _QuickActions extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
+    final actionRows = <Widget>[];
+    for (int i = 0; i < availableActions.length; i += 3) {
+      final chunk = availableActions.sublist(
+        i,
+        i + 3 > availableActions.length ? availableActions.length : i + 3,
+      );
+      if (i > 0) actionRows.add(const SizedBox(height: 6));
+      actionRows.add(
+        Row(
+          children: [
+            for (int j = 0; j < 3; j++)
+              Expanded(
+                child: j < chunk.length
+                    ? _buildActionTile(context, chunk[j])
+                    : const SizedBox(),
+              ),
+          ],
+        ),
+      );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
         Padding(
-          padding: const EdgeInsets.only(top: 14, left: 6, right: 6),
+          padding: const EdgeInsets.only(top: 2, left: 6, right: 6),
           child: Text(
             'Quick Actions',
             style: GoogleFonts.playfairDisplay(
@@ -1251,125 +1288,113 @@ class _QuickActions extends StatelessWidget {
             ),
           ),
         ),
-        SizedBox(height: 8),
-
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: availableActions.length,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 3,
-            crossAxisSpacing: 6,
-            mainAxisSpacing: 6,
-            childAspectRatio: 0.92,
-          ),
-          itemBuilder: (context, index) {
-            final action = availableActions[index];
-
-            return GestureDetector(
-              onTap: () {
-                // ADD CLIENT
-                if (action['label'] == 'Add Client') {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => ClientsView(initialSelectedIndex: 2),
-                    ),
-                  );
-                }
-                // MANAGE BOOKINGS
-                else if (action['label'] == 'Manage Bookings') {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) =>
-                          const BookingView(initialSelectedIndex: 3),
-                    ),
-                  );
-                } else if (action['label'] == 'New Booking') {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const ScheduleBookingView(),
-                    ),
-                  );
-                } else if (action['label'] == 'Calendar') {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => CalendarView(initialSelectedIndex: 1),
-                    ),
-                  );
-                } else if (action['label'] == 'AI Mentor') {
-                  final user = context.read<AuthController>().user;
-                  if (user != null) {
-                    final allowed = checkPermission(
-                      context: context,
-                      user: user,
-                      permission: AppPermissions.canUseAIMentor,
-                      adminControl: AdminControls.aiMentor,
-                      deniedMessage: 'You do not have permission to use AI Mentor',
-                      disabledMessage: 'AI Mentor has been disabled',
-                    );
-                    if (!allowed) return;
-                  }
-
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => AiMentorScreen(initialSelectedIndex: 3),
-                    ),
-                  );
-                } else if (action['label'] == 'Create Invoice') {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => CreateInvoiceView()),
-                  );
-                } else if (action['label'] == 'Staff') {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => EmployeeManagementView()),
-                  );
-                } else if (action['label'] == 'All Bills') {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => InvoicesView()),
-                  );
-                }
-              },
-              child: Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      action['icon'] as IconData,
-                      color: AppColors.purple500,
-                      size: 24,
-                    ),
-                    const SizedBox(height: 4),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: Text(
-                        action['label'] as String,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          color: Colors.black87,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
+        const SizedBox(height: 6),
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          children: actionRows,
         ),
       ],
+    );
+  }
+
+  Widget _buildActionTile(BuildContext context, Map<String, dynamic> action) {
+    return GestureDetector(
+      onTap: () {
+        if (action['label'] == 'Add Client') {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => ClientsView(initialSelectedIndex: 2),
+            ),
+          );
+        } else if (action['label'] == 'Manage Bookings') {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => const BookingView(initialSelectedIndex: 3),
+            ),
+          );
+        } else if (action['label'] == 'New Booking') {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => const ScheduleBookingView(),
+            ),
+          );
+        } else if (action['label'] == 'Calendar') {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => CalendarView(initialSelectedIndex: 1),
+            ),
+          );
+        } else if (action['label'] == 'AI Mentor') {
+          final user = context.read<AuthController>().user;
+          if (user != null) {
+            final allowed = checkPermission(
+              context: context,
+              user: user,
+              permission: AppPermissions.canUseAIMentor,
+              adminControl: AdminControls.aiMentor,
+              deniedMessage: 'You do not have permission to use AI Mentor',
+              disabledMessage: 'AI Mentor has been disabled',
+            );
+            if (!allowed) return;
+          }
+
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => AiMentorScreen(initialSelectedIndex: 3),
+            ),
+          );
+        } else if (action['label'] == 'Create Invoice') {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => CreateInvoiceView()),
+          );
+        } else if (action['label'] == 'Staff') {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => EmployeeManagementView()),
+          );
+        } else if (action['label'] == 'All Bills') {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => InvoicesView()),
+          );
+        }
+      },
+      child: Container(
+        height: 76,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              action['icon'] as IconData,
+              color: AppColors.purple500,
+              size: 22,
+            ),
+            const SizedBox(height: 3),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Text(
+                action['label'] as String,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                  color: Colors.black87,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -90,11 +90,12 @@ class _SalespersonRegisterOwnerScreenState
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFA467DC),
+      extendBody: true,
       bottomNavigationBar: SalespersonBottomNav(
         selectedIndex: 2,
         onTap: (index) {
           if (index == 0) {
-            Navigator.pop(context);
+            Navigator.popUntil(context, (route) => route.isFirst);
           } else if (index == 1) {
             Navigator.pushReplacement(
               context,
@@ -120,8 +121,9 @@ class _SalespersonRegisterOwnerScreenState
         },
       ),
       body: SafeArea(
+        bottom: false,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

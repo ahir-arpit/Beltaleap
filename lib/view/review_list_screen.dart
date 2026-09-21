@@ -43,6 +43,7 @@ class _ReviewListScreenState extends State<ReviewListScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
+      extendBody: true,
       bottomNavigationBar: BottomNav(
         selectedIndex: _selectedTab,
         onTap: (i) {

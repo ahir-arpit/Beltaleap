@@ -40,7 +40,9 @@ class _AdminSalonsScreenState extends State<AdminSalonsScreen> {
         builder: (context, controller, child) {
           return Scaffold(
             backgroundColor: const Color(0xFF9333EA), // Brand Purple Background
+            extendBody: true,
             body: SafeArea(
+              bottom: false,
               child: Column(
                 children: [
                   // 1. TOP HEADER BANNER

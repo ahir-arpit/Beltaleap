@@ -46,6 +46,7 @@ class _CompanyAgentDashboardScreenState
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFA467DC),
+      extendBody: true,
       bottomNavigationBar: CompanyAgentBottomNav(
         selectedIndex: _selectedTab,
         onTap: (index) {
@@ -55,28 +56,36 @@ class _CompanyAgentDashboardScreenState
               MaterialPageRoute(
                 builder: (_) => const CompanyAgentCommissionScreen(),
               ),
-            );
+            ).then((_) {
+              if (mounted) setState(() => _selectedTab = 0);
+            });
           } else if (index == 2) {
             Navigator.push(
               context,
               MaterialPageRoute(
                 builder: (_) => const CompanyAgentRegisterOwnerScreen(),
               ),
-            );
+            ).then((_) {
+              if (mounted) setState(() => _selectedTab = 0);
+            });
           } else if (index == 3) {
             Navigator.push(
               context,
               MaterialPageRoute(
                 builder: (_) => const CompanyAgentReferralsScreen(),
               ),
-            );
+            ).then((_) {
+              if (mounted) setState(() => _selectedTab = 0);
+            });
           } else if (index == 4) {
             Navigator.push(
               context,
               MaterialPageRoute(
                 builder: (_) => const CompanyAgentProfileScreen(),
               ),
-            );
+            ).then((_) {
+              if (mounted) setState(() => _selectedTab = 0);
+            });
           } else {
             setState(() {
               _selectedTab = index;
@@ -85,6 +94,7 @@ class _CompanyAgentDashboardScreenState
         },
       ),
       body: SafeArea(
+        bottom: false,
         child: Consumer<CompanyAgentDashboardController>(
           builder: (context, controller, child) {
             if (controller.isLoading) {
@@ -147,7 +157,7 @@ class _CompanyAgentDashboardScreenState
               color: const Color(0xFF7E22CE),
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

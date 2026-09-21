@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:liquid_bottom_nav_bar/liquid_bottom_nav_bar.dart';
 import 'package:provider/provider.dart';
 import '../view/setting_scrreen.dart';
 import '../view/shop_screen.dart';
@@ -28,79 +29,79 @@ class AdminBottomNav extends StatelessWidget {
     super.key,
   });
 
+  static const items = <LiquidNavItem>[
+    LiquidNavItem(
+      icon: Icons.bar_chart_outlined,
+      activeIcon: Icons.bar_chart_rounded,
+      label: 'Dashboard',
+    ),
+    LiquidNavItem(
+      icon: Icons.people_outline_rounded,
+      activeIcon: Icons.people_rounded,
+      label: 'Users',
+    ),
+    LiquidNavItem(
+      icon: Icons.storefront_outlined,
+      activeIcon: Icons.storefront_rounded,
+      label: 'Salons',
+    ),
+    LiquidNavItem(
+      icon: Icons.payment_outlined,
+      activeIcon: Icons.payment_rounded,
+      label: 'Payments',
+    ),
+    LiquidNavItem(
+      icon: Icons.menu_rounded,
+      activeIcon: Icons.menu_rounded,
+      label: 'More',
+    ),
+  ];
+
   @override
   Widget build(BuildContext context) {
-    final primaryColor = AppColors.pink500;
-    final inactiveColor = const Color(0xFF94A3B8);
-
-    final navItems = [
-      {'icon': Icons.bar_chart_rounded, 'label': 'Dashboard'},
-      {'icon': Icons.people_outline_rounded, 'label': 'Users'},
-      {'icon': Icons.storefront_outlined, 'label': 'Salons'},
-      {'icon': Icons.payment_outlined, 'label': 'Payments'},
-      {'icon': Icons.menu_rounded, 'label': 'More'},
-    ];
+    final validIndex = (selectedIndex >= 0 && selectedIndex < items.length) ? selectedIndex : 0;
 
     return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: const Border(
-          top: BorderSide(color: Color(0xFFE2E8F0), width: 1),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 10,
-            offset: const Offset(0, -4),
-          ),
-        ],
-      ),
+      color: Colors.transparent,
       child: SafeArea(
         top: false,
+        bottom: true,
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: List.generate(navItems.length, (i) {
-              final selected = i == selectedIndex;
-              return InkWell(
-                onTap: () {
-                  if (i == 4) {
-                    _showMoreBottomSheet(context);
-                  } else {
-                    onTap(i);
-                  }
-                },
-                borderRadius: BorderRadius.circular(12),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 4,
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        navItems[i]['icon'] as IconData,
-                        color: selected ? primaryColor : inactiveColor,
-                        size: 24,
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        navItems[i]['label'] as String,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: selected
-                              ? FontWeight.bold
-                              : FontWeight.w500,
-                          color: selected ? primaryColor : inactiveColor,
-                        ),
-                      ),
-                    ],
-                  ),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: LiquidBottomNavBar(
+            currentIndex: validIndex,
+            items: items,
+            onTap: (index) {
+              if (index == 4) {
+                _showMoreBottomSheet(context);
+              } else {
+                onTap(index);
+              }
+            },
+            onDrag: (index) {
+              if (index == 4) {
+                _showMoreBottomSheet(context);
+              } else {
+                onTap(index);
+              }
+            },
+            showLabel: true,
+            height: 65,
+            blurSigma: 12,
+            style: LiquidNavStyle(
+              containerColor: Colors.white.withOpacity(0.25),
+              liquidColor: AppColors.pink500,
+              activeIconColor: Colors.white,
+              inactiveIconColor: Colors.white.withOpacity(0.9),
+              borderRadius: const BorderRadius.all(Radius.circular(32)),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.12),
+                  blurRadius: 16,
+                  offset: const Offset(0, 4),
                 ),
-              );
-            }),
+              ],
+            ),
           ),
         ),
       ),
@@ -272,7 +273,7 @@ class AdminBottomNav extends StatelessWidget {
                             Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (_) => const ShopScreen(),
+                                builder: (_) => const ShopScreen(hideBottomNav: true),
                               ),
                             );
                           },
