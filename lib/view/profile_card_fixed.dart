@@ -5,6 +5,7 @@ class ProfileCardFixed extends StatelessWidget {
   final Map<String, dynamic> profile; // the raw GET /api/profile response
   final VoidCallback? onShare;
   final VoidCallback? onEdit;
+  final VoidCallback? onBack;
 
   const ProfileCardFixed({
     super.key,
@@ -12,6 +13,7 @@ class ProfileCardFixed extends StatelessWidget {
     required this.profile,
     this.onShare,
     this.onEdit,
+    this.onBack,
   });
 
   String? _fullUrl(dynamic path) {
@@ -63,9 +65,32 @@ class ProfileCardFixed extends StatelessWidget {
               )
             : null,
       ),
-      padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
       child: Column(
         children: [
+          // ---- BACK BUTTON ----
+          Align(
+            alignment: Alignment.centerLeft,
+            child: InkWell(
+              onTap: onBack ?? () => Navigator.maybePop(context),
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.2),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.chevron_left,
+                  color: Colors.white,
+                  size: 24,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+
           // ---- PROFILE IMAGE (circle avatar) ----
           Container(
             width: 84,

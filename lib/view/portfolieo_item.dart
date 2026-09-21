@@ -52,7 +52,7 @@ class _PortfolioPageState extends State<PortfolioScreen> {
         });
       }
     } catch (e) {
-      print("PORTFOLIO SCREEN FETCH ERR: $e");
+      debugPrint("PORTFOLIO SCREEN FETCH ERR: $e");
     }
   }
 
@@ -143,17 +143,23 @@ class _PortfolioPageState extends State<PortfolioScreen> {
       backgroundColor: const Color(0xFFA467DC),
       body: SafeArea(
         bottom: false,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(8, 8, 8, 100),
-          child: Column(
-            children: [
-              _buildHeaderCard(),
-              const SizedBox(height: 12),
-              if (_filteredItems.isEmpty)
-                _buildEmptyState()
-              else
-                _buildPortfolioGrid(),
-            ],
+        child: RefreshIndicator(
+          color: const Color(0xFF9333EA),
+          backgroundColor: Colors.white,
+          onRefresh: _loadPortfolioItems,
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 100),
+            child: Column(
+              children: [
+                _buildHeaderCard(),
+                const SizedBox(height: 12),
+                if (_filteredItems.isEmpty)
+                  _buildEmptyState()
+                else
+                  _buildPortfolioGrid(),
+              ],
+            ),
           ),
         ),
       ),
@@ -350,7 +356,11 @@ class _PortfolioPageState extends State<PortfolioScreen> {
           ),
         );
       },
-    );
+    ).then((updated) {
+      if (updated == true && mounted) {
+        _loadPortfolioItems();
+      }
+    });
   }
 
   Widget _addButton() {
@@ -498,7 +508,50 @@ class _PortfolioPageState extends State<PortfolioScreen> {
     );
   }
 
-  // ---------------- GRID (jab items honge) ----------------
+  void _editItem(PortfolioItem item) {
+    final user = context.read<AuthController>().user;
+    if (user == null) return;
+    final allowed = checkPermission(
+      context: context,
+      user: user,
+      permission: AppPermissions.canEditPortfolio,
+      deniedMessage: 'You do not have permission to edit portfolio',
+      disabledMessage: 'Portfolio management has been disabled',
+    );
+    if (!allowed) return;
+
+    showGeneralDialog(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Dismiss',
+      barrierColor: Colors.black.withOpacity(0.35),
+      transitionDuration: const Duration(milliseconds: 220),
+      pageBuilder: (ctx, anim1, anim2) {
+        return BackdropFilter(
+          filter: ui.ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+          child: AddPortfolioDialog(
+            sectionTab: _selectedSectionTab,
+            itemToEdit: item,
+          ),
+        );
+      },
+      transitionBuilder: (ctx, anim1, anim2, child) {
+        return FadeTransition(
+          opacity: anim1,
+          child: ScaleTransition(
+            scale: CurvedAnimation(parent: anim1, curve: Curves.easeOutBack),
+            child: child,
+          ),
+        );
+      },
+    ).then((updated) {
+      if (updated == true && mounted) {
+        _loadPortfolioItems();
+      }
+    });
+  }
+
+  // ---------------- GRID (Web Matching Design) ----------------
   Widget _buildPortfolioGrid() {
     return GridView.builder(
       shrinkWrap: true,
@@ -513,126 +566,334 @@ class _PortfolioPageState extends State<PortfolioScreen> {
       itemCount: _filteredItems.length,
       itemBuilder: (context, index) {
         final item = _filteredItems[index];
-        final isReel = item.type == 'reel';
-        final mediaUrl = item.displayMediaUrl;
+        return _buildPortfolioCard(item);
+      },
+    );
+  }
 
-        return GestureDetector(
-          onTap: () {
-            showDialog(
-              context: context,
-              builder: (_) => ReelPlayerModal(
-                videoUrl: mediaUrl,
-                title: item.title,
-                category: item.category,
-              ),
-            );
-          },
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: Container(
-              color: Colors.white,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Stack(
-                      children: [
-                        Positioned.fill(
-                          child: mediaUrl.isNotEmpty
-                              ? Image.network(
-                                  mediaUrl,
-                                  fit: BoxFit.cover,
-                                  width: double.infinity,
-                                  errorBuilder: (context, error, stackTrace) {
-                                    return Container(
-                                      color: const Color(0xFFF3E8FF),
-                                      child: const Center(
-                                        child: Icon(
-                                          Icons.image_outlined,
-                                          color: Color(0xFFA855F7),
-                                          size: 32,
-                                        ),
-                                      ),
-                                    );
-                                  },
-                                )
-                              : Container(
-                                  color: const Color(0xFFF3E8FF),
-                                  child: const Center(
-                                    child: Icon(
-                                      Icons.image_outlined,
-                                      color: Color(0xFFA855F7),
-                                      size: 32,
-                                    ),
-                                  ),
-                                ),
-                        ),
-                        if (isReel)
-                          Center(
-                            child: Container(
-                              padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(
-                                color: Colors.black.withOpacity(0.5),
-                                shape: BoxShape.circle,
-                                border: Border.all(color: Colors.white70),
-                              ),
-                              child: const Icon(
-                                Icons.play_arrow_rounded,
-                                color: Colors.white,
-                                size: 28,
-                              ),
-                            ),
-                          ),
-                        Positioned(
-                          top: 6,
-                          right: 6,
-                          child: GestureDetector(
-                            onTap: () => _deleteItem(item),
-                            child: Container(
-                              padding: const EdgeInsets.all(4),
-                              decoration: BoxDecoration(
-                                color: Colors.black.withOpacity(0.6),
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(
-                                Icons.delete_outline,
-                                color: Colors.white,
-                                size: 16,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+  Widget _buildPortfolioCard(PortfolioItem item) {
+    final isBeforeAfter = item.type == 'before-after';
+    final isReel = item.type == 'reel';
+    final mediaUrl = item.displayMediaUrl;
+    final beforeUrl = item.displayBeforeUrl;
+    final afterUrl = item.displayAfterUrl;
+
+    final categoryText = item.category.isNotEmpty
+        ? item.category[0].toUpperCase() + item.category.substring(1)
+        : 'General';
+
+    return GestureDetector(
+      onTap: () {
+        if (isReel) {
+          showDialog(
+            context: context,
+            builder: (_) => ReelPlayerModal(
+              videoUrl: mediaUrl,
+              title: item.title,
+              category: item.category,
+            ),
+          );
+        } else if (mediaUrl.isNotEmpty) {
+          showDialog(
+            context: context,
+            builder: (_) => Dialog(
+              backgroundColor: Colors.transparent,
+              insetPadding: const EdgeInsets.all(16),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: Image.network(
+                  mediaUrl,
+                  fit: BoxFit.contain,
+                  errorBuilder: (context, error, stackTrace) => Container(
+                    color: Colors.white,
+                    padding: const EdgeInsets.all(20),
+                    child: const Text('Image unavailable'),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                          child: Text(
+                ),
+              ),
+            ),
+          );
+        }
+      },
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: Colors.white.withOpacity(0.6), width: 1.5),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.08),
+              blurRadius: 8,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(16),
+          child: Column(
+            children: [
+              // Top Media Section
+              Expanded(
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: isBeforeAfter
+                          ? _buildBeforeAfterMedia(beforeUrl, afterUrl)
+                          : _buildSingleMedia(mediaUrl, isReel),
+                    ),
+                    // Action Buttons (Edit & Delete) on bottom right of media
+                    Positioned(
+                      bottom: 8,
+                      right: 8,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _actionCircleButton(
+                            icon: Icons.edit_outlined,
+                            color: const Color(0xFF3B82F6),
+                            onTap: () => _editItem(item),
+                          ),
+                          const SizedBox(width: 6),
+                          _actionCircleButton(
+                            icon: Icons.delete_outline,
+                            color: const Color(0xFFEF4444),
+                            onTap: () => _deleteItem(item),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // Bottom Purple Info Bar (Web Style)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: const BoxDecoration(
+                  color: Color(0xFFA855F7),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
                             item.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontWeight: FontWeight.w600),
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
                           ),
+                          if (item.description.isNotEmpty) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              item.description,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 10,
+                                color: Colors.white.withOpacity(0.8),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.3),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        categoryText,
+                        style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
                         ),
-                        if (isReel)
-                          const Icon(
-                            Icons.videocam,
-                            size: 14,
-                            color: Color(0xFFA855F7),
-                          ),
-                      ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBeforeAfterMedia(String beforeUrl, String afterUrl) {
+    return Row(
+      children: [
+        Expanded(
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: _buildNetworkImageOrFallback(beforeUrl, 'Before'),
+              ),
+              Positioned(
+                top: 6,
+                left: 6,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF38BDF8).withOpacity(0.9),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Text(
+                    'Before',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
                     ),
                   ),
-                ],
+                ),
               ),
+            ],
+          ),
+        ),
+        Container(width: 1, color: Colors.grey.shade300),
+        Expanded(
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: _buildNetworkImageOrFallback(afterUrl, 'After'),
+              ),
+              Positioned(
+                top: 6,
+                right: 6,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF4ADE80).withOpacity(0.9),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Text(
+                    'After',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSingleMedia(String mediaUrl, bool isReel) {
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: _buildNetworkImageOrFallback(mediaUrl, isReel ? 'Reel' : 'Photo'),
+        ),
+        if (isReel)
+          Center(
+            child: Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Colors.black.withOpacity(0.5),
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white70),
+              ),
+              child: const Icon(
+                Icons.play_arrow_rounded,
+                color: Colors.white,
+                size: 26,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildNetworkImageOrFallback(String url, String label) {
+    if (url.isEmpty) {
+      return Container(
+        color: const Color(0xFFF9FAFB),
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.image_outlined, size: 26, color: Colors.purple.shade300),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                style: TextStyle(fontSize: 10, color: Colors.purple.shade300),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return Image.network(
+      url,
+      fit: BoxFit.cover,
+      width: double.infinity,
+      height: double.infinity,
+      errorBuilder: (context, error, stackTrace) {
+        return Container(
+          color: const Color(0xFFF9FAFB),
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.broken_image_outlined,
+                    size: 26, color: Colors.purple.shade300),
+                const SizedBox(height: 2),
+                Text(
+                  label,
+                  style: TextStyle(fontSize: 10, color: Colors.purple.shade300),
+                ),
+              ],
             ),
           ),
         );
       },
+    );
+  }
+
+  Widget _actionCircleButton({
+    required IconData icon,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 32,
+        height: 32,
+        decoration: BoxDecoration(
+          color: color,
+          shape: BoxShape.circle,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.2),
+              blurRadius: 4,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Icon(icon, size: 16, color: Colors.white),
+      ),
     );
   }
 

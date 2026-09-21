@@ -14,6 +14,13 @@ import 'package:salon_app/view/my_orders_screen.dart';
 import 'package:intl/intl.dart';
 import 'package:salon_app/utils/permission_guard.dart';
 import 'package:salon_app/widgets/permission_view.dart';
+import 'package:salon_app/widgets/permission_dialogs.dart';
+import 'package:salon_app/widgets/bottom_navigation.dart';
+import 'package:salon_app/view/home_view.dart';
+import 'package:salon_app/view/calender_view.dart';
+import 'package:salon_app/view/client_view.dart';
+import 'package:salon_app/view/ai_menter_screen.dart';
+import 'package:salon_app/view/setting_scrreen.dart';
 
 class ShopScreen extends StatefulWidget {
   const ShopScreen({super.key});
@@ -68,6 +75,69 @@ class _ShopScreenState extends State<ShopScreen> {
           ],
         ),
       ),
+      bottomNavigationBar: controller.mainTabIndex == 0
+          ? BottomNav(
+              selectedIndex: 4,
+              onTap: (i) {
+                if (i == 0) {
+                  Navigator.pushReplacement(
+                    context,
+                    MaterialPageRoute(builder: (_) => const HomeView()),
+                  );
+                } else if (i == 1) {
+                  final user = context.read<AuthController>().user;
+                  if (user != null) {
+                    final allowed = checkPermission(
+                      context: context,
+                      user: user,
+                      permission: AppPermissions.canUseCalendarAI,
+                      adminControl: AdminControls.calendarAI,
+                      deniedMessage: 'You do not have permission to access Calendar AI',
+                      disabledMessage: 'Calendar AI features have been disabled',
+                    );
+                    if (!allowed) return;
+                  }
+                  Navigator.pushReplacement(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const CalendarView(initialSelectedIndex: 1),
+                    ),
+                  );
+                } else if (i == 2) {
+                  Navigator.pushReplacement(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const ClientsView(initialSelectedIndex: 2),
+                    ),
+                  );
+                } else if (i == 3) {
+                  final user = context.read<AuthController>().user;
+                  if (user != null) {
+                    final allowed = checkPermission(
+                      context: context,
+                      user: user,
+                      permission: AppPermissions.canUseAIMentor,
+                      adminControl: AdminControls.aiMentor,
+                      deniedMessage: 'You do not have permission to use AI Mentor',
+                      disabledMessage: 'AI Mentor has been disabled',
+                    );
+                    if (!allowed) return;
+                  }
+                  Navigator.pushReplacement(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const AiMentorScreen(initialSelectedIndex: 3),
+                    ),
+                  );
+                } else if (i == 5) {
+                  Navigator.pushReplacement(
+                    context,
+                    MaterialPageRoute(builder: (_) => const SettingsScreen()),
+                  );
+                }
+              },
+            )
+          : null,
     );
   }
 

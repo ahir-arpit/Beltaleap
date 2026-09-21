@@ -70,8 +70,9 @@ class _AddPortfolioDialogState extends State<AddPortfolioDialog> {
 
   Future<void> _pickSingleImage() async {
     final picker = ImagePicker();
-    final picked =
-        await picker.pickImage(source: ImageSource.gallery, imageQuality: 80);
+    final XFile? picked = _isReels
+        ? await picker.pickVideo(source: ImageSource.gallery)
+        : await picker.pickImage(source: ImageSource.gallery, imageQuality: 80);
     if (picked == null || !mounted) return;
     setState(() {
       _singleImage = File(picked.path);
@@ -114,7 +115,7 @@ class _AddPortfolioDialogState extends State<AddPortfolioDialog> {
       (c) => c['value'] == _selectedCategory,
       orElse: () => _categories.first,
     );
-    final categoryLabel = catObj['label'] ?? 'Bridal';
+    final categoryValue = catObj['value'] ?? 'bridal';
     final title = _titleController.text.trim();
     final description = _descriptionController.text.trim();
 
@@ -123,7 +124,7 @@ class _AddPortfolioDialogState extends State<AddPortfolioDialog> {
         await PortfolioService.updatePortfolioItem(
           id: widget.itemToEdit!.id,
           title: title,
-          category: categoryLabel,
+          category: categoryValue,
           description: description,
           beforeImage: _beforeImage,
           afterImage: _afterImage,
@@ -132,21 +133,21 @@ class _AddPortfolioDialogState extends State<AddPortfolioDialog> {
       } else if (_isReels && _singleImage != null) {
         await PortfolioService.createReel(
           title: title,
-          category: categoryLabel,
+          category: categoryValue,
           description: description,
           video: _singleImage!,
         );
       } else if (_isBrideGallery && _singleImage != null) {
         await PortfolioService.createGalleryItem(
           title: title,
-          category: categoryLabel,
+          category: categoryValue,
           description: description,
           singleImage: _singleImage!,
         );
       } else if (_beforeImage != null && _afterImage != null) {
         await PortfolioService.createBeforeAfter(
           title: title,
-          category: categoryLabel,
+          category: categoryValue,
           description: description,
           beforeImage: _beforeImage!,
           afterImage: _afterImage!,
@@ -321,15 +322,46 @@ class _AddPortfolioDialogState extends State<AddPortfolioDialog> {
             ),
             alignment: Alignment.center,
             child: _singleImage != null
-                ? ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: Image.file(
-                      _singleImage!,
-                      fit: BoxFit.cover,
-                      width: double.infinity,
-                      height: double.infinity,
-                    ),
-                  )
+                ? (_isReels
+                    ? Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.check_circle_outline,
+                              size: 40, color: themeColor),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Video Selected',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              color: themeColor,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            child: Text(
+                              _singleImage!.path.split('/').last.split('\\').last,
+                              textAlign: TextAlign.center,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Color(0xFF6B7280),
+                              ),
+                            ),
+                          ),
+                        ],
+                      )
+                    : ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: Image.file(
+                          _singleImage!,
+                          fit: BoxFit.cover,
+                          width: double.infinity,
+                          height: double.infinity,
+                        ),
+                      ))
                 : Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [

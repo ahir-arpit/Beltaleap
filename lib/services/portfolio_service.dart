@@ -1,12 +1,50 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:salon_app/model/portfolio_model.dart';
 import 'package:salon_app/utils/api_constants.dart';
 import 'token_storage.dart';
 
 class PortfolioService {
+  static MediaType _getMimeType(String path) {
+    final ext = path.split('.').last.toLowerCase();
+    switch (ext) {
+      case 'jpg':
+      case 'jpeg':
+        return MediaType('image', 'jpeg');
+      case 'png':
+        return MediaType('image', 'png');
+      case 'gif':
+        return MediaType('image', 'gif');
+      case 'webp':
+        return MediaType('image', 'webp');
+      case 'mp4':
+        return MediaType('video', 'mp4');
+      case 'mov':
+        return MediaType('video', 'quicktime');
+      case 'webm':
+        return MediaType('video', 'webm');
+      case 'avi':
+        return MediaType('video', 'x-msvideo');
+      case 'mkv':
+        return MediaType('video', 'x-matroska');
+      default:
+        return MediaType('application', 'octet-stream');
+    }
+  }
+
+  static Future<http.MultipartFile> _filePart(String fieldName, File file) async {
+    final mimeType = _getMimeType(file.path);
+    final fileName = file.path.split('/').last.split('\\').last;
+    return await http.MultipartFile.fromPath(
+      fieldName,
+      file.path,
+      filename: fileName,
+      contentType: mimeType,
+    );
+  }
   static Future<String> _getToken() async {
     final token = await TokenStorage.getToken();
     if (token != null && token.isNotEmpty) return token;
@@ -78,14 +116,14 @@ class PortfolioService {
 
     request.fields.addAll({
       'title': title,
-      'category': category,
+      'category': category.toLowerCase(),
       'type': 'before-after',
       'isPublic': isPublic.toString(),
       if (description != null && description.isNotEmpty) 'description': description,
     });
 
-    request.files.add(await http.MultipartFile.fromPath('beforeImage', beforeImage.path));
-    request.files.add(await http.MultipartFile.fromPath('afterImage', afterImage.path));
+    request.files.add(await _filePart('beforeImage', beforeImage));
+    request.files.add(await _filePart('afterImage', afterImage));
 
     final streamedResponse = await request.send();
     final response = await http.Response.fromStream(streamedResponse);
@@ -110,13 +148,13 @@ class PortfolioService {
 
     request.fields.addAll({
       'title': title,
-      'category': category,
+      'category': category.toLowerCase(),
       'type': 'single',
       'isPublic': isPublic.toString(),
       if (description != null && description.isNotEmpty) 'description': description,
     });
 
-    request.files.add(await http.MultipartFile.fromPath('singleImage', singleImage.path));
+    request.files.add(await _filePart('singleImage', singleImage));
 
     final streamedResponse = await request.send();
     final response = await http.Response.fromStream(streamedResponse);
@@ -141,12 +179,12 @@ class PortfolioService {
 
     request.fields.addAll({
       'title': title,
-      'category': category,
+      'category': category.toLowerCase(),
       'isPublic': isPublic.toString(),
       if (description != null && description.isNotEmpty) 'description': description,
     });
 
-    request.files.add(await http.MultipartFile.fromPath('video', video.path));
+    request.files.add(await _filePart('video', video));
 
     final streamedResponse = await request.send();
     final response = await http.Response.fromStream(streamedResponse);
@@ -173,18 +211,18 @@ class PortfolioService {
     if (token.isNotEmpty) request.headers['Authorization'] = 'Bearer $token';
 
     if (title != null) request.fields['title'] = title;
-    if (category != null) request.fields['category'] = category;
+    if (category != null) request.fields['category'] = category.toLowerCase();
     if (description != null) request.fields['description'] = description;
     if (isPublic != null) request.fields['isPublic'] = isPublic.toString();
 
     if (beforeImage != null) {
-      request.files.add(await http.MultipartFile.fromPath('beforeImage', beforeImage.path));
+      request.files.add(await _filePart('beforeImage', beforeImage));
     }
     if (afterImage != null) {
-      request.files.add(await http.MultipartFile.fromPath('afterImage', afterImage.path));
+      request.files.add(await _filePart('afterImage', afterImage));
     }
     if (singleImage != null) {
-      request.files.add(await http.MultipartFile.fromPath('singleImage', singleImage.path));
+      request.files.add(await _filePart('singleImage', singleImage));
     }
 
     final streamedResponse = await request.send();

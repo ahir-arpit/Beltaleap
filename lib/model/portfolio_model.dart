@@ -57,4 +57,20 @@ class PortfolioItem {
     if (raw.startsWith('/data/') || raw.startsWith('file://')) return raw;
     return 'https://beautyleap.onrender.com${raw.startsWith('/') ? raw : '/$raw'}';
   }
+
+  String get displayBeforeUrl {
+    final raw = beforeImage ?? '';
+    if (raw.isEmpty) return '';
+    if (raw.startsWith('http://') || raw.startsWith('https://')) return raw;
+    if (raw.startsWith('/data/') || raw.startsWith('file://')) return raw;
+    return 'https://beautyleap.onrender.com${raw.startsWith('/') ? raw : '/$raw'}';
+  }
+
+  String get displayAfterUrl {
+    final raw = afterImage ?? '';
+    if (raw.isEmpty) return '';
+    if (raw.startsWith('http://') || raw.startsWith('https://')) return raw;
+    if (raw.startsWith('/data/') || raw.startsWith('file://')) return raw;
+    return 'https://beautyleap.onrender.com${raw.startsWith('/') ? raw : '/$raw'}';
+  }
 }
