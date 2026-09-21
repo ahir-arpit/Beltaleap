@@ -81,6 +81,7 @@ class _HomeViewState extends State<HomeView> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      extendBody: true,
       backgroundColor: AppColors.background,
       body: Consumer<DashboardController>(
         builder: (context, ctrl, _) {

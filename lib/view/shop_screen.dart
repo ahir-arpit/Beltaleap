@@ -46,8 +46,10 @@ class _ShopScreenState extends State<ShopScreen> {
     final controller = context.watch<ShopController>();
 
     return Scaffold(
+      extendBody: true,
       backgroundColor: bgColor,
       body: SafeArea(
+        bottom: false,
         child: Column(
           children: [
             // Top Header & Filters
@@ -509,6 +511,7 @@ class _ShopScreenState extends State<ShopScreen> {
       color: const Color(0xFF9333EA),
       onRefresh: () => controller.refresh(),
       child: ListView.separated(
+        padding: const EdgeInsets.fromLTRB(0, 0, 0, 100),
         itemCount: items.length,
         separatorBuilder: (_, __) => const SizedBox(height: 10),
         itemBuilder: (context, index) {

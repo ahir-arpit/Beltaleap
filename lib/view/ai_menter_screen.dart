@@ -320,6 +320,7 @@ class _AiMentorScreenState extends State<AiMentorScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      extendBody: true,
       backgroundColor: const Color(0xFFF0EBF8),
       bottomNavigationBar: BottomNav(
         selectedIndex: _selectedTab,

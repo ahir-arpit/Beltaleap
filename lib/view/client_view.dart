@@ -133,6 +133,7 @@ class _ClientsViewState extends State<ClientsView> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      extendBody: true,
       backgroundColor: AppColors.background,
       bottomNavigationBar: BottomNav(
         selectedIndex: _selectedTab,

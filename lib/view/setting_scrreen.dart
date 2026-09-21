@@ -64,6 +64,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         (auth.user?.isOwner ?? true) && role != 'staff' && role != 'manager';
 
     return Scaffold(
+      extendBody: true,
       bottomNavigationBar: isAdminUser
           ? AdminBottomNav(
               selectedIndex: 4,

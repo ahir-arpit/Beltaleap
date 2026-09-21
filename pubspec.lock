@@ -480,6 +480,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "6.1.0"
+  liquid_bottom_nav_bar:
+    dependency: "direct main"
+    description:
+      name: liquid_bottom_nav_bar
+      sha256: "663894f4298402a38be54dcdf8fb7b4545b88921f6124fe150b6e63f9db7ba66"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.1.0"
   logging:
     dependency: transitive
     description:

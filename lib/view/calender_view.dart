@@ -194,6 +194,7 @@ class _CalendarViewState extends State<CalendarView> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      extendBody: true,
       backgroundColor: const Color(0xFFB57BEE),
       bottomNavigationBar: BottomNav(
         selectedIndex: _selectedTab,

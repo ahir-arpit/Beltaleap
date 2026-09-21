@@ -140,6 +140,7 @@ class _PortfolioPageState extends State<PortfolioScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      extendBody: true,
       backgroundColor: const Color(0xFFA467DC),
       body: SafeArea(
         bottom: false,
