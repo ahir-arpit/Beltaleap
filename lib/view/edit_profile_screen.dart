@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -463,24 +464,62 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   Future<String?> _uploadSingleImage({
     required String endpointPath,
     required File file,
+    String fieldName = 'image',
   }) async {
     try {
       final uri = Uri.parse('${widget.apiBaseUrl}$endpointPath');
       final request = http.MultipartRequest('POST', uri)
-        ..headers['Authorization'] = 'Bearer ${widget.authToken}'
-        ..files.add(await http.MultipartFile.fromPath('image', file.path));
+        ..headers['Authorization'] = 'Bearer ${widget.authToken}';
+
+      final String ext = file.path.split('.').last.toLowerCase();
+      final MediaType contentType = (ext == 'png')
+          ? MediaType('image', 'png')
+          : (ext == 'webp')
+              ? MediaType('image', 'webp')
+              : MediaType('image', 'jpeg');
+
+      request.files.add(
+        await http.MultipartFile.fromPath(
+          fieldName,
+          file.path,
+          contentType: contentType,
+        ),
+      );
 
       final streamed = await request.send();
       final response = await http.Response.fromStream(streamed);
 
-      if (response.statusCode == 200) {
-        final body = jsonDecode(response.body);
-        return body.values.firstWhere(
-          (v) => v is String && v.startsWith('/uploads'),
-          orElse: () => null,
-        );
+      // ignore: avoid_print
+      print(
+        '[POST $endpointPath] STATUS: ${response.statusCode} BODY: ${response.body}',
+      );
+
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        try {
+          final body = jsonDecode(response.body);
+          if (body is Map) {
+            final url = body['imageUrl']?.toString() ??
+                body['url']?.toString() ??
+                body['bannerImage']?.toString() ??
+                body['businessImage']?.toString() ??
+                body['profileImage']?.toString() ??
+                body['image']?.toString() ??
+                body.values.firstWhere(
+                  (v) =>
+                      v is String &&
+                      (v.startsWith('/uploads') || v.startsWith('http')),
+                  orElse: () => null,
+                )?.toString();
+            return url;
+          }
+        } catch (_) {}
+        return null;
+      } else {
+        _showError('Upload failed ($endpointPath): Status ${response.statusCode}');
       }
-    } catch (_) {}
+    } catch (e) {
+      _showError('Upload error ($endpointPath): $e');
+    }
     return null;
   }
 
@@ -645,23 +684,30 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         );
       } catch (_) {}
 
-      // 2) images — each via its own upload endpoint
+      String? uploadedProfileUrl;
+      String? uploadedBannerUrl;
+      String? uploadedBusinessUrl;
+
+      // 2) images — each via its own upload endpoint & field name
       if (_profileImageFile != null) {
-        await _uploadSingleImage(
+        uploadedProfileUrl = await _uploadSingleImage(
           endpointPath: '/api/profile/upload-image',
           file: _profileImageFile!,
+          fieldName: 'profileImage',
         );
       }
       if (_bannerImageFile != null) {
-        await _uploadSingleImage(
-          endpointPath: '/api/profile/upload-banner',
+        uploadedBannerUrl = await _uploadSingleImage(
+          endpointPath: '/api/auth/business/upload-banner',
           file: _bannerImageFile!,
+          fieldName: 'bannerImage',
         );
       }
       if (_businessImageFile != null) {
-        await _uploadSingleImage(
-          endpointPath: '/api/profile/upload-business-image',
+        uploadedBusinessUrl = await _uploadSingleImage(
+          endpointPath: '/api/auth/business/upload-image',
           file: _businessImageFile!,
+          fieldName: 'businessImage',
         );
       }
       if (_removeBanner) {
@@ -688,6 +734,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           } catch (_) {
             freshProfile = {'success': true};
           }
+        }
+
+        if (freshProfile is Map<String, dynamic>) {
+          if (uploadedProfileUrl != null) freshProfile['profileImage'] = uploadedProfileUrl;
+          if (uploadedBannerUrl != null) freshProfile['bannerImage'] = uploadedBannerUrl;
+          if (uploadedBusinessUrl != null) freshProfile['businessImage'] = uploadedBusinessUrl;
         }
 
         if (mounted) {
@@ -767,6 +819,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 file: _bannerImageFile,
                 existingUrl: _removeBanner ? null : _existingBannerImageUrl,
                 onPick: () => _pickImage('banner'),
+                isRectangle: true,
                 onRemove:
                     (_existingBannerImageUrl != null ||
                         _bannerImageFile != null)
@@ -953,6 +1006,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     required String? existingUrl,
     required VoidCallback onPick,
     VoidCallback? onRemove,
+    bool isRectangle = false,
   }) {
     ImageProvider? preview;
     if (file != null) {
@@ -964,13 +1018,37 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       preview = NetworkImage(fullUrl);
     }
 
+    Widget avatarWidget;
+    if (isRectangle) {
+      avatarWidget = Container(
+        width: 80,
+        height: 54,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(10),
+          color: const Color(0xFFF3F4F6),
+          image: preview != null
+              ? DecorationImage(image: preview, fit: BoxFit.cover)
+              : null,
+          border: Border.all(color: const Color(0xFFE5E7EB)),
+        ),
+        child: preview == null
+            ? const Icon(Icons.image_outlined, color: Color(0xFF9CA3AF), size: 24)
+            : null,
+      );
+    } else {
+      avatarWidget = CircleAvatar(
+        radius: 30,
+        backgroundColor: const Color(0xFFF3F4F6),
+        backgroundImage: preview,
+        child: preview == null
+            ? const Icon(Icons.person_outline, color: Color(0xFF9CA3AF), size: 24)
+            : null,
+      );
+    }
+
     return Row(
       children: [
-        CircleAvatar(
-          radius: 32,
-          backgroundImage: preview,
-          child: preview == null ? const Icon(Icons.image) : null,
-        ),
+        avatarWidget,
         const SizedBox(width: 12),
         Expanded(
           child: Column(

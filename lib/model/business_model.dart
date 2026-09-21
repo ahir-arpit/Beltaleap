@@ -6,6 +6,8 @@ class BusinessModel {
   Address? address;
   BusinessHours? businessHours;
   SocialMedia? socialMedia;
+  String? bannerImage;
+  String? businessImage;
   bool? isActive;
   String? createdAt;
   String? updatedAt;
@@ -19,6 +21,8 @@ class BusinessModel {
     this.address,
     this.businessHours,
     this.socialMedia,
+    this.bannerImage,
+    this.businessImage,
     this.isActive,
     this.createdAt,
     this.updatedAt,
@@ -117,6 +121,14 @@ class BusinessModel {
       socialMedia: json['socialMedia'] != null 
           ? SocialMedia.fromJson(json['socialMedia']) 
           : null,
+      bannerImage: json['bannerImage']?.toString() ??
+          json['banner']?.toString() ??
+          rawJson['bannerImage']?.toString(),
+      businessImage: json['businessImage']?.toString() ??
+          json['businessPicture']?.toString() ??
+          json['logo']?.toString() ??
+          json['businessLogo']?.toString() ??
+          rawJson['businessImage']?.toString(),
       isActive: json['isActive'],
       createdAt: json['createdAt'],
       updatedAt: json['updatedAt'],
@@ -133,6 +145,8 @@ class BusinessModel {
       'address': address?.toJson(),
       'businessHours': businessHours?.toJson(),
       'socialMedia': socialMedia?.toJson(),
+      'bannerImage': bannerImage,
+      'businessImage': businessImage,
       'isActive': isActive,
       'createdAt': createdAt,
       'updatedAt': updatedAt,

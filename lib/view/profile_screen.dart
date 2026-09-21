@@ -485,8 +485,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     width: 170,
                     margin: const EdgeInsets.only(right: 10),
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(10),
-                      color: const Color(0xFF9333EA),
+                      borderRadius: BorderRadius.circular(12),
+                      color: Colors.white,
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.06),
+                          blurRadius: 6,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
                     ),
                     clipBehavior: Clip.antiAlias,
                     child: Column(
@@ -495,25 +502,34 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         Expanded(
                           child: Container(
                             color: Colors.grey[200],
-                            child:
-                                item.type == 'before-after' &&
-                                    (beforeUrl != null || afterUrl != null)
+                            child: item.type == 'before-after'
                                 ? Row(
                                     children: [
-                                      if (beforeUrl != null)
-                                        Expanded(
+                                      Expanded(
+                                        child: Container(
+                                          color: Colors.grey[200],
                                           child: Stack(
                                             fit: StackFit.expand,
                                             children: [
-                                              Image.network(
-                                                beforeUrl,
-                                                fit: BoxFit.cover,
-                                                errorBuilder: (_, __, ___) =>
-                                                    const Icon(
-                                                      Icons.image,
-                                                      color: Colors.grey,
-                                                    ),
-                                              ),
+                                              if (beforeUrl != null)
+                                                Image.network(
+                                                  beforeUrl,
+                                                  fit: BoxFit.cover,
+                                                  errorBuilder: (_, __, ___) =>
+                                                      const Center(
+                                                        child: Icon(
+                                                          Icons.image,
+                                                          color: Colors.grey,
+                                                        ),
+                                                      ),
+                                                )
+                                              else
+                                                const Center(
+                                                  child: Icon(
+                                                    Icons.image,
+                                                    color: Colors.grey,
+                                                  ),
+                                                ),
                                               Positioned(
                                                 top: 4,
                                                 left: 4,
@@ -523,8 +539,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                                         horizontal: 4,
                                                         vertical: 2,
                                                       ),
-                                                  color: Colors.blue
-                                                      .withOpacity(0.8),
+                                                  decoration: BoxDecoration(
+                                                    color: Colors.blue
+                                                        .withOpacity(0.85),
+                                                    borderRadius:
+                                                        BorderRadius.circular(3),
+                                                  ),
                                                   child: const Text(
                                                     'Before',
                                                     style: TextStyle(
@@ -539,20 +559,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                             ],
                                           ),
                                         ),
-                                      if (afterUrl != null)
-                                        Expanded(
+                                      ),
+                                      Container(width: 1, color: Colors.white),
+                                      Expanded(
+                                        child: Container(
+                                          color: Colors.grey[200],
                                           child: Stack(
                                             fit: StackFit.expand,
                                             children: [
-                                              Image.network(
-                                                afterUrl,
-                                                fit: BoxFit.cover,
-                                                errorBuilder: (_, __, ___) =>
-                                                    const Icon(
-                                                      Icons.image,
-                                                      color: Colors.grey,
-                                                    ),
-                                              ),
+                                              if (afterUrl != null)
+                                                Image.network(
+                                                  afterUrl,
+                                                  fit: BoxFit.cover,
+                                                  errorBuilder: (_, __, ___) =>
+                                                      const Center(
+                                                        child: Icon(
+                                                          Icons.image,
+                                                          color: Colors.grey,
+                                                        ),
+                                                      ),
+                                                )
+                                              else
+                                                const Center(
+                                                  child: Icon(
+                                                    Icons.image,
+                                                    color: Colors.grey,
+                                                  ),
+                                                ),
                                               Positioned(
                                                 top: 4,
                                                 right: 4,
@@ -562,8 +595,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                                         horizontal: 4,
                                                         vertical: 2,
                                                       ),
-                                                  color: Colors.green
-                                                      .withOpacity(0.8),
+                                                  decoration: BoxDecoration(
+                                                    color: Colors.green
+                                                        .withOpacity(0.85),
+                                                    borderRadius:
+                                                        BorderRadius.circular(3),
+                                                  ),
                                                   child: const Text(
                                                     'After',
                                                     style: TextStyle(
@@ -578,28 +615,39 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                             ],
                                           ),
                                         ),
+                                      ),
                                     ],
                                   )
-                                : (singleUrl != null
-                                      ? Image.network(
-                                          singleUrl,
-                                          fit: BoxFit.cover,
-                                          width: double.infinity,
-                                          errorBuilder: (_, __, ___) =>
-                                              const Icon(
-                                                Icons.image,
-                                                color: Colors.grey,
-                                              ),
-                                        )
-                                      : const Center(
-                                          child: Icon(
-                                            Icons.image,
-                                            color: Colors.grey,
+                                : Container(
+                                    color: Colors.grey[200],
+                                    width: double.infinity,
+                                    height: double.infinity,
+                                    child: singleUrl != null
+                                        ? Image.network(
+                                            singleUrl,
+                                            fit: BoxFit.cover,
+                                            width: double.infinity,
+                                            height: double.infinity,
+                                            errorBuilder: (_, __, ___) =>
+                                                const Center(
+                                                  child: Icon(
+                                                    Icons.image,
+                                                    color: Colors.grey,
+                                                  ),
+                                                ),
+                                          )
+                                        : const Center(
+                                            child: Icon(
+                                              Icons.image,
+                                              color: Colors.grey,
+                                            ),
                                           ),
-                                        )),
+                                  ),
                           ),
                         ),
-                        Padding(
+                        Container(
+                          width: double.infinity,
+                          color: const Color(0xFF9333EA),
                           padding: const EdgeInsets.all(8.0),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -620,6 +668,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   color: Colors.white.withOpacity(0.8),
                                   fontSize: 10,
                                 ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ],
                           ),

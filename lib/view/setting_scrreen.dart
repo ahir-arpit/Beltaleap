@@ -479,31 +479,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   );
                                 },
                               ),
-                            if ((context
-                                            .watch<AuthController>()
-                                            .user
-                                            ?.role
-                                            .toLowerCase()
-                                            .trim() ??
-                                        'owner') !=
-                                    'owner' &&
-                                ((context
-                                            .watch<AuthController>()
-                                            .user
-                                            ?.isManager ??
-                                        false) ||
-                                    (context
-                                            .watch<AuthController>()
-                                            .user
-                                            ?.isStaff ??
-                                        false) ||
-                                    (context
-                                            .watch<AuthController>()
-                                            .user
-                                            ?.hasPermission(
-                                              AppPermissions.canAddService,
-                                            ) ??
-                                        false)))
+                             if (context
+                                     .watch<AuthController>()
+                                     .user
+                                     ?.canAccess(
+                                       AppPermissions.canAddService,
+                                     ) ??
+                                 false)
                               _buildSettingsItem(
                                 icon: Icons.design_services_outlined,
                                 iconColor: const Color(0xFF2563EB),
@@ -513,6 +495,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 hoverColor: const Color(0xFFEFF6FF),
                                 arrowColor: const Color(0xFF2563EB),
                                 onTap: () {
+                                  final user =
+                                      context.read<AuthController>().user;
+                                  if (user != null) {
+                                    final allowed = checkPermission(
+                                      context: context,
+                                      user: user,
+                                      permission: AppPermissions.canAddService,
+                                      deniedMessage:
+                                          'You do not have permission to manage services',
+                                      disabledMessage:
+                                          'Service management has been disabled',
+                                    );
+                                    if (!allowed) return;
+                                  }
                                   Navigator.push(
                                     context,
                                     MaterialPageRoute(

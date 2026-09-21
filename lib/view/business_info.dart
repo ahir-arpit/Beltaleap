@@ -1,7 +1,13 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../controller/business_controller.dart';
 import '../model/business_model.dart';
+import '../services/token_storage.dart';
+import '../utils/api_constants.dart';
 
 class BusinessInfoScreen extends StatefulWidget {
   final bool isPink;
@@ -13,6 +19,28 @@ class BusinessInfoScreen extends StatefulWidget {
 
 class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
   final _formKey = GlobalKey<FormState>();
+
+  File? _bannerFile;
+  File? _businessPhotoFile;
+  final ImagePicker _picker = ImagePicker();
+
+  Future<void> _pickBanner() async {
+    final picked = await _picker.pickImage(source: ImageSource.gallery);
+    if (picked != null) {
+      setState(() {
+        _bannerFile = File(picked.path);
+      });
+    }
+  }
+
+  Future<void> _pickBusinessPhoto() async {
+    final picked = await _picker.pickImage(source: ImageSource.gallery);
+    if (picked != null) {
+      setState(() {
+        _businessPhotoFile = File(picked.path);
+      });
+    }
+  }
 
   // Business Details Controllers
   late TextEditingController _businessNameController;
@@ -214,9 +242,9 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
                           child: Column(
                             children: [
                               if (widget.isPink) ...[
-                                _buildBannerSection(),
+                                _buildBannerSection(businessController.businessModel),
                                 const SizedBox(height: 16),
-                                _buildProfilePhotoSection(),
+                                _buildProfilePhotoSection(businessController.businessModel),
                                 const SizedBox(height: 16),
                               ],
                               _buildBusinessDetailsSection(),
@@ -306,7 +334,18 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
   }
 
   // ── 2. BANNER IMAGE SECTION ──────────────────────────────────
-  Widget _buildBannerSection() {
+  Widget _buildBannerSection(BusinessModel? business) {
+    ImageProvider? preview;
+    if (_bannerFile != null) {
+      preview = FileImage(_bannerFile!);
+    } else if (business?.bannerImage != null &&
+        business!.bannerImage!.isNotEmpty) {
+      final url = business.bannerImage!.startsWith('http')
+          ? business.bannerImage!
+          : '${ApiConstants.baseUrl}${business.bannerImage}';
+      preview = NetworkImage(url);
+    }
+
     return _buildCardWrapper(
       title: 'Banner Image',
       titleIcon: Icons.image_outlined,
@@ -319,12 +358,17 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
             decoration: BoxDecoration(
               color: Colors.grey.shade200,
               borderRadius: BorderRadius.circular(8),
+              image: preview != null
+                  ? DecorationImage(image: preview, fit: BoxFit.cover)
+                  : null,
             ),
-            child: const Center(child: Icon(Icons.image, color: Colors.grey)),
+            child: preview == null
+                ? const Center(child: Icon(Icons.image, color: Colors.grey))
+                : null,
           ),
           const SizedBox(width: 16),
           ElevatedButton.icon(
-            onPressed: () {},
+            onPressed: _pickBanner,
             icon: const Icon(Icons.upload_file, size: 16),
             label: const Text('Choose Banner', style: TextStyle(fontSize: 12)),
             style: ElevatedButton.styleFrom(
@@ -342,7 +386,18 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
   }
 
   // ── 3. PROFILE PHOTO SECTION ────────────────────────────────
-  Widget _buildProfilePhotoSection() {
+  Widget _buildProfilePhotoSection(BusinessModel? business) {
+    ImageProvider? preview;
+    if (_businessPhotoFile != null) {
+      preview = FileImage(_businessPhotoFile!);
+    } else if (business?.businessImage != null &&
+        business!.businessImage!.isNotEmpty) {
+      final url = business.businessImage!.startsWith('http')
+          ? business.businessImage!
+          : '${ApiConstants.baseUrl}${business.businessImage}';
+      preview = NetworkImage(url);
+    }
+
     return _buildCardWrapper(
       title: 'Business Profile Photo',
       titleIcon: Icons.account_box_outlined,
@@ -355,12 +410,17 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
             decoration: BoxDecoration(
               color: Colors.grey.shade200,
               borderRadius: BorderRadius.circular(8),
+              image: preview != null
+                  ? DecorationImage(image: preview, fit: BoxFit.cover)
+                  : null,
             ),
-            child: const Center(child: Icon(Icons.store, color: Colors.grey)),
+            child: preview == null
+                ? const Center(child: Icon(Icons.store, color: Colors.grey))
+                : null,
           ),
           const SizedBox(width: 16),
           ElevatedButton.icon(
-            onPressed: () {},
+            onPressed: _pickBusinessPhoto,
             icon: const Icon(Icons.upload_file, size: 16),
             label: const Text('Choose Image', style: TextStyle(fontSize: 12)),
             style: ElevatedButton.styleFrom(
@@ -924,6 +984,46 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
     );
   }
 
+  Future<bool> _uploadBusinessMedia(
+    String endpointPath,
+    File file,
+    String fieldName,
+  ) async {
+    try {
+      final token = await TokenStorage.getToken();
+      final uri = Uri.parse('${ApiConstants.baseUrl}$endpointPath');
+      final request = http.MultipartRequest('POST', uri);
+      if (token != null && token.isNotEmpty) {
+        request.headers['Authorization'] = 'Bearer $token';
+      }
+
+      final String ext = file.path.split('.').last.toLowerCase();
+      final MediaType contentType = (ext == 'png')
+          ? MediaType('image', 'png')
+          : (ext == 'webp')
+              ? MediaType('image', 'webp')
+              : MediaType('image', 'jpeg');
+
+      request.files.add(
+        await http.MultipartFile.fromPath(
+          fieldName,
+          file.path,
+          contentType: contentType,
+        ),
+      );
+
+      final streamed = await request.send();
+      final res = await http.Response.fromStream(streamed);
+      debugPrint(
+        '[POST $endpointPath] STATUS: ${res.statusCode} BODY: ${res.body}',
+      );
+      return res.statusCode >= 200 && res.statusCode < 300;
+    } catch (e) {
+      debugPrint('Error uploading $endpointPath: $e');
+      return false;
+    }
+  }
+
   Future<void> _saveBusinessInfo(BusinessController controller) async {
     if (_formKey.currentState!.validate()) {
       DayHours makeDayHours(String dayKey) {
@@ -974,6 +1074,36 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
       );
 
       final success = await controller.updateBusinessProfile(updatedBusiness);
+
+      if (_bannerFile != null) {
+        final okBanner = await _uploadBusinessMedia(
+          '/api/auth/business/upload-banner',
+          _bannerFile!,
+          'bannerImage',
+        );
+        if (!okBanner && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Failed to upload banner image')),
+          );
+        }
+      }
+
+      if (_businessPhotoFile != null) {
+        final okLogo = await _uploadBusinessMedia(
+          '/api/auth/business/upload-image',
+          _businessPhotoFile!,
+          'businessImage',
+        );
+        if (!okLogo && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Failed to upload business photo')),
+          );
+        }
+      }
+
+      if (_bannerFile != null || _businessPhotoFile != null) {
+        await controller.getBusinessProfile();
+      }
 
       if (success && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

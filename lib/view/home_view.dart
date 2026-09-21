@@ -33,6 +33,9 @@ import 'package:salon_app/view/shop_screen.dart';
 import 'package:salon_app/controller/shop_controller.dart';
 import 'package:salon_app/view/staff_view.dart';
 import 'package:salon_app/view/stat_card.dart';
+import 'package:salon_app/view/service_screen.dart';
+import 'package:salon_app/view/support_tickets_screen.dart';
+import 'package:salon_app/controller/support_controller.dart';
 import 'package:salon_app/widgets/bottom_navigation.dart';
 import 'package:salon_app/utils/permission_guard.dart';
 import 'package:salon_app/widgets/permission_dialogs.dart';
@@ -1189,16 +1192,19 @@ class _StatsGrid extends StatelessWidget {
     for (int i = 0; i < statCards.length; i += 2) {
       if (i > 0) rows.add(const SizedBox(height: 6));
       rows.add(
-        Row(
-          children: [
-            Expanded(child: statCards[i]),
-            const SizedBox(width: 6),
-            Expanded(
-              child: (i + 1 < statCards.length)
-                  ? statCards[i + 1]
-                  : const SizedBox(),
-            ),
-          ],
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: statCards[i]),
+              const SizedBox(width: 6),
+              Expanded(
+                child: (i + 1 < statCards.length)
+                    ? statCards[i + 1]
+                    : const SizedBox(),
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -1219,6 +1225,8 @@ class _QuickActions extends StatelessWidget {
     {'icon': Icons.receipt_long, 'label': 'Create Invoice'},
     {'icon': Icons.event_note, 'label': 'Manage Bookings'},
     {'icon': Icons.shopping_bag_outlined, 'label': 'All Bills'},
+    {'icon': Icons.support_agent_rounded, 'label': 'Support'},
+    {'icon': Icons.design_services_outlined, 'label': 'Services'},
   ];
 
   @override
@@ -1241,6 +1249,10 @@ class _QuickActions extends StatelessWidget {
         allowed = user?.canAccess(AppPermissions.canBillClient, adminControl: AdminControls.canCreateInvoice) ?? true;
       } else if (label == 'All Bills') {
         allowed = user?.canAccess(AppPermissions.canBillClient, adminControl: AdminControls.canViewInvoice) ?? true;
+      } else if (label == 'Services') {
+        allowed = user?.canAccess(AppPermissions.canAddService) ?? true;
+      } else if (label == 'Support') {
+        allowed = true;
       }
 
       if (allowed) {
@@ -1253,21 +1265,23 @@ class _QuickActions extends StatelessWidget {
     }
 
     final actionRows = <Widget>[];
-    for (int i = 0; i < availableActions.length; i += 3) {
+    for (int i = 0; i < availableActions.length; i += 4) {
       final chunk = availableActions.sublist(
         i,
-        i + 3 > availableActions.length ? availableActions.length : i + 3,
+        i + 4 > availableActions.length ? availableActions.length : i + 4,
       );
-      if (i > 0) actionRows.add(const SizedBox(height: 6));
+      if (i > 0) actionRows.add(const SizedBox(height: 8));
       actionRows.add(
         Row(
           children: [
-            for (int j = 0; j < 3; j++)
+            for (int j = 0; j < 4; j++) ...[
+              if (j > 0) const SizedBox(width: 6),
               Expanded(
                 child: j < chunk.length
                     ? _buildActionTile(context, chunk[j])
                     : const SizedBox(),
               ),
+            ],
           ],
         ),
       );
@@ -1363,13 +1377,42 @@ class _QuickActions extends StatelessWidget {
             context,
             MaterialPageRoute(builder: (_) => InvoicesView()),
           );
+        } else if (action['label'] == 'Support') {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => ChangeNotifierProvider(
+                create: (_) => SupportController(),
+                child: const SupportTicketsScreen(),
+              ),
+            ),
+          );
+        } else if (action['label'] == 'Services') {
+          final user = context.read<AuthController>().user;
+          if (user != null) {
+            final allowed = checkPermission(
+              context: context,
+              user: user,
+              permission: AppPermissions.canAddService,
+              deniedMessage: 'You do not have permission to manage services',
+              disabledMessage: 'Service management has been disabled',
+            );
+            if (!allowed) return;
+          }
+
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => const ServicesProductScreen(),
+            ),
+          );
         }
       },
       child: Container(
-        height: 76,
+        height: 72,
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(12),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -1377,18 +1420,21 @@ class _QuickActions extends StatelessWidget {
             Icon(
               action['icon'] as IconData,
               color: AppColors.purple500,
-              size: 22,
+              size: 21,
             ),
             const SizedBox(height: 3),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Text(
-                action['label'] as String,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w500,
-                  color: Colors.black87,
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  action['label'] as String,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.black87,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ),

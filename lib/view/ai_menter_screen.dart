@@ -740,7 +740,7 @@ class _AiMentorScreenState extends State<AiMentorScreen> {
 
   // ── Input Bar ─────────────────────────────────────────────
   Widget _buildInputBar() => Container(
-    padding: const EdgeInsets.fromLTRB(16, 10, 16, 85),
+    padding: const EdgeInsets.fromLTRB(16, 10, 16, 115),
     decoration: BoxDecoration(
       color: Colors.white,
       boxShadow: [

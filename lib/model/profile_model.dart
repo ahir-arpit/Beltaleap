@@ -82,6 +82,7 @@ class ProfileModel {
         json['businessPicture']?.toString() ??
         json['logo']?.toString() ??
         json['businessLogo']?.toString() ??
+        biz?['businessImage']?.toString() ??
         biz?['logo']?.toString();
 
     final parsedCity = address?['city']?.toString() ??
