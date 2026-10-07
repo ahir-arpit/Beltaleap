@@ -196,6 +196,51 @@ class EmployeeCommissionDetail {
         ? fallbackEmployee.commissionPercentage
         : parsedRate;
 
+    List<MonthlyCollectionGroup> groups = (emp['monthlyCollections'] as List? ??
+            emp['monthlyBreakdown'] as List? ??
+            json['monthlyCollections'] as List? ??
+            json['monthlyBreakdown'] as List? ??
+            json['data']?['monthlyCollections'] as List? ??
+            [])
+        .map((e) => MonthlyCollectionGroup.fromJson(e is Map<String, dynamic> ? e : {}))
+        .toList();
+
+    if (groups.isEmpty) {
+      final rawPayments = emp['collectedPayments'] as List? ??
+          emp['payments'] as List? ??
+          emp['records'] as List? ??
+          json['collectedPayments'] as List? ??
+          json['payments'] as List? ??
+          json['records'] as List? ??
+          json['data']?['collectedPayments'] as List? ??
+          [];
+
+      if (rawPayments.isNotEmpty) {
+        final List<MonthlyCollectionEntry> entries = [];
+        for (final item in rawPayments) {
+          if (item is Map<String, dynamic>) {
+            entries.add(MonthlyCollectionEntry.fromJson(item));
+          }
+        }
+        if (entries.isNotEmpty) {
+          double totalColl = 0;
+          for (final e in entries) {
+            totalColl += e.amount;
+          }
+          final double totalComm = (totalColl * finalRate) / 100;
+          groups = [
+            MonthlyCollectionGroup(
+              month: 'September 2026',
+              collection: totalColl > 0 ? totalColl : finalCollection,
+              commission: totalComm > 0 ? totalComm : finalCommission,
+              entriesCount: entries.length,
+              entries: entries,
+            )
+          ];
+        }
+      }
+    }
+
     return EmployeeCommissionDetail(
       id: emp['_id']?.toString() ?? emp['id']?.toString() ?? fallbackEmployee?.id ?? '',
       name: emp['name']?.toString() ?? fallbackEmployee?.name ?? '',
@@ -204,12 +249,7 @@ class EmployeeCommissionDetail {
       totalCollection: finalCollection,
       totalCommission: finalCommission,
       commissionRate: finalRate,
-      monthlyCollections: (emp['monthlyCollections'] as List? ??
-              emp['monthlyBreakdown'] as List? ??
-              json['monthlyCollections'] as List? ??
-              [])
-          .map((e) => MonthlyCollectionGroup.fromJson(e is Map<String, dynamic> ? e : {}))
-          .toList(),
+      monthlyCollections: groups,
     );
   }
 }
@@ -230,7 +270,7 @@ class MonthlyCollectionGroup {
   });
 
   factory MonthlyCollectionGroup.fromJson(Map<String, dynamic> json) {
-    final rawEntries = json['entries'] ?? json['transactions'] ?? json['records'] ?? [];
+    final rawEntries = json['entries'] ?? json['transactions'] ?? json['records'] ?? json['referrals'] ?? json['payments'] ?? [];
     final List<MonthlyCollectionEntry> entryList = [];
     if (rawEntries is List) {
       for (final item in rawEntries) {
@@ -244,7 +284,7 @@ class MonthlyCollectionGroup {
       month: json['month']?.toString() ?? 'September 2026',
       collection: EmployeeCommission._toDouble(json['collection'] ?? json['totalAmount'] ?? json['totalCollection']),
       commission: EmployeeCommission._toDouble(json['commission'] ?? json['totalCommission']),
-      entriesCount: (json['entriesCount'] as num?)?.toInt() ?? entryList.length,
+      entriesCount: (json['entriesCount'] as num?)?.toInt() ?? (json['count'] as num?)?.toInt() ?? entryList.length,
       entries: entryList,
     );
   }
@@ -264,11 +304,19 @@ class MonthlyCollectionEntry {
   });
 
   factory MonthlyCollectionEntry.fromJson(Map<String, dynamic> json) {
+    final referralVal = json['referral'] ?? json['referralCode'] ?? json['clientName'] ?? json['ownerName'] ?? json['salonName'];
+    String refStr = '';
+    if (referralVal is Map<String, dynamic>) {
+      refStr = referralVal['name']?.toString() ?? referralVal['salonName']?.toString() ?? '';
+    } else {
+      refStr = referralVal?.toString() ?? '';
+    }
+
     return MonthlyCollectionEntry(
-      date: json['date']?.toString() ?? json['createdAt']?.toString() ?? '',
-      referral: json['referral']?.toString() ?? json['referralCode']?.toString() ?? json['clientName']?.toString() ?? '',
-      amount: EmployeeCommission._toDouble(json['amount'] ?? json['collection'] ?? json['price']),
-      paymentType: json['paymentType']?.toString() ?? json['paymentMethod']?.toString() ?? 'Online',
+      date: json['date']?.toString() ?? json['createdAt']?.toString() ?? json['collectedAt']?.toString() ?? '',
+      referral: refStr,
+      amount: EmployeeCommission._toDouble(json['amount'] ?? json['collection'] ?? json['price'] ?? json['totalAmount']),
+      paymentType: json['paymentType']?.toString() ?? json['paymentMethod']?.toString() ?? 'Cash',
     );
   }
 }

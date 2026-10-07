@@ -46,7 +46,16 @@ class _EmployeeCommissionScreenState extends State<EmployeeCommissionScreen> {
 
   String _formatCurrency(double val) {
     if (val == 0) return '₹0';
-    return currencyFormatter.format(val);
+    if (val % 1 == 0) {
+      return currencyFormatter.format(val);
+    } else {
+      final formatted = NumberFormat.currency(
+        symbol: '₹',
+        decimalDigits: 3,
+        locale: 'en_IN',
+      ).format(val);
+      return formatted.replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '');
+    }
   }
 
   @override
@@ -811,7 +820,7 @@ class _EmployeeCommissionScreenState extends State<EmployeeCommissionScreen> {
             const SizedBox(width: 8),
             Expanded(child: _buildSummaryCard('Total Commission', _formatCurrency(detail.totalCommission), const Color(0xFF16A34A))),
             const SizedBox(width: 8),
-            Expanded(child: _buildSummaryCard('Commission Rate', '${detail.commissionRate.toStringAsFixed(0)}%', const Color(0xFF9333EA))),
+            Expanded(child: _buildSummaryCard('Commission Rate', '${detail.commissionRate % 1 == 0 ? detail.commissionRate.toInt() : detail.commissionRate}%', const Color(0xFF9333EA))),
           ],
         ),
         const SizedBox(height: 20),

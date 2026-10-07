@@ -96,22 +96,10 @@ class _SubscriptionPaymentsScreenState extends State<SubscriptionPaymentsScreen>
           }
         },
       ),
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh, color: Colors.white),
-            tooltip: 'Refresh Data',
-            onPressed: () => _controller.fetchPayments(),
-          ),
-        ],
-      ),
       body: SafeArea(
         bottom: false,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -186,6 +174,12 @@ class _SubscriptionPaymentsScreenState extends State<SubscriptionPaymentsScreen>
               ],
             ),
           ),
+          IconButton(
+            onPressed: () => _controller.fetchPayments(),
+            icon: const Icon(Icons.refresh_rounded, color: Color(0xFF8947C5)),
+            tooltip: 'Refresh Data',
+          ),
+          const SizedBox(width: 4),
           ElevatedButton.icon(
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFF8947C5),
@@ -739,7 +733,7 @@ class PaymentCard extends StatelessWidget {
                       if (plan.isNotEmpty) ...[
                         const SizedBox(height: 2),
                         Text(
-                          'Plan: $plan',
+                          'Plan: ${plan.replaceAll(RegExp(r'\)+$'), ')')}',
                           style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w500,

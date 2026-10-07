@@ -491,6 +491,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
     AdminUsersController controller,
   ) {
     return SingleChildScrollView(
+      padding: const EdgeInsets.only(bottom: 100),
       scrollDirection: Axis.vertical,
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -735,12 +736,12 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
       builder: (context, constraints) {
         final isWide = constraints.maxWidth > 700;
         return GridView.builder(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: isWide ? 2 : 1,
             crossAxisSpacing: 16,
             mainAxisSpacing: 16,
-            mainAxisExtent: 200,
+            mainAxisExtent: 220,
           ),
           itemCount: controller.filteredUsers.length,
           itemBuilder: (context, index) {

@@ -414,7 +414,7 @@ class _AdminSalonsScreenState extends State<AdminSalonsScreen> {
     AdminSalonsController controller,
   ) {
     return ListView.builder(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
       itemCount: controller.filteredSalons.length,
       itemBuilder: (context, index) {
         final salon = controller.filteredSalons[index];
